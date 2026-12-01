@@ -1,0 +1,3173 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SYFxSt+nQ0RhL5M6KaVxodPb2AmLl7YrYEOg4otF0Wc=' 'sha256-G50DxDqD8AYsjT14Yr95wFoHAQq2UfdTPicRG1nwiZw=' 'self' blob:; style-src 'sha256-rsvIMXoCwDAD88B1qOtgkSZf0V8JiyvmPaCruQsb2wA='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e4e5e8" media="(prefers-color-scheme: light)">
+<meta name="description" content="Loopstation: Mehrspur-Looper im Browser. Läuft lokal und offline, ohne Konto, ohne Tracking.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Loopstation">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%20%3Cdefs%3E%20%3CradialGradient%20id%3D%22f%22%20cx%3D%22.36%22%20cy%3D%22.3%22%20r%3D%22.78%22%3E%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232e3238%22%2F%3E%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23111316%22%2F%3E%20%3C%2FradialGradient%3E%20%3C%2Fdefs%3E%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22114%22%20fill%3D%22%230e0f11%22%2F%3E%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22152%22%20fill%3D%22none%22%20stroke%3D%22%232c3037%22%20stroke-width%3D%2230%22%2F%3E%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22152%22%20fill%3D%22none%22%20stroke%3D%22%2330d158%22%20stroke-width%3D%2230%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%22690%201000%22%20transform%3D%22rotate(-90%20256%20256)%22%2F%3E%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22120%22%20fill%3D%22url(%23f)%22%2F%3E%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%2256%22%20fill%3D%22%23ff453a%22%2F%3E%20%3C%2Fsvg%3E">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Loopstation</title>
+<style>/* VOICE everyday: a musician's instrument, calm, tactile, confident
+   IDEA a hardware loop pedal: dark enclosure, LED-ring footswitches, a small level display
+   PICTURE four circular loops, each pad wraps its waveform inside an LED progress ring
+   COLOUR graphite enclosure, warm white ink; LED red / green / amber = record / play / overdub
+   TYPE system UI stack (no web fonts: offline and private), tabular figures for times
+   LAYOUT phone: header, level meter, hint, 2×2 pads, sticky transport; wide: four pads in a row */
+
+:root {
+  color-scheme: dark;
+  --bg: #0e0f11;
+  --bg-2: #131417;
+  --panel: #181a1e;
+  --panel-2: #202328;
+  --line: #2a2e34;
+  --line-2: #3a3f46;
+  --ink: #eef0f3;
+  --ink-2: #a9afb8;
+  --ink-3: #737a84;
+  --rec: #ff453a;
+  --play: #30d158;
+  --dub: #ffb340;
+  --idle: #7d848e;
+  --focus: #8fb8ff;
+  --face-hi: #2b2f35;
+  --face-lo: #141619;
+  --ring-base: #2c3037;
+  --pad-shadow: 0 10px 22px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .07);
+  --toast-bg: #eef0f3;
+  --toast-ink: #121316;
+  --gutter: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  --chrome: 488px;
+  --pad: clamp(84px, min(36vw, calc((100dvh - var(--chrome)) / 2)), 168px);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #e4e5e8;
+    --bg-2: #ebecee;
+    --panel: #f5f6f7;
+    --panel-2: #ffffff;
+    --line: #cfd2d7;
+    --line-2: #b9bdc4;
+    --ink: #121316;
+    --ink-2: #4b515a;
+    --ink-3: #747a83;
+    --rec: #e0251b;
+    --play: #12a046;
+    --dub: #d27400;
+    --idle: #8f959e;
+    --focus: #2563eb;
+    --face-hi: #ffffff;
+    --face-lo: #d9dce0;
+    --ring-base: #d3d6db;
+    --pad-shadow: 0 8px 16px rgba(24, 28, 36, .16), inset 0 1px 0 #fff;
+    --toast-bg: #17181b;
+    --toast-ink: #f2f3f5;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; background: var(--bg); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow-x: clip;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.lg-base { stroke: var(--ink); stroke-opacity: .2; }
+.lg-arc { stroke: var(--play); }
+.lg-dot { fill: var(--rec); }
+
+/* ───────────── Grundgerüst ───────────── */
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) var(--gutter-r) 0 var(--gutter);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.top { display: flex; align-items: center; justify-content: space-between; height: 56px; flex: none; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; letter-spacing: -.015em; }
+.logo { width: 28px; height: 28px; }
+.top-actions { display: flex; gap: 4px; margin-right: -8px; }
+
+/* Icon-Buttons */
+.ibtn {
+  display: inline-grid; place-items: center; flex: none;
+  width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 12px; background: transparent; color: var(--ink-2);
+  touch-action: manipulation; font-size: 22px; line-height: 1;
+}
+.ibtn svg { width: 22px; height: 22px; }
+.ibtn:active { background: var(--line); color: var(--ink); }
+.ibtn:disabled { opacity: .28; cursor: default; }
+.ibtn.sm { width: 40px; height: 40px; }
+.ibtn.sm svg { width: 20px; height: 20px; }
+.ibtn.xs { width: 32px; height: 32px; border-radius: 9px; }
+.ibtn.xs svg { width: 16px; height: 16px; }
+@media (hover: hover) {
+  .ibtn:not(:disabled):hover { background: var(--panel-2); color: var(--ink); }
+  .btn:not(:disabled):hover { filter: brightness(1.08); }
+}
+
+/* ───────────── Pegelanzeige ───────────── */
+.meter {
+  display: flex; align-items: center; gap: 10px; flex: none;
+  width: 100%; height: 44px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--panel); color: var(--ink-2); text-align: left;
+  touch-action: manipulation;
+}
+.meter-ico { width: 18px; height: 18px; flex: none; }
+.meter-bar {
+  position: relative; flex: 1; height: 10px; min-width: 0;
+  background: repeating-linear-gradient(to right, var(--line-2) 0 4px, transparent 4px 6px);
+  border-radius: 2px; overflow: hidden;
+}
+.meter-fill {
+  position: absolute; inset: 0;
+  background: linear-gradient(to right, var(--play) 0 77.7%, var(--dub) 77.7% 94.4%, var(--rec) 94.4%);
+  -webkit-mask: repeating-linear-gradient(to right, #000 0 4px, transparent 4px 6px);
+  mask: repeating-linear-gradient(to right, #000 0 4px, transparent 4px 6px);
+  clip-path: inset(0 calc(100% - var(--lvl, 0%)) 0 0);
+}
+.meter-hold { position: absolute; top: 0; bottom: 0; left: var(--hold, 0%); width: 2px; background: var(--ink); opacity: 0; transition: opacity .3s; }
+.meter-hold.on { opacity: .75; }
+.meter-status { flex: none; min-width: 74px; text-align: right; font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.meter[data-st="ok"] .meter-status { color: var(--play); }
+.meter[data-st="hot"] .meter-status { color: var(--dub); }
+.meter[data-st="clip"] { border-color: color-mix(in srgb, var(--rec) 55%, var(--line)); }
+.meter[data-st="clip"] .meter-status { color: var(--rec); }
+.meter[data-st="off"] .meter-status { color: var(--ink-3); }
+.meter-inline { margin: 2px 0 14px; }
+
+/* ───────────── Hinweiszeile ───────────── */
+.coach { display: flex; align-items: center; height: 52px; padding: 4px 2px; flex: none; overflow: hidden; }
+.coach-text { margin: 0; font-size: 14.5px; line-height: 1.35; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.nudge {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 5px 5px 5px 12px; border-radius: 12px; font-size: 14px; line-height: 1.3;
+  background: color-mix(in srgb, var(--dub) 12%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--dub) 38%, var(--line));
+}
+.nudge > svg { width: 18px; height: 18px; color: var(--dub); flex: none; }
+.nudge > span { flex: 1; min-width: 0; }
+.chip {
+  flex: none; height: 32px; padding: 0 12px; border-radius: 9px; border: 0;
+  background: var(--ink); color: var(--bg); font-weight: 650; font-size: 14px;
+}
+
+/* ───────────── Spuren ───────────── */
+.tracks {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+.tracks.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.track {
+  --c: var(--idle);
+  --wave: var(--idle);
+  min-width: 0;
+  display: grid; justify-items: center; align-content: start; gap: 8px;
+  padding: 14px 8px 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+.track[data-state="empty"] { --c: var(--rec); }
+.track[data-state="rec"] { --c: var(--rec); --wave: var(--rec); }
+.track[data-state="play"] { --c: var(--play); --wave: var(--play); }
+.track[data-state="ready"] { --c: var(--play); --wave: var(--play); }
+.track[data-state="dub"] { --c: var(--dub); --wave: var(--dub); }
+.track[data-state="muted"] { --c: var(--idle); --wave: var(--idle); }
+
+.pad {
+  position: relative; display: block; flex: none;
+  width: var(--pad); height: var(--pad); padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--ink);
+  touch-action: manipulation; -webkit-touch-callout: none;
+}
+.pad:focus-visible { outline-offset: 3px; }
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ring-base { fill: none; stroke: var(--ring-base); stroke-width: 4.5; }
+.track[data-state="empty"] .ring-base { stroke: var(--line-2); stroke-width: 3; stroke-dasharray: 0.01 6.02; stroke-linecap: round; }
+.ring-arc { fill: none; stroke: var(--c); stroke-width: 4.5; stroke-linecap: round; }
+.ring-head { fill: var(--c); stroke: var(--bg); stroke-width: 1.6; }
+.track[data-state="rec"] .ring-arc { animation: pulse 1.1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .42; } }
+
+.face {
+  position: absolute; inset: 9.5%;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, var(--face-hi), var(--face-lo) 74%);
+  box-shadow: var(--pad-shadow);
+  overflow: hidden;
+  transition: transform .07s ease-out;
+}
+.track[data-state="rec"] .face { background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--rec) 22%, var(--face-hi)), color-mix(in srgb, var(--rec) 10%, var(--face-lo)) 74%); }
+.track[data-state="dub"] .face { background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--dub) 18%, var(--face-hi)), color-mix(in srgb, var(--dub) 8%, var(--face-lo)) 74%); }
+.track[data-state="rec"] .face, .track[data-state="dub"] .face, .track[data-state="play"] .face {
+  box-shadow: var(--pad-shadow), 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent), 0 0 26px -4px color-mix(in srgb, var(--c) 45%, transparent);
+}
+.pad:active .face { transform: scale(.955); }
+.wave { position: absolute; inset: 0; width: 100%; height: 100%; }
+.face-in { position: relative; display: grid; justify-items: center; gap: 1px; pointer-events: none; }
+.pad-icon { width: clamp(20px, calc(var(--pad) * .17), 30px); height: clamp(20px, calc(var(--pad) * .17), 30px); color: var(--c); }
+.track[data-state="empty"] .pad-icon { width: clamp(16px, calc(var(--pad) * .13), 22px); height: clamp(16px, calc(var(--pad) * .13), 22px); }
+.track[data-state="muted"] .pad-icon, .track[data-state="ready"] .pad-icon { color: var(--ink-2); }
+.pad-label { font-size: clamp(11.5px, calc(var(--pad) * .085), 14px); font-weight: 650; color: var(--ink); letter-spacing: -.005em; }
+.track[data-state="empty"] .pad-label { color: var(--ink-2); }
+.pad-time { min-height: 1.2em; font-size: clamp(11px, calc(var(--pad) * .075), 13px); font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pad-time:empty { display: none; }
+
+.trow, .vrow { width: 100%; display: flex; align-items: center; min-width: 0; }
+.trow { gap: 0; padding-left: 8px; }
+.tname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; font-weight: 650; white-space: nowrap; }
+.vrow { gap: 2px; padding-right: 8px; }
+.mute[aria-pressed="true"] { color: var(--ink); background: var(--panel-2); }
+
+/* Schieberegler */
+input[type="range"] {
+  --fill: 100%;
+  -webkit-appearance: none; appearance: none;
+  flex: 1; min-width: 0; width: 100%; height: 36px; margin: 0;
+  background: transparent; touch-action: pan-y;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 4px;
+  background: linear-gradient(to right, var(--ink-2) var(--fill), var(--line-2) var(--fill));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 20px; height: 20px; margin-top: -8px;
+  border-radius: 50%; border: 0; background: var(--ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+}
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; background: var(--line-2); }
+input[type="range"]::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--ink-2); }
+input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+input[type="range"]:disabled { opacity: .35; }
+
+/* ───────────── Transport ───────────── */
+.transport {
+  position: sticky; bottom: 0; z-index: 5; flex: none;
+  margin: 0 calc(-1 * var(--gutter-r)) 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter-r) calc(10px + env(safe-area-inset-bottom, 0px)) var(--gutter);
+  background: var(--bg);
+}
+.loopline { height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.loopline span { display: block; height: 100%; background: var(--play); transform-origin: 0 50%; transform: scaleX(0); }
+.transport-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding-top: 10px; }
+.tbtn {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: 76px; padding: 6px 8px; border: 0; border-radius: 14px;
+  background: transparent; color: var(--ink-2); font-size: 12.5px; font-weight: 600;
+  touch-action: manipulation;
+}
+.tbtn svg { width: 22px; height: 22px; }
+.tbtn:active { background: var(--panel-2); }
+.tbtn:disabled { opacity: .3; cursor: default; }
+#btn-clear-all { justify-self: start; }
+#btn-export { justify-self: end; }
+.play-wrap { display: grid; justify-items: center; gap: 4px; }
+.play {
+  display: grid; place-items: center;
+  width: 64px; height: 64px; padding: 0;
+  border: 0; border-radius: 50%;
+  background: var(--ink); color: var(--bg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  touch-action: manipulation; transition: transform .07s ease-out;
+}
+.play svg { width: 28px; height: 28px; }
+.play:not(.is-stop) svg { margin-left: 3px; }
+.play:active { transform: scale(.94); }
+.play:disabled { opacity: .35; box-shadow: none; cursor: default; }
+.loopinfo { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ───────────── Meldungen ───────────── */
+.toast {
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
+  bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 10px;
+  width: max-content; max-width: min(520px, calc(100vw - 32px));
+  padding: 8px 8px 8px 16px; min-height: 48px;
+  border-radius: 14px; background: var(--toast-bg); color: var(--toast-ink);
+  font-size: 14.5px; line-height: 1.3; box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
+  animation: rise .18s ease-out;
+}
+.toast button {
+  flex: none; height: 36px; padding: 0 12px; border: 0; border-radius: 9px;
+  background: transparent; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
+}
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* ───────────── Startbildschirm ───────────── */
+.intro {
+  position: fixed; inset: 0; z-index: 40; overflow-y: auto; display: flex;
+  background: var(--bg);
+  padding: calc(20px + env(safe-area-inset-top, 0px)) var(--gutter-r) calc(20px + env(safe-area-inset-bottom, 0px)) var(--gutter);
+}
+.intro-in { width: 100%; max-width: 420px; margin: auto; display: grid; gap: 16px; }
+.intro-art { width: min(56vw, 30dvh, 210px); height: auto; justify-self: center; margin-bottom: 4px; }
+.ia-glow { fill: none; stroke: var(--play); stroke-width: 10; opacity: .1; }
+.ia-base { fill: none; stroke: var(--ring-base); stroke-width: 7; }
+.ia-arc { fill: none; stroke: var(--play); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 384 566; }
+.ia-head { fill: var(--play); stroke: var(--bg); stroke-width: 3; }
+.ia-face { fill: var(--face-lo); stroke: var(--line); stroke-width: 1; }
+.ia-wave { fill: var(--play); opacity: .85; }
+.ia-dot { fill: var(--rec); }
+.intro h1 { margin: 0; font-size: clamp(34px, 9vw, 44px); line-height: 1.05; letter-spacing: -.025em; }
+.lead { margin: -4px 0 0; font-size: 17px; color: var(--ink-2); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.steps li { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.led { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--c, var(--idle)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--idle)) 22%, transparent); }
+.led.rec { --c: var(--rec); }
+.led.play { --c: var(--play); }
+.led.dub { --c: var(--dub); }
+.led.idle { --c: var(--idle); }
+.privacy { display: flex; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.privacy svg { width: 22px; height: 22px; flex: none; color: var(--play); margin-top: 1px; }
+.privacy p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+.privacy b { color: var(--ink); }
+.start-error {
+  margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14.5px;
+  background: color-mix(in srgb, var(--rec) 12%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--rec) 45%, var(--line));
+}
+.install { display: grid; gap: 8px; }
+.install-hint { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 14.5px; color: var(--ink-2); }
+.install-help { margin-top: 10px; }
+.intro-tip { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: var(--ink-3); }
+.intro-tip svg { width: 18px; height: 18px; flex: none; }
+
+.resume {
+  position: fixed; inset: 0; z-index: 35;
+  display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+}
+.resume p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+
+/* ───────────── Buttons ───────────── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 46px; padding: 0 18px;
+  border: 1px solid var(--line-2); border-radius: 14px;
+  background: var(--panel-2); color: var(--ink);
+  font-size: 15.5px; font-weight: 650; touch-action: manipulation;
+}
+.btn svg { width: 21px; height: 21px; flex: none; }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: transparent; }
+.btn.big { min-height: 56px; font-size: 17px; border-radius: 16px; }
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn-row .btn { flex: 1 1 140px; }
+.linkbtn { display: inline-flex; align-items: center; min-height: 40px; margin-top: 4px; padding: 0 2px; border: 0; background: none; color: var(--ink-2); font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; touch-action: manipulation; }
+#btn-calib { width: 100%; margin-top: 10px; }
+
+/* ───────────── Einstellungen & Dialoge ───────────── */
+dialog.sheet {
+  width: 100%; max-width: 560px; max-height: 100dvh;
+  margin: auto auto 0; padding: 0; border: 0;
+  background: transparent; color: var(--ink); overflow: visible;
+}
+dialog.sheet::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.sheet[open] .sheet-in { animation: sheet .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes sheet { from { transform: translateY(24px); opacity: .6; } }
+.sheet-in {
+  display: flex; flex-direction: column; max-height: 90dvh;
+  background: var(--panel); border: 1px solid var(--line); border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 10px 4px 20px; }
+.sheet-head h2 { margin: 0; font-size: 21px; letter-spacing: -.015em; }
+.sheet-body { overflow-y: auto; padding: 4px 20px 24px; overscroll-behavior: contain; }
+.group { padding: 14px 0 16px; border-top: 1px solid var(--line); }
+.group:first-child { border-top: 0; padding-top: 6px; }
+.group h3, .help h3 { margin: 0 0 10px; font-size: 13.5px; font-weight: 700; color: var(--ink-3); }
+.help h3 { margin-top: 20px; }
+.field { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.field label { font-weight: 600; }
+.field output { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 15px; }
+.select-field { align-items: center; margin-top: 14px; }
+select {
+  min-width: 0; max-width: 64%; height: 42px; padding: 0 10px;
+  border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel-2);
+}
+.hint { margin: 8px 0 0; font-size: 14px; color: var(--ink-3); }
+.hint.ok { color: var(--play); }
+.hint.warn { color: var(--rec); }
+#btn-autolevel { width: 100%; margin-top: 6px; }
+.lat-row { display: flex; align-items: center; gap: 6px; }
+.lat-row .ibtn { font-size: 24px; font-weight: 500; background: var(--panel-2); border: 1px solid var(--line); }
+.group .btn-row { margin-top: 10px; }
+.switch { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 0 2px; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sw { position: relative; width: 46px; height: 28px; margin-top: 1px; border-radius: 99px; background: var(--line-2); transition: background .15s; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .15s; }
+.switch input:checked + .sw { background: var(--play); }
+.switch input:checked + .sw::after { transform: translateX(18px); }
+.switch input:focus-visible + .sw { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sw-text b { display: block; font-weight: 650; }
+.sw-text small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--ink-3); }
+.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14.5px; color: var(--ink-2); }
+.meta { margin: 14px 0 0; font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.help-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.help-steps li { display: flex; gap: 12px; align-items: baseline; }
+.help-steps .led { transform: translateY(1px); }
+.help-steps p { margin: 0; font-size: 15px; color: var(--ink-2); }
+.help-steps b { color: var(--ink); }
+.legend { margin: 0; display: grid; gap: 8px; }
+.legend div { display: flex; gap: 12px; align-items: center; }
+.legend dt { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); }
+.legend dt svg { width: 18px; height: 18px; }
+.legend dd { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--panel-2); font: 600 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; color: var(--ink); }
+.exp-info { margin: 4px 0 14px; font-size: 15.5px; font-variant-numeric: tabular-nums; }
+
+/* ───────────── Größen & Ausrichtungen ───────────── */
+/* Die Pad-Größe und die Spaltenzahl (2×2 oder 4×1) berechnet app.js aus dem verfügbaren Platz. */
+@media (max-height: 760px) {
+  .top { height: 50px; }
+  .coach { height: 46px; padding: 2px; }
+  .coach-text { font-size: 14px; }
+  .track { gap: 6px; padding-top: 12px; }
+  .tracks { gap: 10px; padding-bottom: 10px; }
+}
+@media (max-height: 680px) {
+  .top { height: 46px; }
+  .meter { height: 38px; }
+  .coach { height: 40px; }
+  .coach-text { font-size: 13.5px; }
+  .nudge { padding-block: 3px; }
+  .chip { height: 28px; }
+  .track { gap: 4px; padding-top: 10px; }
+  .ibtn.sm { width: 38px; height: 38px; }
+  input[type="range"] { height: 34px; }
+  .transport-row { padding-top: 8px; }
+  .play { width: 56px; height: 56px; }
+  .loopinfo { display: none; }
+}
+@media (min-width: 760px) {
+  dialog.sheet { margin: auto; }
+  .sheet-in { border-radius: 22px; border-bottom: 1px solid var(--line); max-height: 86dvh; }
+  .toast { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+  .track { padding: 18px 12px 8px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .app { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr auto; column-gap: 14px; }
+  .top { display: contents; }
+  .brand { grid-column: 1; grid-row: 1; height: 48px; }
+  .meter { grid-column: 2; grid-row: 1; align-self: center; height: 38px; }
+  .top-actions { grid-column: 3; grid-row: 1; align-self: center; }
+  .coach, .tracks, .transport { grid-column: 1 / -1; }
+  .coach { height: 36px; }
+  .coach-text { -webkit-line-clamp: 1; font-size: 13.5px; }
+  .track { gap: 2px; padding-top: 8px; }
+  .tracks { padding-bottom: 8px; }
+  .transport-row { padding-top: 6px; }
+  .play { width: 50px; height: 50px; }
+  .loopinfo { display: none; }
+  .toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ───────────── Einfache Ansicht: ein großer Knopf, der Loop als Balken, Schichten als Balken ───────────── */
+:root {
+  --l1: #30d158; --l2: #64d2ff; --l3: #bf5af2; --l4: #ffd60a;
+  --l5: #ff9f0a; --l6: #ff6482; --l7: #8c88ff; --l8: #66d4cf;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --l1: #12a046; --l2: #0a7fc0; --l3: #9a3fd0; --l4: #a88400;
+    --l5: #d27400; --l6: #d12f55; --l7: #4b48d6; --l8: #138f87;
+  }
+}
+body:not([data-view="simple"]) .simple { display: none; }
+body[data-view="simple"] .tracks, body[data-view="simple"] .transport { display: none; }
+body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; max-width: 640px; }
+
+.viewsw { display: inline-flex; flex: none; padding: 3px; margin-right: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.viewsw button { height: 34px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); font-size: 14px; font-weight: 650; white-space: nowrap; touch-action: manipulation; }
+.viewsw button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+.simple { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.s-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.s-controls { flex: none; display: flex; flex-direction: column; gap: 10px; }
+
+/* Der Loop als Balken – läuft wie bei einem Musikspieler von links nach rechts */
+.s-bar { position: relative; flex: none; height: 64px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.s-fill { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--ph, 0)); background: color-mix(in srgb, var(--play) 24%, transparent); }
+.s-ph { position: absolute; top: 0; bottom: 0; left: calc(var(--ph, 0) * 100%); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); pointer-events: none; }
+.s-bar-l, .s-bar-r { position: absolute; top: 50%; transform: translateY(-50%); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s-bar-l { left: 16px; }
+.s-bar-r { right: 16px; color: var(--ink-2); }
+.s-bar .s-ph { display: none; }
+.s-bar[data-st="empty"] .s-fill, .s-bar[data-st="rec"] .s-fill { display: none; }
+.s-fill { box-shadow: inset -3px 0 0 color-mix(in srgb, var(--ink) 70%, transparent); }
+.s-bar[data-st="empty"] .s-bar-r { left: 0; right: 0; text-align: center; color: var(--ink-3); font-weight: 600; }
+.s-bar[data-st="rec"] { border-color: var(--rec); background: color-mix(in srgb, var(--rec) 20%, var(--panel)); animation: s-pulse 1.1s ease-in-out infinite; }
+.s-bar[data-st="rec"] .s-bar-l { color: var(--rec); }
+.s-bar[data-st="dub"] .s-fill { background: color-mix(in srgb, var(--dub) 28%, transparent); }
+.s-bar[data-st="dub"] .s-bar-l { color: var(--dub); }
+.s-bar[data-st="stop"] .s-ph { opacity: .35; }
+@keyframes s-pulse { 50% { background: color-mix(in srgb, var(--rec) 8%, var(--panel)); } }
+
+.s-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 2px 4px 0; }
+#s-count { font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.s-hint { font-size: 13.5px; color: var(--ink-3); text-align: right; }
+
+/* Schichten: neueste oben, jede als Balken mit ihrer Wellenform */
+.s-list { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.s-layer {
+  --lc: var(--l1);
+  position: relative; flex: none; width: 100%; height: 56px; padding: 0;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
+  color: var(--ink); overflow: hidden; touch-action: manipulation; text-align: left;
+}
+.s-lwave { position: absolute; inset: 0; width: 100%; height: 100%; }
+.s-chip {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent); font-size: 15px; font-weight: 700; white-space: nowrap;
+}
+.s-chip.l { left: 10px; }
+.s-chip.l::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--lc); }
+.s-chip.r { right: 10px; font-size: 14px; font-weight: 650; }
+.s-chip svg { width: 18px; height: 18px; }
+.s-layer[data-st="off"] { background: var(--bg-2); }
+.s-layer[data-st="off"] .s-lwave { opacity: .3; }
+.s-layer[data-st="off"] .s-chip { color: var(--ink-3); }
+.s-layer[data-st="rec"] { border-color: var(--rec); animation: s-pulse 1.1s ease-in-out infinite; }
+.s-layer[data-st="rec"] .s-chip.r { color: var(--rec); }
+.s-layer:disabled { cursor: default; }
+.s-layer .s-ph { opacity: .7; }
+.simple[data-run="0"] .s-layer .s-ph { display: none; }
+
+.s-empty { list-style: none; margin: auto 0; padding: 18px; display: grid; gap: 14px; border: 1px dashed var(--line-2); border-radius: 16px; font-size: 16.5px; color: var(--ink-2); }
+.s-empty li { display: flex; align-items: center; gap: 14px; }
+.s-empty b { color: var(--ink); }
+
+/* Der große Knopf – sagt immer, was als Nächstes passiert */
+.s-main {
+  display: flex; align-items: center; gap: 16px; width: 100%; min-height: 108px; padding: 14px 20px;
+  border: 0; border-radius: 26px; text-align: left; touch-action: manipulation; -webkit-touch-callout: none;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .3); transition: transform .07s ease-out;
+}
+.s-main:active { transform: scale(.98); }
+.s-main-ico { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, .24); }
+.s-main-ico svg { width: 32px; height: 32px; }
+.s-main-txt { display: grid; gap: 2px; min-width: 0; }
+.s-main b { font-size: clamp(22px, 6.6vw, 28px); line-height: 1.1; letter-spacing: -.01em; }
+.s-main small { font-size: 15.5px; line-height: 1.25; opacity: .88; }
+.s-main[data-k="idle"], .s-main[data-k="rec"] { background: var(--rec); color: #fff; }
+.s-main[data-k="add"], .s-main[data-k="dub"] { background: var(--dub); color: #1d1405; }
+.s-main[data-k="add"] .s-main-ico, .s-main[data-k="dub"] .s-main-ico, .s-main[data-k="play"] .s-main-ico { background: rgba(0, 0, 0, .12); }
+.s-main[data-k="play"] { background: var(--play); color: #06210f; }
+.s-main[data-k="rec"] .s-main-ico, .s-main[data-k="dub"] .s-main-ico { animation: s-ring 1.1s ease-in-out infinite; }
+@keyframes s-ring { 50% { box-shadow: 0 0 0 8px rgba(255, 255, 255, .25); } }
+
+.s-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.s-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 0 12px;
+  border: 1px solid var(--line-2); border-radius: 16px; background: var(--panel-2); color: var(--ink);
+  font-size: 16.5px; font-weight: 650; line-height: 1.2; touch-action: manipulation;
+}
+.s-btn svg { width: 22px; height: 22px; flex: none; }
+.s-btn:disabled { opacity: .35; cursor: default; }
+.s-btn:not(:disabled):active { background: var(--line); }
+.s-foot { display: flex; justify-content: space-between; gap: 12px; }
+.s-link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; touch-action: manipulation; }
+.s-link:disabled { opacity: .35; text-decoration: none; cursor: default; }
+
+@media (max-width: 440px) {
+  .brand span { display: none; }
+}
+@media (max-height: 700px) {
+  .simple { gap: 8px; }
+  .s-view, .s-controls { gap: 8px; }
+  .s-bar { height: 54px; }
+  .s-layer { height: 50px; }
+  .s-main { min-height: 92px; padding: 10px 18px; }
+  .s-main-ico { width: 54px; height: 54px; }
+  .s-btn { min-height: 52px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  body[data-view="simple"] .app { max-width: 1000px; }
+  .simple { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 16px; }
+  .s-view { min-height: 0; }
+  .s-controls { justify-content: center; }
+  .simple { grid-column: 1 / -1; }
+  .s-bar { height: 48px; }
+  .s-layer { height: 46px; }
+  .s-main { min-height: 84px; }
+  .s-main-ico { width: 50px; height: 50px; }
+  .s-btn { min-height: 48px; }
+}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="currentColor"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.3v13.4a.9.9 0 0 0 1.37.77l10.7-6.7a.9.9 0 0 0 0-1.54L9.37 4.53A.9.9 0 0 0 8 5.3z" fill="currentColor"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.4" fill="currentColor"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.5 3 8l9 4.5L21 8z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16 9 4.5 9-4.5"/></g></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M3.5 9.2h3.6L11.6 5v14l-4.5-4.2H3.5z" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15.2 9a4.3 4.3 0 0 1 0 6"/><path d="M17.9 6.3a8 8 0 0 1 0 11.4"/></g></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3.5 9.2h3.6L11.6 5v14l-4.5-4.2H3.5z" fill="currentColor"/><path d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5 4 10l4.5-4.5"/><path d="M4 10h10.5a5.5 5.5 0 0 1 0 11H10"/></g></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M9 6.5V4.2h6v2.3"/><path d="M6 6.5l1 13a1.7 1.7 0 0 0 1.7 1.5h6.6a1.7 1.7 0 0 0 1.7-1.5l1-13"/><path d="M10 11v6M14 11v6"/></g></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11.5"/><path d="m7 10.5 5 5 5-5"/><path d="M4.5 20h15"/></g></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.5V3.5"/><path d="M7.5 8 12 3.5 16.5 8"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/></g></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></g></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.4"/></g><circle cx="12" cy="17" r="1.25" fill="currentColor"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></g></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></g></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4.5" height="7" rx="1.6"/><rect x="16" y="14" width="4.5" height="7" rx="1.6"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.8h5"/></g></symbol>
+  <symbol id="i-logo" viewBox="0 0 32 32"><circle class="lg-base" cx="16" cy="16" r="12" fill="none" stroke-width="3.4"/><path class="lg-arc" d="M16 4a12 12 0 1 1-11.3 8" fill="none" stroke-width="3.4" stroke-linecap="round"/><circle class="lg-dot" cx="16" cy="16" r="4.6"/></symbol>
+</svg>
+
+<div class="app" id="app" inert>
+  <header class="top">
+    <div class="brand"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><span>Loopstation</span></div>
+    <div class="top-actions">
+      <div class="viewsw" role="group" aria-label="Ansicht">
+        <button type="button" data-view="simple" aria-pressed="true">Einfach</button>
+        <button type="button" data-view="tracks" aria-pressed="false">4 Spuren</button>
+      </div>
+      <button class="ibtn" id="btn-help" type="button" aria-label="Hilfe"><svg aria-hidden="true"><use href="#i-help"/></svg></button>
+      <button class="ibtn" id="btn-settings" type="button" aria-label="Einstellungen"><svg aria-hidden="true"><use href="#i-sliders"/></svg></button>
+    </div>
+  </header>
+
+  <button class="meter" id="meter" type="button" aria-label="Eingangspegel – öffnet die Pegel-Einstellungen">
+    <svg class="meter-ico" aria-hidden="true"><use href="#i-mic"/></svg>
+    <span class="meter-bar" aria-hidden="true"><span class="meter-fill"></span><span class="meter-hold"></span></span>
+    <span class="meter-status">Eingang</span>
+  </button>
+
+  <div class="coach">
+    <p class="coach-text" id="coach" aria-live="polite"></p>
+    <div class="nudge" id="nudge" hidden>
+      <svg aria-hidden="true"><use href="#i-timer"/></svg>
+      <span>Overdubs exakt im Takt: einmal Timing messen.</span>
+      <button class="chip" id="nudge-go" type="button">Messen</button>
+      <button class="ibtn xs" id="nudge-x" type="button" aria-label="Hinweis ausblenden"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+  </div>
+
+  <section class="simple" id="simple" aria-label="Einfache Ansicht">
+    <div class="s-view">
+    <div class="s-bar" id="s-bar" data-st="empty" aria-hidden="true">
+      <span class="s-fill"></span><span class="s-ph"></span>
+      <span class="s-bar-l" id="s-bar-l"></span><span class="s-bar-r" id="s-bar-r">Noch kein Loop</span>
+    </div>
+    <div class="s-head"><span id="s-count">Schichten</span><span class="s-hint" id="s-hint"></span></div>
+    <div class="s-list" id="s-list">
+      <ol class="s-empty" id="s-empty">
+        <li><span class="led rec" aria-hidden="true"></span><span><b>Großen Knopf antippen</b> und losspielen.</span></li>
+        <li><span class="led play" aria-hidden="true"></span><span><b>Nochmal antippen:</b> Dein Loop läuft.</span></li>
+        <li><span class="led dub" aria-hidden="true"></span><span><b>Wieder antippen:</b> Eine neue Schicht kommt dazu.</span></li>
+      </ol>
+    </div>
+    </div>
+    <div class="s-controls">
+    <button class="s-main" id="s-main" type="button" data-k="idle">
+      <span class="s-main-ico" aria-hidden="true"><svg><use href="#i-rec"/></svg></span>
+      <span class="s-main-txt"><b id="s-main-title">Aufnehmen</b><small id="s-main-sub">Tippe und spiel los</small></span>
+    </button>
+    <div class="s-row">
+      <button class="s-btn" id="s-undo" type="button" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Letzte Schicht&nbsp;weg</span></button>
+      <button class="s-btn" id="s-stop" type="button" disabled><svg aria-hidden="true"><use href="#i-stop"/></svg><span>Stopp</span></button>
+    </div>
+    <div class="s-foot">
+      <button class="s-link" id="s-clear" type="button" disabled>Alles löschen</button>
+      <button class="s-link" id="s-export" type="button" disabled>Als Datei speichern</button>
+    </div>
+    </div>
+  </section>
+
+  <main class="tracks" id="tracks" aria-label="Spuren"></main>
+
+  <footer class="transport">
+    <div class="loopline" aria-hidden="true"><span id="loopline-fill"></span></div>
+    <div class="transport-row">
+      <button class="tbtn" id="btn-clear-all" type="button" disabled><svg aria-hidden="true"><use href="#i-trash"/></svg><span>Alles löschen</span></button>
+      <div class="play-wrap">
+        <button class="play" id="btn-play" type="button" disabled aria-label="Alle Spuren starten"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+        <span class="loopinfo" id="loopinfo">Noch kein Loop</span>
+      </div>
+      <button class="tbtn" id="btn-export" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Export</span></button>
+    </div>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-act" hidden></button></div>
+
+<section class="intro" id="intro" aria-labelledby="intro-title">
+  <div class="intro-in">
+    <svg class="intro-art" viewBox="0 0 200 200" aria-hidden="true">
+      <circle class="ia-glow" cx="100" cy="100" r="96"/>
+      <circle class="ia-base" cx="100" cy="100" r="90"/>
+      <circle class="ia-arc" cx="100" cy="100" r="90" transform="rotate(-90 100 100)"/>
+      <circle class="ia-head" cx="100" cy="10" r="7" transform="rotate(245 100 100)"/>
+      <circle class="ia-face" cx="100" cy="100" r="76"/>
+      <path class="ia-wave" id="intro-wave" d=""/>
+      <circle class="ia-dot" cx="100" cy="100" r="17"/>
+    </svg>
+    <h1 id="intro-title">Loopstation</h1>
+    <p class="lead">Nimm Loops auf, schichte sie übereinander und spiel dazu. Direkt im Browser, auf deinem Handy.</p>
+    <ol class="steps">
+      <li><span class="led rec" aria-hidden="true"></span><span><b>Tippen</b> – die Aufnahme startet</span></li>
+      <li><span class="led play" aria-hidden="true"></span><span><b>Nochmal tippen</b> – der Loop läuft</span></li>
+      <li><span class="led dub" aria-hidden="true"></span><span><b>Wieder tippen</b> – darüber aufnehmen</span></li>
+    </ol>
+    <div class="privacy">
+      <svg aria-hidden="true"><use href="#i-lock"/></svg>
+      <p><b>Privat.</b> Alles bleibt auf deinem Gerät: keine Uploads, kein Konto, kein Tracking. Aufnahmen verschwinden beim Schließen, außer du exportierst sie.</p>
+    </div>
+    <button class="btn primary big" id="btn-start" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg><span id="start-label">Mikrofon freigeben und starten</span></button>
+    <p class="start-error" id="start-error" role="alert" hidden></p>
+    <div class="install" id="install" hidden>
+      <button class="btn" id="btn-install" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg><span>Als App installieren</span></button>
+      <p class="install-hint" id="install-hint" hidden></p>
+    </div>
+    <p class="intro-tip"><svg aria-hidden="true"><use href="#i-headphones"/></svg><span>Mit Kopfhörern klingen Overdubs am saubersten.</span></p>
+  </div>
+</section>
+
+<div class="resume" id="resume" hidden>
+  <button class="btn primary big" id="btn-resume" type="button"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Tippen zum Fortsetzen</span></button>
+  <p>Der Browser hat den Ton pausiert.</p>
+</div>
+
+<dialog class="sheet" id="dlg-settings" aria-labelledby="set-title">
+  <div class="sheet-in">
+    <header class="sheet-head">
+      <h2 id="set-title">Einstellungen</h2>
+      <button class="ibtn" type="button" data-close aria-label="Schließen"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="sheet-body">
+      <section class="group" aria-labelledby="g-in">
+        <h3 id="g-in">Eingang</h3>
+        <div class="meter meter-inline" aria-hidden="true">
+          <svg class="meter-ico"><use href="#i-mic"/></svg>
+          <span class="meter-bar"><span class="meter-fill"></span><span class="meter-hold"></span></span>
+          <span class="meter-status">Eingang</span>
+        </div>
+        <div class="field"><label for="gain">Eingangspegel</label><output id="gain-out" for="gain">0 dB</output></div>
+        <input type="range" id="gain" min="-12" max="24" step="1" value="0">
+        <button class="btn" type="button" id="btn-autolevel">Automatisch einpegeln</button>
+        <p class="hint" id="autolevel-msg">Spiel oder sing 4 Sekunden so laut wie später beim Aufnehmen. Der Pegel wird so gesetzt, dass nichts übersteuert.</p>
+        <div class="field select-field" id="dev-row" hidden><label for="dev">Mikrofon</label><select id="dev"></select></div>
+        <label class="switch"><input type="checkbox" id="aec"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Echo-Unterdrückung</b><small>Für Lautsprecherbetrieb: Laufende Loops werden beim Overdub weniger mit aufgenommen. Kann Klang und Lautstärke etwas verändern.</small></span></label>
+        <label class="switch"><input type="checkbox" id="monitor"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Mithören</b><small>Du hörst dein Mikrofon live. Nur mit Kopfhörern, sonst koppelt es zurück.</small></span></label>
+      </section>
+
+      <section class="group" id="g-timing" aria-labelledby="g-time">
+        <h3 id="g-time">Timing</h3>
+        <p class="hint">Gleicht die Verzögerung von Mikrofon und Lautsprecher aus, damit Overdubs exakt im Takt landen.</p>
+        <div class="field"><label for="lat">Latenzausgleich</label><output id="lat-out" for="lat">–</output></div>
+        <div class="lat-row">
+          <button class="ibtn" type="button" id="lat-minus" aria-label="Latenzausgleich verringern">−</button>
+          <input type="range" id="lat" min="0" max="400" step="1" value="80">
+          <button class="ibtn" type="button" id="lat-plus" aria-label="Latenzausgleich erhöhen">+</button>
+        </div>
+        <button class="btn primary" type="button" id="btn-calib"><svg aria-hidden="true"><use href="#i-timer"/></svg><span>Automatisch messen</span></button>
+        <p class="hint" id="calib-msg">Lautsprecher an, Kopfhörer ab, kurz still sein. Es ertönen fünf kurze Klicks, das dauert etwa 4 Sekunden.</p>
+        <button class="linkbtn" type="button" id="btn-lat-auto">Auf Schätzwert zurücksetzen</button>
+      </section>
+
+      <section class="group" aria-labelledby="g-out">
+        <h3 id="g-out">Ausgang</h3>
+        <p class="hint">Der Schutz vor Übersteuern ist immer aktiv: Ein Limiter hält Wiedergabe und Export unter −1 dBFS, auch wenn sich viele Schichten addieren.</p>
+      </section>
+
+      <section class="group" aria-labelledby="g-priv">
+        <h3 id="g-priv">Datenschutz</h3>
+        <ul class="plain">
+          <li>Audio wird ausschließlich auf diesem Gerät verarbeitet. Es gibt keinen Server.</li>
+          <li>Netzwerkverbindungen sind per Content-Security-Policy technisch gesperrt.</li>
+          <li>Aufnahmen liegen nur im Arbeitsspeicher. Gespeichert werden allein deine Einstellungen (Pegel, Latenz) im Browser.</li>
+          <li>Verlässt du die App, wird das Mikrofon nach spätestens einer Sekunde freigegeben. Eine laufende Aufnahme wird vorher sauber beendet.</li>
+        </ul>
+        <p class="meta">Version <span id="ver"></span> · <span id="engine-info">–</span></p>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="dlg-help" aria-labelledby="help-title">
+  <div class="sheet-in">
+    <header class="sheet-head">
+      <h2 id="help-title">So funktioniert’s</h2>
+      <button class="ibtn" type="button" data-close aria-label="Schließen"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="sheet-body help">
+      <ol class="help-steps">
+        <li><span class="led rec" aria-hidden="true"></span><p><b>Antippen:</b> Die Aufnahme startet sofort. Spiel deine Phrase.</p></li>
+        <li><span class="led play" aria-hidden="true"></span><p><b>Nochmal antippen:</b> Der Loop schließt sich und läuft endlos weiter.</p></li>
+        <li><span class="led dub" aria-hidden="true"></span><p><b>Wieder antippen:</b> Du nimmst eine neue Schicht dazu auf. Nochmal tippen beendet sie.</p></li>
+        <li><span class="led idle" aria-hidden="true"></span><p><b>Oben umschalten:</b> „Einfach“ für einen Loop mit Schichten, „4 Spuren“ für vier unabhängige Spuren. Weitere Spuren rasten dort automatisch auf die Länge des ersten Loops ein, auch doppelt oder dreifach so lang (×2, ×3).</p></li>
+      </ol>
+      <h3>Einfache Ansicht</h3>
+      <dl class="legend">
+        <div><dt><svg aria-hidden="true"><use href="#i-plus"/></svg></dt><dd>Der große Knopf sagt immer, was als Nächstes passiert: aufnehmen, Loop fertig, neue Schicht, Schicht fertig.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg></dt><dd>Jede Aufnahme ist ein eigener Balken. Antippen schaltet die Schicht aus und wieder an.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>„Letzte Schicht weg“ entfernt die oberste Schicht. Über die Meldung unten holst du sie zurück.</dd></div>
+      </dl>
+      <p class="hint">Fußpedal: Viele Bluetooth-Notenblätterer senden Pfeil- oder Bildtasten. Rechts bzw. unten löst den großen Knopf aus, links bzw. oben entfernt die letzte Schicht.</p>
+      <h3>4-Spuren-Ansicht, pro Spur</h3>
+      <dl class="legend">
+        <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Stumm schalten, daneben die Lautstärke</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>Letzte Schicht entfernen. Ohne Schichten wird die Spur gelöscht.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-trash"/></svg></dt><dd>Spur löschen. Über die Meldung unten kannst du es kurz rückgängig machen.</dd></div>
+      </dl>
+      <h3>Unten</h3>
+      <dl class="legend">
+        <div><dt><svg aria-hidden="true"><use href="#i-play"/></svg></dt><dd>Startet oder stoppt alle Spuren gemeinsam, immer von vorne.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-download"/></svg></dt><dd>Export speichert den Mix als WAV-Datei auf deinem Gerät.</dd></div>
+      </dl>
+      <h3>Gutes Timing, sauberer Klang</h3>
+      <ul class="plain">
+        <li>Miss einmal die Latenz (Einstellungen › Timing). Danach sitzen Overdubs exakt.</li>
+        <li>Achte auf die Pegelanzeige oben. Bei „Zu laut!“ den Eingang leiser stellen. Die Wiedergabe ist durch einen Limiter gegen Übersteuern geschützt.</li>
+        <li>Mit Kopfhörern werden die Loops beim Overdub nicht erneut mit aufgenommen.</li>
+        <li>Bluetooth-Kopfhörer verzögern stark. Kabel oder Lautsprecher sind besser.</li>
+      </ul>
+      <h3>Als App nutzen</h3>
+      <p class="hint">iPhone: in Safari auf Teilen und dann „Zum Home-Bildschirm“. Android: im Chrome-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“. Danach startet die Loopstation wie eine App und funktioniert auch offline.</p>
+      <button class="btn install-help" id="btn-install-help" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg><span>Als App installieren</span></button>
+      <h3>Tastatur</h3>
+      <p class="hint">Einfach: <kbd>Leertaste</kbd> großer Knopf · <kbd>←</kbd> letzte Schicht weg. 4 Spuren: <kbd>1</kbd>–<kbd>4</kbd> Spur antippen · <kbd>Leertaste</kbd> Start/Stopp.</p>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="dlg-export" aria-labelledby="exp-title">
+  <div class="sheet-in">
+    <header class="sheet-head">
+      <h2 id="exp-title">Mix exportieren</h2>
+      <button class="ibtn" type="button" data-close aria-label="Schließen"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="sheet-body">
+      <p class="exp-info" id="exp-info">Mix wird erstellt …</p>
+      <div class="btn-row">
+        <button class="btn primary" type="button" id="btn-dl" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Herunterladen</span></button>
+        <button class="btn" type="button" id="btn-share" disabled hidden><svg aria-hidden="true"><use href="#i-share"/></svg><span>Teilen</span></button>
+      </div>
+      <p class="hint">Die Datei entsteht nur auf deinem Gerät: eine nahtlose Runde aller hörbaren Spuren, geschützt vor Übersteuern. Stumm geschaltete Spuren werden nicht exportiert.</p>
+    </div>
+  </div>
+</dialog>
+
+<script id="core">/*
+ * Loopstation · Audio-Kern
+ * ---------------------------------------------------------------------------
+ * Läuft als AudioWorklet im Audio-Thread (Fallback: ScriptProcessor im Hauptthread).
+ * Enthält außerdem reine Hilfsfunktionen (Limiter, Kalibrier-Analyse, Mixdown,
+ * WAV-Export), die auch im Hauptthread genutzt werden.
+ *
+ * Zeitachse
+ *   Alle Positionen sind Sample-Frames des AudioContext. Ein Ausgabesample, das bei
+ *   Frame X berechnet wird, gehört zur Zeitachsen-Position X. Ein Eingangssample, das
+ *   bei Frame P eintrifft, wurde gespielt, als Position P − rtl zu hören war
+ *   (rtl = Roundtrip-Latenz). Deshalb landen Aufnahmen genau dort, wo man sie hört.
+ *
+ * Schichten
+ *   Jede Spur besteht aus Schichten: die erste Aufnahme und jeder Overdub sind eigene
+ *   Puffer gleicher Länge. Rückgängig/Wiederherstellen verschiebt nur eine Schicht
+ *   (sofort, mit kurzer Blende), Schichten lassen sich einzeln stumm schalten.
+ *
+ * Echtzeit-Regel
+ *   Nichts im Audio-Thread darf lange blockieren. Große Kopien laufen nativ (TypedArray.set)
+ *   und portionsweise pro Audio-Block (Spur einsetzen, Zusammenführen, Wellenform, Export).
+ *
+ * Datenschutz: Dieser Code hat keinerlei Netzwerkzugriff. Audio existiert nur im Speicher.
+ */
+(function (G) {
+  'use strict';
+
+  const CB = 16;                      // Blockgröße für wachsende Speicher: 65536 Samples
+  const CH = 1 << CB;
+  const CM = CH - 1;
+  const BINS = 200;                   // Auflösung der Wellenform-Vorschau
+  const NT = 4;                       // Anzahl Spuren
+  const CEIL = Math.pow(10, -1 / 20); // −1 dBFS
+  const JOB_PEAKS = 16384;            // Samples pro Audio-Block für die Wellenform
+  const JOB_COPY = 65536;             // Samples pro Audio-Block für Kopien
+  const JOB_MERGE = 32768;            // Samples pro Audio-Block beim Zusammenführen
+
+  const mod = (a, n) => { const r = a % n; return r < 0 ? r + n : r; };
+
+  /** Weiche Begrenzung oberhalb von −1 dBFS (nur für den Eingang). */
+  function softClip(s) {
+    const a = s < 0 ? -s : s;
+    if (a <= CEIL) return s;
+    const y = CEIL + (1 - CEIL) * Math.tanh((a - CEIL) / (1 - CEIL));
+    return s < 0 ? -y : y;
+  }
+
+  /** Wachsender Sample-Speicher in festen Blöcken (kein großes Umkopieren im Audio-Thread). */
+  class Tape {
+    constructor() { this.c = []; this.n = 0; }
+    push(v) {
+      const k = this.n >> CB;
+      if (k === this.c.length) this.c.push(new Float32Array(CH));
+      this.c[k][this.n & CM] = v;
+      this.n++;
+    }
+    get(i) { return this.c[i >> CB][i & CM]; }
+    /** Kopiert n Samples ab Index from nativ nach dst[off …]. */
+    copyTo(from, n, dst, off) {
+      while (n > 0) {
+        const ci = from & CM, m = Math.min(n, CH - ci);
+        dst.set(this.c[from >> CB].subarray(ci, ci + m), off);
+        from += m; off += m; n -= m;
+      }
+    }
+  }
+
+  /**
+   * Brickwall-Limiter mit 2 ms Lookahead.
+   * Gleitendes Minimum der Zielverstärkung + Kastenmittel über das Lookahead-Fenster
+   * garantieren, dass kein Sample die Decke (−1 dBFS) überschreitet.
+   */
+  class Limiter {
+    constructor(sr) {
+      const D = Math.max(1, Math.round(sr * 0.002));
+      const W = D + 1;
+      this.D = D; this.W = W;
+      this.rel = 1 - Math.exp(-1 / (sr * 0.12));
+      this.dl = new Float32Array(D); this.di = 0;
+      this.qv = new Float64Array(W); this.qn = new Float64Array(W);
+      this.qh = 0; this.qt = 0; this.qc = 0;
+      this.bx = new Float64Array(W).fill(1); this.bi = 0; this.bs = W;
+      this.r = 1; this.n = 0; this.gmin = 1;
+    }
+    run(x) {
+      const W = this.W;
+      const a = x < 0 ? -x : x;
+      const t = a > CEIL ? CEIL / a : 1;
+      const n = this.n++;
+      while (this.qc > 0 && this.qn[this.qh] <= n - W) { this.qh = this.qh === W - 1 ? 0 : this.qh + 1; this.qc--; }
+      while (this.qc > 0) {
+        const b = this.qt === 0 ? W - 1 : this.qt - 1;
+        if (this.qv[b] >= t) { this.qt = b; this.qc--; } else break;
+      }
+      this.qv[this.qt] = t; this.qn[this.qt] = n;
+      this.qt = this.qt === W - 1 ? 0 : this.qt + 1; this.qc++;
+      const m = this.qv[this.qh];
+      this.r = m < this.r ? m : this.r + (m - this.r) * this.rel;
+      this.bs += this.r - this.bx[this.bi]; this.bx[this.bi] = this.r;
+      this.bi = this.bi === W - 1 ? 0 : this.bi + 1;
+      let g = this.bs / W;
+      if (g > 1) g = 1;
+      if (g < this.gmin) this.gmin = g;
+      const y = this.dl[this.di];
+      this.dl[this.di] = x;
+      this.di = this.di === this.D - 1 ? 0 : this.di + 1;
+      return y * g;
+    }
+  }
+
+  class Track {
+    constructor(i) { this.i = i; this.vol = 1; this.g = 0; this.fading = []; this.reset(); }
+    reset() {
+      this.layers = []; this.redo = [];
+      this.len = 0; this.mult = 1; this.muted = false; this.state = 'empty';
+    }
+    /** Puffer der ersten Schicht (Grundaufnahme) – null, wenn die Spur leer ist. */
+    get buf() { return this.layers.length ? this.layers[0].buf : null; }
+  }
+
+  class LoopCore {
+    constructor(sr, post) {
+      this.sr = sr;
+      this.post = post;
+      let H = 1 << 18;
+      while (H < 6 * sr) H <<= 1;                   // Eingangs-Historie ≥ 6 s, auch bei 96/192 kHz
+      this.H = H; this.HM = H - 1;
+      this.hist = new Float32Array(H);
+      this.f = 0;                                   // Frame am Beginn des nächsten Blocks
+      this.ig = 1; this.igT = 1;                    // Eingangsverstärkung (geglättet / Ziel)
+      this.mon = 0; this.monT = 0;                  // Mithören
+      this.rtl = Math.round(0.08 * sr);             // Latenzausgleich in Frames
+      this.sm = 1 - Math.exp(-1 / (0.005 * sr));    // ~5 ms Glättung gegen Klicks
+      this.XF = Math.max(16, Math.round(0.008 * sr)); // Blenden an Schnittstellen
+      this.minFirst = Math.round(0.25 * sr);
+      this.minNext = Math.round(0.1 * sr);
+      this.maxLen = Math.round(180 * sr);           // max. 3 Minuten pro Aufnahme
+      this.budget = 36e6;                           // max. Samples aller Schichten (≈ 144 MB)
+      this.tracks = [];
+      for (let i = 0; i < NT; i++) this.tracks.push(new Track(i));
+      this.L = 0; this.origin = 0; this.playing = false;
+      this.ops = []; this.open = null; this.uid = 0;
+      this.jobs = [];
+      this.lim = new Limiter(sr);
+      this.mix = new Float32Array(4096);
+      this.tmp = new Float32Array(4096);
+      this.mEvery = Math.round(sr / 30); this.mCount = 0;
+      this.pEvery = Math.round(sr * 0.12); this.pCount = 0;
+      this.ipk = 0; this.rpk = 0; this.clips = 0; this.opk = 0;
+      this.calib = null; this.trash = null;
+      this.post({ type: 'ready', D: this.lim.D, sr });
+    }
+
+    // ───────────────────────── Nachrichten vom Hauptthread ─────────────────────────
+    handle(m) {
+      if (!m || typeof m !== 'object') return;
+      const ti = m.t | 0;
+      switch (m.type) {
+        case 'tap': this.tap(ti, m.x); break;
+        case 'play':
+          if (this.L > 0 && !this.playing) { this.startTransport(); this.emitState(); }
+          break;
+        case 'stop':
+          if (this.open) this.close(this.open, this.clampX(m.x));
+          this.playing = false;
+          this.emitState();
+          break;
+        case 'mute': {
+          const t = this.tracks[ti];
+          if (t && t.layers.length) { t.muted = !!m.v; this.emitState(); }
+          break;
+        }
+        case 'lmute': {
+          const t = this.tracks[ti];
+          const ly = t && t.layers.find((l) => l.id === m.id);
+          if (ly) { this.flush(t); ly.muted = !!m.v; this.emitState(); }
+          break;
+        }
+        case 'vol': {
+          const t = this.tracks[ti];
+          if (t) t.vol = Math.max(0, Math.min(1.5, +m.v || 0));
+          break;
+        }
+        case 'undo': this.undo(ti); break;
+        case 'redo': this.redo(ti); break;
+        case 'clear': this.clear(ti); break;
+        case 'clearAll': this.clearAll(); break;
+        case 'restore': this.restore(); break;
+        case 'dropTrash': this.trash = null; break;
+        case 'commit':
+          if (this.open) { this.close(this.open, this.f - 1); this.emitState(); }
+          break;
+        case 'config':
+          if (m.rtl != null) this.rtl = Math.max(0, Math.min(Math.round(this.sr * 0.6), Math.round(+m.rtl) || 0));
+          if (m.inGain != null) this.igT = Math.max(0, Math.min(16, +m.inGain || 0));
+          if (m.monitor != null) this.monT = m.monitor ? 1 : 0;
+          break;
+        case 'calib': this.calibStart(); break;
+        case 'export': this.exportData(); break;
+        case 'state': this.emitState(); break;
+      }
+    }
+
+    clampX(x) {
+      const now = this.f;
+      x = Math.round(+x);
+      if (!(x <= now)) x = now;                 // NaN oder Zukunft
+      if (x < now - this.sr) x = now - this.sr; // veraltete Nachricht
+      return x;
+    }
+
+    /** Ein Tipp auf eine Spur: Bedeutung hängt vom aktuellen Zustand ab. */
+    tap(ti, x) {
+      const t = this.tracks[ti];
+      if (!t) return;
+      x = this.clampX(x);
+      const op = this.open;
+      if (op) {
+        this.close(op, x);
+        if (op.t === t) { this.emitState(); return; }
+      }
+      if (!t.layers.length) {
+        if (this.L > 0 && !this.playing) { this.startTransport(); x = this.origin; }
+        this.startRec(t, x);
+      } else if (!this.playing) {
+        this.startTransport();
+      } else if (t.muted) {
+        t.muted = false;
+      } else {
+        this.startDub(t, x);
+      }
+      this.emitState();
+    }
+
+    startTransport() { this.playing = true; this.origin = this.f; }
+
+    newLayer(len) {
+      return { id: ++this.uid, buf: new Float32Array(len), muted: false, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false };
+    }
+
+    /** Jede Aufnahme merkt sich Latenz und Ursprung ihres Starts – spätere Änderungen verschieben nichts. */
+    newOp(k, t, x) {
+      return { k, t, x0: x, x1: Infinity, nx: x, rtl: this.rtl, org: this.origin, tape: null, first: false, buf: null, layer: null, tail: null, fill: null };
+    }
+
+    startRec(t, x) {
+      if (this.L > 0 && x < this.origin) x = this.origin;
+      const op = this.newOp('rec', t, x);
+      op.tape = new Tape();
+      op.first = this.L === 0;
+      t.state = 'rec';
+      this.ops.push(op); this.open = op;
+    }
+
+    /** Overdub: legt eine neue, leere Schicht an und nimmt in sie hinein auf. */
+    startDub(t, x) {
+      if (x < this.origin) x = this.origin;
+      this.flush(t);
+      t.redo.length = 0;
+      if (!this.ensureRoom(t.len)) { this.event('full', t.i); return; }
+      const ly = this.newLayer(t.len);
+      t.layers.push(ly);
+      const op = this.newOp('dub', t, x);
+      op.buf = ly.buf; op.layer = ly;
+      t.state = 'dub';
+      this.ops.push(op); this.open = op;
+    }
+
+    /** Beendet eine offene Aufnahme/Overdub an Zeitachsen-Position x. */
+    close(op, x) {
+      if (this.open === op) this.open = null;
+      const t = op.t, XF = this.XF;
+      if (op.k === 'dub') {
+        op.x1 = Math.max(x, op.nx) + XF;
+        t.state = 'play';
+        return true;
+      }
+      if (op.first) {
+        // Erster Loop: definiert die Grundlänge. Der Rest der Latenz-Verzögerung wird
+        // nachträglich eingesammelt, dazu ein kurzer Nachlauf für die nahtlose Loop-Blende.
+        const L = x - op.x0;
+        if (L < this.minFirst) { this.cancel(op); this.event('short', t.i); return false; }
+        this.L = L; this.origin = op.x0; this.playing = true;
+        const ly = this.newLayer(L);
+        t.layers = [ly]; t.redo = []; t.len = L; t.mult = 1; t.state = 'play'; t.g = 0;
+        op.buf = ly.buf; op.layer = ly; op.tail = new Float32Array(XF); op.org = op.x0; op.x1 = op.x0 + L + XF;
+        this.startFill(op, 0);
+        return true;
+      }
+      // Weitere Spur: Länge rastet auf ein Vielfaches des ersten Loops ein.
+      const d = x - op.x0;
+      if (d < this.minNext) { this.cancel(op); this.event('short', t.i); return false; }
+      const L = this.L;
+      let k = Math.max(1, Math.round(d / L));
+      const kmax = Math.max(1, Math.floor(this.maxLen / L));
+      if (k > kmax) k = kmax;
+      const len = k * L, ly = this.newLayer(len);
+      t.layers = [ly]; t.redo = []; t.len = len; t.mult = k; t.state = 'play'; t.g = 0;
+      op.buf = ly.buf; op.layer = ly; op.x1 = Math.max(x, op.nx) + XF;
+      this.startFill(op, mod(op.x0 - op.org, len));
+      return true;
+    }
+
+    /**
+     * Setzt das bisher Aufgenommene portionsweise in den Schichtpuffer ein – beginnend an der
+     * Abspielposition, damit die Wiedergabe stets fertige Daten liest. Die Aufnahme selbst
+     * wartet so lange und holt den Rest danach aus der Eingangs-Historie.
+     */
+    startFill(op, off) {
+      const tape = op.tape, b = op.buf, len = b.length, n1 = Math.min(tape.n, len);
+      op.tape = null;
+      let start = mod(mod(this.f - this.origin, len) - off, len);
+      if (start >= n1) start = 0;
+      const j = { kind: 'fill', t: op.t, buf: b, op, tape, off, n1, len, start, done: 0 };
+      op.fill = j;
+      this.jobs.push(j);
+    }
+
+    cancel(op) {
+      this.drop(op);
+      op.t.state = op.t.layers.length ? 'play' : 'empty';
+      this.maybeReset();
+    }
+
+    drop(op) {
+      const i = this.ops.indexOf(op);
+      if (i >= 0) this.ops.splice(i, 1);
+      if (this.open === op) this.open = null;
+    }
+
+    /** Ohne jeden Inhalt gibt es auch keine Grundlänge mehr. */
+    maybeReset() {
+      if (this.open || this.tracks.some((x) => x.layers.length)) return;
+      this.L = 0; this.playing = false; this.ops.length = 0;
+    }
+
+    /** Schreibt verfügbare Eingangssamples einer Aufnahme in ihr Ziel. */
+    runOp(op, fEnd) {
+      const t = op.t;
+      if (op.layer && t.layers.indexOf(op.layer) < 0) { this.drop(op); return; } // Schicht entfernt
+      if (op.fill) return;                                                       // Einsetzen läuft noch
+      const rtl = op.rtl, hist = this.hist, HM = this.HM;
+      const avail = fEnd - rtl;
+      const oldest = fEnd - this.H + 1024 - rtl;
+      if (op.nx < oldest) {
+        // Nur nach sehr langen Aussetzern: fehlende Daten als Stille behandeln
+        if (op.tape) { while (op.nx < oldest) { op.tape.push(0); op.nx++; } }
+        else op.nx = oldest;
+      }
+      const end = op.x1 < avail ? op.x1 : avail;
+      let x = op.nx;
+      if (x < end) {
+        if (op.tape) {
+          const maxEnd = op.x0 + this.maxLen;
+          const lim = end < maxEnd ? end : maxEnd;
+          const tape = op.tape;
+          for (; x < lim; x++) tape.push(hist[(x + rtl) & HM]);
+          op.nx = x;
+          if (x >= maxEnd && this.open === op) {
+            this.close(op, maxEnd);
+            this.event('max', t.i);
+            this.emitState();
+          }
+          return;
+        }
+        if (op.first) {
+          const b = op.buf, L = b.length, tail = op.tail, XF = tail.length;
+          for (; x < end; x++) {
+            const i = x - op.x0, s = hist[(x + rtl) & HM];
+            if (i < L) b[i] = s; else if (i - L < XF) tail[i - L] = s;
+          }
+        } else {
+          for (; x < end; x++) this.add(op, x, hist[(x + rtl) & HM]);
+        }
+        op.nx = x;
+      }
+      if (op.nx >= op.x1) this.finish(op);
+    }
+
+    /** Mischt ein Sample additiv in die Schicht der Aufnahme (mit Ein-/Ausblende). */
+    add(op, x, s) {
+      const b = op.buf, len = b.length;
+      const p = mod(x - op.org, len);
+      let g = 1;
+      const di = x - op.x0;
+      if (di < this.XF) g = di / this.XF;
+      if (op.x1 !== Infinity) { const de = op.x1 - x; if (de < this.XF) g *= de / this.XF; }
+      const v = b[p] + s * g;
+      b[p] = v;
+      const ly = op.layer;
+      const bin = (p * BINS / len) | 0;
+      const av = v < 0 ? -v : v;
+      if (av > ly.peaks[bin]) { ly.peaks[bin] = av; ly.pdirty = true; }
+    }
+
+    finish(op) {
+      this.drop(op);
+      const t = op.t, ly = op.layer;
+      if (op.k === 'rec' && op.first && op.tail) {
+        // Nahtlose Loop-Blende: Nachlauf (Fortsetzung des Endes) in den Anfang überblenden.
+        const b = op.buf, tail = op.tail, XF = tail.length, n = Math.min(XF, b.length);
+        for (let j = 0; j < n; j++) {
+          const a = ((j + 0.5) / XF) * (Math.PI / 2);
+          b[j] = b[j] * Math.sin(a) + tail[j] * Math.cos(a);
+        }
+      }
+      if (ly && t.layers.indexOf(ly) >= 0) { if (op.first) this.queuePeaks(t, ly); else this.sendPeaks(t, ly); }
+      this.emitState();
+    }
+
+    /** Beendet einen Overdub sofort – mit kurzer nachträglicher Ausblende statt hartem Schnitt. */
+    cut(op) {
+      if (op.k === 'dub' && op.nx > op.x0) {
+        const XF = this.XF, b = op.buf, len = b.length, hist = this.hist, HM = this.HM;
+        for (let x = Math.max(op.x0, op.nx - XF); x < op.nx; x++) {
+          const di = x - op.x0, gin = di < XF ? di / XF : 1;
+          let gout = 1;
+          if (op.x1 !== Infinity) { const de = op.x1 - x; if (de < XF) gout = de / XF; }
+          const gnew = Math.min(gout, (op.nx - x) / XF);
+          if (gnew < gout) b[mod(x - op.org, len)] -= hist[(x + op.rtl) & HM] * gin * (gout - gnew);
+        }
+      }
+      op.x1 = op.nx;
+      this.finish(op);
+    }
+
+    // ───────────────────────── Bearbeiten ─────────────────────────
+    finishOpsOf(t) {
+      for (const o of this.ops.slice()) {
+        if (o.t !== t) continue;
+        if (o.tape) this.cancel(o); else this.cut(o);
+      }
+    }
+
+    /** Letzte Schicht entfernen (sofort, mit kurzer Ausblende). Ohne Overdubs: Spur löschen. */
+    undo(ti) {
+      const t = this.tracks[ti];
+      if (!t) return;
+      if (!t.layers.length) {
+        if (this.open && this.open.t === t) { this.cancel(this.open); this.emitState(); }
+        return;
+      }
+      this.finishOpsOf(t);
+      this.flush(t);
+      if (t.layers.length <= 1) { this.clear(ti); this.event('cleared', ti); return; }
+      const ly = t.layers.pop();
+      t.redo.push(ly);
+      t.fading.push(ly);
+      this.emitState();
+      this.event('undone', ti);
+    }
+
+    redo(ti) {
+      const t = this.tracks[ti];
+      if (!t || !t.layers.length || !t.redo.length) return;
+      this.finishOpsOf(t);
+      this.flush(t);
+      const ly = t.redo.pop();
+      const fi = t.fading.indexOf(ly);
+      if (fi >= 0) t.fading.splice(fi, 1); else ly.g = 0;
+      t.layers.push(ly);
+      this.sendPeaks(t, ly);
+      this.emitState();
+    }
+
+    snap(t) {
+      return { layers: t.layers, redo: t.redo, len: t.len, mult: t.mult, muted: t.muted, vol: t.vol };
+    }
+
+    apply(t, d) {
+      t.layers = d.layers; t.redo = d.redo; t.len = d.len; t.mult = d.mult; t.muted = d.muted; t.vol = d.vol;
+      t.fading = t.fading.filter((ly) => d.layers.indexOf(ly) < 0);
+      t.state = 'play'; t.g = 0;
+      for (const ly of t.layers) this.sendPeaks(t, ly);
+    }
+
+    /** Spur löschen – die Schichten blenden kurz aus statt hart abzubrechen. */
+    clear(ti) {
+      const t = this.tracks[ti];
+      if (!t) return;
+      this.flush(t);
+      for (const o of this.ops.slice()) if (o.t === t) this.drop(o);
+      if (t.layers.length) this.trash = { kind: 'track', ti, d: this.snap(t), L: this.L, playing: this.playing };
+      for (const ly of t.layers) t.fading.push(ly);
+      t.reset();
+      this.maybeReset();
+      this.emitState();
+    }
+
+    clearAll() {
+      this.flush(null);
+      const any = this.tracks.some((t) => t.layers.length);
+      this.ops.length = 0; this.open = null;
+      this.jobs = this.jobs.filter((j) => j.kind === 'export');
+      if (any) this.trash = { kind: 'all', d: this.tracks.map((t) => (t.layers.length ? this.snap(t) : null)), L: this.L, playing: this.playing };
+      for (const t of this.tracks) { for (const ly of t.layers) t.fading.push(ly); t.reset(); }
+      this.L = 0; this.playing = false;
+      this.emitState();
+    }
+
+    restore() {
+      const tr = this.trash;
+      this.trash = null;
+      if (!tr) return;
+      if (tr.kind === 'track') {
+        const t = this.tracks[tr.ti];
+        const busy = t.layers.length || this.ops.some((o) => o.t === t) || (this.open && !this.L);
+        if (busy || (this.L && this.L !== tr.L)) { this.event('restoreFail', tr.ti); return; }
+        if (!this.L) { this.L = tr.L; if (tr.playing) this.startTransport(); }
+        this.apply(t, tr.d);
+      } else {
+        if (this.tracks.some((t) => t.layers.length) || this.ops.length) { this.event('restoreFail', -1); return; }
+        this.L = tr.L;
+        tr.d.forEach((d, i) => { if (d) this.apply(this.tracks[i], d); });
+        if (tr.playing) this.startTransport();
+      }
+      this.emitState();
+    }
+
+    // ───────────────────────── Speicher ─────────────────────────
+    memUsed() {
+      let s = 0;
+      const count = (arr) => { for (const ly of arr) s += ly.buf.length; };
+      for (const t of this.tracks) { count(t.layers); count(t.redo); }
+      if (this.trash) for (const d of this.trash.kind === 'track' ? [this.trash.d] : this.trash.d) if (d) { count(d.layers); count(d.redo); }
+      for (const j of this.jobs) if (j.kind === 'merge') s -= j.b.buf.length; // wird gleich frei
+      return s;
+    }
+
+    /**
+     * Platz für eine neue Schicht schaffen: erst Wiederherstellbares verwerfen, dann die
+     * ältesten hörbaren Schichten einer Spur im Hintergrund zusammenführen.
+     */
+    ensureRoom(need) {
+      if (this.memUsed() + need <= this.budget) return true;
+      for (const t of this.tracks) t.redo.length = 0;
+      this.trash = null;
+      let used = this.memUsed();
+      while (used + need > this.budget) {
+        let best = null;
+        for (const t of this.tracks) {
+          for (let k = 0; k + 1 < t.layers.length; k++) {
+            const a = t.layers[k], b = t.layers[k + 1];
+            if (a.muted || b.muted || a.merging || b.merging) continue;
+            if (this.ops.some((o) => o.layer === a || o.layer === b)) continue;
+            if (!best || t.layers.length > best.t.layers.length) best = { t, a, b };
+            break;
+          }
+        }
+        if (!best) break;
+        this.startMerge(best.t, best.a, best.b);
+        used -= best.b.buf.length;
+      }
+      return used + need <= this.budget;
+    }
+
+    startMerge(t, a, b) {
+      a.merging = b.merging = true;
+      const start = this.L ? mod(this.f - this.origin, a.buf.length) : 0;
+      this.jobs.push({ kind: 'merge', t, a, b, start, done: 0 });
+      this.event('merged', t.i);
+    }
+
+    // ───────────────────────── Hintergrund-Aufträge (portionsweise) ─────────────────────────
+    runJobs(all) {
+      for (let k = 0; k < this.jobs.length; k++) {
+        if (this.stepJob(this.jobs[k], all)) { this.jobs.splice(k, 1); k--; }
+      }
+    }
+
+    /** Laufende Einsetz- und Zusammenführ-Aufträge einer Spur sofort abschließen (selten nötig). */
+    flush(t) {
+      for (let k = 0; k < this.jobs.length; k++) {
+        const j = this.jobs[k];
+        if ((j.kind === 'fill' || j.kind === 'merge') && (!t || j.t === t)) { this.stepJob(j, true); this.jobs.splice(k, 1); k--; }
+      }
+    }
+
+    stepJob(j, all) {
+      if (j.kind === 'fill') return this.fillStep(j, all ? Infinity : JOB_COPY);
+      if (j.kind === 'merge') return this.mergeStep(j, all ? Infinity : JOB_MERGE);
+      if (j.kind === 'peaks') return this.peaksStep(j, all ? Infinity : JOB_PEAKS);
+      if (j.kind === 'export') return this.exportStep(j, all ? Infinity : JOB_COPY);
+      return true;
+    }
+
+    fillStep(j, budget) {
+      const b = j.buf, op = j.op, tape = j.tape;
+      if (j.t.buf !== b) { op.fill = null; return true; }
+      const n1 = j.n1, len = j.len;
+      while (budget > 0 && j.done < n1) {
+        let i = j.start + j.done;
+        if (i >= n1) i -= n1;
+        const p = (j.off + i) % len;
+        const m = Math.min(n1 - i, len - p, n1 - j.done, budget);
+        tape.copyTo(i, m, b, p);
+        j.done += m; budget -= m;
+      }
+      if (j.done < n1) return false;
+      const XF = this.XF, n = tape.n;
+      if (op.first) {
+        if (n > len) tape.copyTo(len, Math.min(n - len, op.tail.length), op.tail, 0); // Nachlauf für die Loop-Blende
+      } else {
+        for (let k = 0; k < XF && k < n1; k++) b[(j.off + k) % len] *= k / XF;      // Einblende
+        for (let k = len; k < n; k++) b[(j.off + k) % len] += tape.get(k);           // zu spät getippt: Überhang
+      }
+      op.fill = null;
+      this.queuePeaks(j.t, op.layer);
+      return true;
+    }
+
+    /** Schicht b in Schicht a verschieben (Summe bleibt in jedem Moment gleich), dann b entfernen. */
+    mergeStep(j, budget) {
+      const t = j.t, A = j.a, B = j.b;
+      if (t.layers.indexOf(A) < 0 || t.layers.indexOf(B) < 0) { A.merging = B.merging = false; return true; }
+      const a = A.buf, b = B.buf, len = a.length;
+      while (budget > 0 && j.done < len) {
+        let p = j.start + j.done;
+        if (p >= len) p -= len;
+        const m = Math.min(len - p, len - j.done, budget), e = p + m;
+        for (let i = p; i < e; i++) a[i] += b[i];
+        b.fill(0, p, e);
+        j.done += m; budget -= m;
+      }
+      if (j.done < len) return false;
+      t.layers.splice(t.layers.indexOf(B), 1);
+      A.merging = B.merging = false;
+      this.queuePeaks(t, A);
+      this.emitState();
+      return true;
+    }
+
+    queuePeaks(t, ly) {
+      this.jobs = this.jobs.filter((j) => !(j.kind === 'peaks' && j.ly === ly));
+      this.jobs.push({ kind: 'peaks', t, ly, buf: ly.buf, k: 0, acc: new Float32Array(BINS) });
+    }
+
+    peaksStep(j, budget) {
+      const b = j.buf;
+      if (j.t.layers.indexOf(j.ly) < 0) return true;
+      const len = b.length;
+      while (budget > 0 && j.k < BINS) {
+        const a = Math.floor((j.k * len) / BINS), e = Math.floor(((j.k + 1) * len) / BINS);
+        let mx = 0;
+        for (let i = a; i < e; i++) { const v = b[i]; const av = v < 0 ? -v : v; if (av > mx) mx = av; }
+        j.acc[j.k++] = mx;
+        budget -= e - a + 1;
+      }
+      if (j.k < BINS) return false;
+      j.ly.peaks = j.acc;
+      this.sendPeaks(j.t, j.ly);
+      return true;
+    }
+
+    exportData() {
+      this.flush(null);
+      const items = [];
+      this.tracks.forEach((t, ti) => {
+        for (const ly of t.layers) if (!ly.muted) items.push({ ti, src: ly.buf, dst: new Float32Array(ly.buf.length), done: 0 });
+      });
+      const meta = this.tracks.map((t) => ({ len: t.len, vol: t.vol, muted: t.muted }));
+      this.jobs.push({ kind: 'export', items, meta, L: this.L });
+    }
+
+    exportStep(j, budget) {
+      for (const it of j.items) {
+        const len = it.dst.length;
+        while (budget > 0 && it.done < len) {
+          const m = Math.min(budget, len - it.done);
+          it.dst.set(it.src.subarray(it.done, it.done + m), it.done);
+          it.done += m; budget -= m;
+        }
+        if (it.done < len) return false;
+      }
+      const transfer = j.items.map((it) => it.dst.buffer);
+      const tracks = j.meta.map((m, ti) => {
+        const layers = j.items.filter((it) => it.ti === ti).map((it) => it.dst);
+        return layers.length ? { layers, len: m.len, vol: m.vol, muted: m.muted } : null;
+      });
+      this.post({ type: 'export', L: j.L, sr: this.sr, tracks }, transfer);
+      return true;
+    }
+
+    // ───────────────────────── Audio-Verarbeitung ─────────────────────────
+    process(inp, outL, outR, f, n) {
+      const hist = this.hist, HM = this.HM, sm = this.sm, fEnd = f + n;
+      this.f = f;
+
+      // 1) Eingang → Historie (mit Verstärkung, Pegelmessung und weicher Begrenzung)
+      let ig = this.ig, ipk = this.ipk, rpk = this.rpk, clips = this.clips;
+      const igT = this.igT;
+      if (inp) {
+        for (let i = 0; i < n; i++) {
+          ig += (igT - ig) * sm;
+          const raw = inp[i];
+          const ar = raw < 0 ? -raw : raw;
+          if (ar > rpk) rpk = ar;
+          let s = raw * ig;
+          const as = s < 0 ? -s : s;
+          if (as > ipk) ipk = as;
+          if (as >= 0.98 || ar >= 0.999) clips++;
+          if (as > CEIL) s = softClip(s);
+          hist[(f + i) & HM] = s;
+        }
+      } else {
+        for (let i = 0; i < n; i++) hist[(f + i) & HM] = 0;
+        ig = igT;
+      }
+      this.ig = ig; this.ipk = ipk; this.rpk = rpk; this.clips = clips;
+
+      // 2) Portionsweise Aufträge (laufen der Abspielposition voraus)
+      if (this.jobs.length) this.runJobs(false);
+
+      // 3) Aufnahmen und Overdubs (mit Latenzausgleich aus der Historie)
+      if (this.ops.length) {
+        const ops = this.ops.slice();
+        for (let k = 0; k < ops.length; k++) this.runOp(ops[k], fEnd);
+      }
+
+      // 4) Wiedergabe: alle Schichten aller Spuren, synchron zum gemeinsamen Ursprung
+      let mix = this.mix, tmp = this.tmp;
+      if (mix.length < n) { mix = this.mix = new Float32Array(n); tmp = this.tmp = new Float32Array(n); }
+      mix.fill(0, 0, n);
+      const playing = this.playing, origin = this.origin;
+      for (let ti = 0; ti < NT; ti++) {
+        const t = this.tracks[ti];
+        const active = t.layers.length > 0;
+        if (!active && !t.fading.length) { t.g = 0; continue; }
+        const target = playing && active && t.state !== 'rec' && !t.muted ? t.vol : 0;
+        let g = t.g;
+        if (g === 0 && target === 0) {
+          for (const ly of t.layers) ly.g = ly.muted ? 0 : 1;
+          t.fading.length = 0;
+          continue;
+        }
+        tmp.fill(0, 0, n);
+        for (const ly of t.layers) this.mixLayer(ly, ly.muted ? 0 : 1, tmp, f, n, origin);
+        for (let k = 0; k < t.fading.length; k++) {
+          const ly = t.fading[k];
+          this.mixLayer(ly, 0, tmp, f, n, origin);
+          if (ly.g === 0) { t.fading.splice(k, 1); k--; }
+        }
+        for (let i = 0; i < n; i++) { g += (target - g) * sm; mix[i] += tmp[i] * g; }
+        t.g = Math.abs(g - target) < 1e-5 ? target : g;
+      }
+
+      // 5) Messsignal für die Latenz-Kalibrierung
+      if (this.calib) this.runCalib(mix, f, n);
+
+      // 6) Mithören (direkt, ohne Verzögerung)
+      let mon = this.mon;
+      const monT = this.monT;
+      if (mon > 0 || monT > 0) {
+        for (let i = 0; i < n; i++) { mon += (monT - mon) * sm; mix[i] += hist[(f + i) & HM] * mon; }
+        this.mon = monT === 0 && mon < 1e-4 ? 0 : mon;
+      }
+
+      // 7) Limiter → Ausgang: Der Mix kann nicht übersteuern.
+      const lim = this.lim;
+      let opk = this.opk;
+      for (let i = 0; i < n; i++) {
+        let y = lim.run(mix[i]);
+        if (y > 1) y = 1; else if (y < -1) y = -1;
+        outL[i] = y;
+        if (outR) outR[i] = y;
+        const a = y < 0 ? -y : y;
+        if (a > opk) opk = a;
+      }
+      this.opk = opk;
+
+      // 8) Pegel und Wellenformen an die Oberfläche
+      this.mCount += n;
+      if (this.mCount >= this.mEvery) {
+        this.mCount = 0;
+        this.post({ type: 'm', i: this.ipk, r: this.rpk, c: this.clips, o: this.opk, g: lim.gmin });
+        this.ipk = 0; this.rpk = 0; this.clips = 0; this.opk = 0; lim.gmin = 1;
+      }
+      this.pCount += n;
+      if (this.pCount >= this.pEvery) {
+        this.pCount = 0;
+        for (const t of this.tracks) for (const ly of t.layers) if (ly.pdirty) this.sendPeaks(t, ly);
+      }
+      this.f = fEnd;
+    }
+
+    /** Eine Schicht in den Spur-Zwischenpuffer mischen, Verstärkung weich zum Ziel führen. */
+    mixLayer(ly, target, tmp, f, n, origin) {
+      let gl = ly.g;
+      if (gl === 0 && target === 0) return;
+      const b = ly.buf, len = b.length;
+      let p = mod(f - origin, len);
+      if (gl === target) {
+        for (let i = 0; i < n; i++) { tmp[i] += b[p]; if (++p === len) p = 0; }
+        return;
+      }
+      const sm = this.sm;
+      for (let i = 0; i < n; i++) { gl += (target - gl) * sm; tmp[i] += b[p] * gl; if (++p === len) p = 0; }
+      ly.g = Math.abs(gl - target) < 1e-5 ? target : gl;
+    }
+
+    // ───────────────────────── Latenz-Kalibrierung ─────────────────────────
+    calibStart() {
+      if (this.calib) return;
+      const sr = this.sr, m = Math.round(0.008 * sr);
+      const chirp = new Float32Array(m), f0 = 900, f1 = 6500, T = m / sr;
+      for (let i = 0; i < m; i++) {
+        const tt = i / sr;
+        const ph = 2 * Math.PI * (f0 * tt + ((f1 - f0) * tt * tt) / (2 * T));
+        const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (m - 1));
+        chirp[i] = Math.sin(ph) * w * 0.7;
+      }
+      const N = 5, gap = Math.round(0.62 * sr), start = this.f + Math.round(0.3 * sr);
+      const emits = [];
+      for (let k = 0; k < N; k++) emits.push(start + k * gap);
+      this.calib = { chirp, emits, end: emits[N - 1] + gap };
+    }
+
+    runCalib(mix, f, n) {
+      const c = this.calib, m = c.chirp.length, fe = f + n;
+      for (let k = 0; k < c.emits.length; k++) {
+        const e = c.emits[k];
+        if (e >= fe || e + m <= f) continue;
+        const a = Math.max(f, e), b = Math.min(fe, e + m);
+        for (let x = a; x < b; x++) mix[x - f] += c.chirp[x - e];
+      }
+      if (fe >= c.end) {
+        const s = c.emits[0], len = c.end - s, data = new Float32Array(len), HM = this.HM;
+        for (let i = 0; i < len; i++) data[i] = this.hist[(s + i) & HM];
+        this.calib = null;
+        this.post({ type: 'calib', data, emits: c.emits.map((e) => e - s), chirp: c.chirp, sr: this.sr }, [data.buffer]);
+      }
+    }
+
+    // ───────────────────────── Ausgaben an die Oberfläche ─────────────────────────
+    sendPeaks(t, ly) {
+      ly.pdirty = false;
+      this.post({ type: 'peaks', t: t.i, id: ly.id, p: ly.peaks.slice() });
+    }
+
+    event(name, t) { this.post({ type: 'event', name, t }); }
+
+    emitState() {
+      const o = this.open;
+      this.post({
+        type: 'state',
+        L: this.L, origin: this.origin, playing: this.playing,
+        open: o ? { t: o.t.i, k: o.k, x0: o.x0, first: !!o.first, id: o.layer ? o.layer.id : 0 } : null,
+        tracks: this.tracks.map((t) => ({
+          s: t.state, len: t.len, mult: t.mult, muted: t.muted, vol: t.vol,
+          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted })),
+          undo: Math.max(0, t.layers.length - 1), redo: t.redo.length,
+        })),
+      });
+    }
+  }
+
+  // ───────────────────────── Hilfsfunktionen (Hauptthread) ─────────────────────────
+
+  /** Findet die Roundtrip-Latenz (in Frames) per Kreuzkorrelation der Messsignale. */
+  function analyzeCalib(data, emits, chirp, sr) {
+    const m = chirp.length, maxLag = Math.round(0.55 * sr);
+    const lags = [];
+    for (const e of emits) {
+      let best = 0, bestL = -1, sum = 0, cnt = 0;
+      for (let l = 0; l < maxLag; l++) {
+        const o = e + l;
+        if (o + m > data.length) break;
+        let acc = 0;
+        for (let j = 0; j < m; j++) acc += chirp[j] * data[o + j];
+        const a = acc < 0 ? -acc : acc;
+        sum += a; cnt++;
+        if (a > best) { best = a; bestL = l; }
+      }
+      if (cnt && bestL >= 0 && best > (sum / cnt) * 10 && best > 1e-4) lags.push(bestL);
+    }
+    if (lags.length < 3) return null;
+    lags.sort((a, b) => a - b);
+    const med = lags[lags.length >> 1];
+    const near = lags.filter((l) => Math.abs(l - med) <= 0.002 * sr);
+    if (near.length < 3) return null;
+    return near.reduce((a, b) => a + b, 0) / near.length;
+  }
+
+  const gcd = (a, b) => { while (b) { const t = a % b; a = b; b = t; } return a; };
+
+  /** Rendert eine nahtlose Periode des Mixes (inkl. Limiter, damit nichts übersteuert). */
+  function renderMix(tracks, L, sr, maxSec) {
+    const bufsOf = (t) => (t.layers ? t.layers : t.buf ? [t.buf] : []);
+    const act = tracks.filter((t) => t && !t.muted && t.vol > 0 && bufsOf(t).length);
+    if (!act.length || !L) return null;
+    let m = 1;
+    for (const t of act) { const k = Math.max(1, Math.round(t.len / L)); m = (m / gcd(m, k)) * k; }
+    const cap = Math.max(L, Math.floor((maxSec * sr) / L) * L);
+    const period = Math.min(m * L, cap);
+    const mix = new Float32Array(period);
+    for (const t of act) {
+      const len = t.len, v = t.vol;
+      for (const b of bufsOf(t)) {
+        let p = 0;
+        for (let i = 0; i < period; i++) { mix[i] += b[p] * v; if (++p === len) p = 0; }
+      }
+    }
+    const lim = new Limiter(sr), D = lim.D, out = new Float32Array(period);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < period; i++) {
+        let y = lim.run(mix[i]);
+        if (pass) { if (y > 1) y = 1; else if (y < -1) y = -1; out[mod(i - D, period)] = y; }
+      }
+    }
+    return out;
+  }
+
+  /** 16-Bit-PCM-WAV (mono) mit TPDF-Dither. */
+  function encodeWav(x, sr) {
+    const n = x.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE');
+    w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    const pcm = new Int16Array(buf, 44, n);
+    for (let i = 0; i < n; i++) {
+      let s = Math.round(x[i] * 32766 + (Math.random() - Math.random()));
+      if (s > 32767) s = 32767; else if (s < -32768) s = -32768;
+      pcm[i] = s;
+    }
+    return buf;
+  }
+
+  G.LoopCore = LoopCore;
+  G.LoopTools = { Limiter, analyzeCalib, renderMix, encodeWav, BINS, NT };
+
+  // ───────────────────────── AudioWorklet-Registrierung ─────────────────────────
+  if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 'function') {
+    class LoopProcessor extends AudioWorkletProcessor {
+      constructor() {
+        super();
+        const port = this.port;
+        this.core = new LoopCore(sampleRate, (m, tr) => port.postMessage(m, tr || []));
+        port.onmessage = (e) => this.core.handle(e.data);
+      }
+      process(inputs, outputs) {
+        const ich = inputs[0];
+        const out = outputs[0];
+        this.core.process(ich && ich.length ? ich[0] : null, out[0], out.length > 1 ? out[1] : null, currentFrame, out[0].length);
+        return true;
+      }
+    }
+    registerProcessor('loop-processor', LoopProcessor);
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>/*
+ * Loopstation · Oberfläche und Steuerung
+ * Keine Netzwerkzugriffe, keine Fremdbibliotheken. Audio bleibt im Speicher dieses Geräts.
+ */
+(function () {
+  'use strict';
+
+  const VERSION = '1.0.ceaa774';
+  const NT = 4;
+  const RING_C = 2 * Math.PI * 46;
+  const Tools = window.LoopTools;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const fmt1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const fmtSec = (s) => fmt1.format(s) + ' s';
+  const dbText = (db) => (db > 0 ? '+' : db < 0 ? '−' : '') + Math.abs(db) + ' dB';
+  const PLAY_GLYPH = '▶︎';
+
+  // ───────────── Einstellungen: nur lokal, niemals Audio ─────────────
+  const KEY = 'loopstation.v1';
+  const S = (() => {
+    const d = { rtlMs: null, calibrated: false, inGainDb: 0, aec: false, deviceId: '', nudgeOff: false, view: 'simple' };
+    let v = {};
+    try { v = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { v = {}; }
+    if (typeof v.rtlMs === 'number' && v.rtlMs >= 0 && v.rtlMs <= 400) d.rtlMs = Math.round(v.rtlMs);
+    d.calibrated = v.calibrated === true && d.rtlMs !== null;
+    if (typeof v.inGainDb === 'number' && v.inGainDb >= -12 && v.inGainDb <= 24) d.inGainDb = Math.round(v.inGainDb);
+    d.aec = v.aec === true;
+    if (typeof v.deviceId === 'string' && v.deviceId.length <= 256) d.deviceId = v.deviceId;
+    d.nudgeOff = v.nudgeOff === true;
+    d.view = v.view === 'tracks' ? 'tracks' : 'simple';
+    return d;
+  })();
+  const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* privater Modus */ } };
+  let monitorOn = false; // bewusst nicht gespeichert: Mithören startet immer aus (Rückkopplungsschutz)
+
+  // ───────────── Audio-Engine ─────────────
+  const E = {
+    ctx: null, node: null, input: null, port: null, mode: '', sr: 48000, D: 96,
+    stream: null, src: null, micOn: false, micWanted: false, deviceId: '', inLat: 0,
+    ready: false, calibrating: false, calibTimer: 0, probe: null, wake: null, wakeBusy: false, exportFile: null,
+    micGen: 0, micPending: null, hideTimer: 0,
+  };
+  const emptyTrack = () => ({ s: 'empty', len: 0, mult: 1, muted: false, vol: 1, layers: [], undo: 0, redo: 0 });
+  let ST = { L: 0, origin: 0, playing: false, open: null, tracks: Array.from({ length: NT }, emptyTrack) };
+  const post = (m) => { if (E.port) E.port.postMessage(m); };
+  const codeErr = (code) => Object.assign(new Error(code), { code });
+
+  async function startEngine() {
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw codeErr('insecure');
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw codeErr('noaudio');
+    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) { /* optional */ }
+    if (!E.ctx) {
+      E.ctx = new AC({ latencyHint: 'interactive' });
+      E.ctx.addEventListener('statechange', updateResume);
+    }
+    const resumed = E.ctx.resume().catch(() => {}); // noch innerhalb der Nutzergeste
+    E.sr = E.ctx.sampleRate;
+    await openMic();
+    await resumed;
+    if (!E.port) await setupProcessor();
+  }
+
+  async function setupProcessor() {
+    const ctx = E.ctx;
+    const code = $('#core').textContent;
+    const urls = [];
+    let blobUrl = '';
+    try {
+      blobUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      urls.push(blobUrl);
+    } catch (e) { /* weiter mit der nächsten Quelle */ }
+    if (location.protocol === 'file:') urls.push('data:text/javascript;charset=utf-8,' + encodeURIComponent(code)); // lokal geöffnete Datei
+    if (/^https?:$/.test(location.protocol)) urls.push(new URL('core.js?v=' + VERSION, location.href).href);
+    let ok = false;
+    if (ctx.audioWorklet && typeof AudioWorkletNode === 'function') {
+      for (const u of urls) {
+        try { await ctx.audioWorklet.addModule(u); ok = true; break; } catch (e) { /* nächste Quelle */ }
+      }
+    }
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    if (ok) {
+      const node = new AudioWorkletNode(ctx, 'loop-processor', {
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+        channelCount: 1, channelCountMode: 'explicit', channelInterpretation: 'speakers',
+      });
+      node.port.onmessage = (ev) => onCore(ev.data);
+      node.onprocessorerror = () => showToast('Die Audio-Engine wurde unterbrochen. Bitte lade die Seite neu.');
+      node.connect(ctx.destination);
+      E.node = node; E.input = node; E.port = node.port; E.mode = 'worklet';
+    } else {
+      // Kompatibilitätsmodus für ältere Browser: gleicher Kern im Hauptthread
+      const core = new window.LoopCore(ctx.sampleRate, (m) => { Promise.resolve().then(() => onCore(m)); });
+      const sp = ctx.createScriptProcessor(1024, 1, 2);
+      sp.onaudioprocess = (ev) => {
+        const ob = ev.outputBuffer;
+        core.process(E.micOn ? ev.inputBuffer.getChannelData(0) : null, ob.getChannelData(0), ob.getChannelData(1), Math.round(ev.playbackTime * ctx.sampleRate), ob.length);
+      };
+      sp.connect(ctx.destination);
+      E.node = sp; E.input = sp; E.port = { postMessage: (m) => core.handle(m) }; E.mode = 'script';
+    }
+    if (E.src) E.src.connect(E.input);
+  }
+
+  /**
+   * Öffnet das Mikrofon. Jeder Aufruf bekommt eine Generation: Ein überholter Aufruf
+   * (neuerer Aufruf oder closeMic dazwischen) beendet seinen Stream sofort wieder.
+   * So bleibt nie ein Mikrofon unbemerkt offen.
+   */
+  async function openMic() {
+    const base = { echoCancellation: S.aec, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 } };
+    const req = (c) => navigator.mediaDevices.getUserMedia({ audio: c, video: false });
+    closeMic();
+    const gen = ++E.micGen;
+    const stale = () => gen !== E.micGen || (E.ready && document.hidden);
+    const drop = (st) => { if (st) st.getTracks().forEach((t) => t.stop()); return false; };
+    let stream = null;
+    if (S.deviceId) {
+      try { stream = await req(Object.assign({ deviceId: { exact: S.deviceId } }, base)); } catch (e) {
+        if (!e || (e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError')) throw e;
+        S.deviceId = ''; saveSettings();
+      }
+    }
+    if (stale()) return drop(stream);
+    if (!stream) stream = await req(base);
+    if (stale()) return drop(stream);
+    E.stream = stream;
+    const tr = stream.getAudioTracks()[0];
+    if (tr) {
+      tr.addEventListener('ended', onMicEnded);
+      const st = typeof tr.getSettings === 'function' ? tr.getSettings() : {};
+      E.inLat = typeof st.latency === 'number' && st.latency > 0 && st.latency < 0.5 ? st.latency : 0;
+      E.deviceId = st.deviceId || '';
+    }
+    E.src = E.ctx.createMediaStreamSource(stream);
+    if (E.input) E.src.connect(E.input);
+    E.micOn = true;
+    E.micWanted = true;
+    if (E.ready && S.rtlMs === null) applyLatency();
+    return true;
+  }
+
+  function closeMic() {
+    E.micGen++;
+    if (E.src) { try { E.src.disconnect(); } catch (e) { /* schon getrennt */ } E.src = null; }
+    if (E.stream) {
+      E.stream.getTracks().forEach((t) => { t.removeEventListener('ended', onMicEnded); t.stop(); });
+      E.stream = null;
+    }
+    E.micOn = false;
+  }
+
+  function onMicEnded() {
+    closeMic();
+    render();
+    if (!document.hidden) showToast('Das Mikrofon wurde getrennt.', 'Neu verbinden', () => reopenMic());
+  }
+
+  /** Mikrofon wieder einschalten; parallele Anfragen teilen sich einen Versuch. */
+  function reopenMic() {
+    if (E.micOn) return Promise.resolve(true);
+    if (!E.micPending) {
+      E.micPending = openMic().then((ok) => { render(); return ok; }, (e) => {
+        render();
+        if (!document.hidden) showToast(e && e.name === 'NotAllowedError' ? 'Mikrofon blockiert. Bitte in den Browser-Einstellungen erlauben.' : 'Mikrofon nicht verfügbar.');
+        return false;
+      }).finally(() => { E.micPending = null; });
+    }
+    return E.micPending;
+  }
+
+  /** Einstellung geändert (Gerät, Echo-Unterdrückung): neu öffnen, ältere Anfragen verfallen. */
+  function restartMic() {
+    if (!E.ready) return;
+    E.micPending = null;
+    openMic().then(render, (e) => {
+      render();
+      showToast(e && e.name === 'OverconstrainedError' ? 'Dieses Mikrofon unterstützt die Einstellung nicht.' : 'Mikrofon nicht verfügbar.');
+    });
+  }
+
+  // Latenz: gemessen, manuell oder aus den Angaben des Browsers geschätzt
+  function estimateRtlMs() {
+    const c = E.ctx;
+    if (!c) return 80;
+    const out = c.outputLatency || 0;
+    let s = (c.baseLatency || 0) + out + E.inLat + E.D / E.sr;
+    if (!(out > 0)) s += 0.03;
+    if (!(E.inLat > 0)) s += 0.012;
+    if (E.mode === 'script') s += 2048 / E.sr;
+    return Math.round(clamp(s * 1000, 5, 400));
+  }
+  const rtlMs = () => (S.rtlMs !== null ? S.rtlMs : estimateRtlMs());
+  function applyLatency() {
+    post({ type: 'config', rtl: (rtlMs() / 1000) * E.sr });
+    renderLatency();
+  }
+  function applyGain() {
+    post({ type: 'config', inGain: Math.pow(10, S.inGainDb / 20) });
+    $('#gain').value = S.inGainDb;
+    $('#gain-out').textContent = dbText(S.inGainDb);
+    setFill($('#gain'));
+  }
+
+  /** Zeitachsen-Position (in Frames), die zum Zeitpunkt ts (performance.now) zu hören war. */
+  function timelineAt(ts) {
+    const c = E.ctx;
+    if (!c) return 0;
+    const now = performance.now();
+    if (!(ts > 0) || Math.abs(now - ts) > 5000) ts = now;
+    let t = null;
+    if (typeof c.getOutputTimestamp === 'function') {
+      const o = c.getOutputTimestamp();
+      if (o && o.performanceTime > 0 && o.contextTime > 0) {
+        const v = o.contextTime + (ts - o.performanceTime) / 1000;
+        if (Math.abs(v - c.currentTime) < 1) t = v;
+      }
+    }
+    if (t === null) t = c.currentTime - (now - ts) / 1000 - ((c.baseLatency || 0) + (c.outputLatency || 0));
+    return t * E.sr - E.D;
+  }
+
+  function onCore(m) {
+    if (!m || typeof m !== 'object') return;
+    switch (m.type) {
+      case 'ready': E.D = m.D || E.D; break;
+      case 'state': ST = m; prunePeaks(); render(); break;
+      case 'peaks': setPeaks(m.t, m.id, m.p); break;
+      case 'm': onMeter(m); break;
+      case 'event': onEvent(m.name, m.t); break;
+      case 'calib': onCalib(m); break;
+      case 'export': onExport(m); break;
+    }
+  }
+
+  function onEvent(name, t) {
+    const n = t + 1;
+    if (name === 'short') showToast('Zu kurz, Aufnahme verworfen. Zum Beenden etwas später tippen.');
+    else if (name === 'max') showToast('Maximale Länge von 3 Minuten erreicht.');
+    else if (name === 'undone') showToast(isSimple() && t === 0 ? 'Letzte Schicht entfernt.' : `Spur ${n}: letzte Schicht entfernt.`, 'Wiederherstellen', () => post({ type: 'redo', t }));
+    else if (name === 'cleared') showToast(isSimple() && t === 0 ? 'Aufnahme gelöscht.' : `Spur ${n} gelöscht.`, 'Rückgängig', () => post({ type: 'restore' }), true);
+    else if (name === 'merged') showToast('Speicher wird knapp: Die ältesten Schichten wurden zusammengeführt.');
+    else if (name === 'full') showToast('Speicher voll. Lösche Schichten oder speichere den Mix als Datei.');
+    else if (name === 'restoreFail') showToast('Wiederherstellen nicht möglich, die Spur ist inzwischen neu belegt.');
+  }
+
+  // ───────────── Bedienung ─────────────
+  /** Löst bei Berührung sofort aus (präzises Timing), Tastatur und Screenreader über click. */
+  function onPress(el, fn) {
+    let blockClickUntil = 0;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      blockClickUntil = Infinity;
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* nicht unterstützt */ }
+      if (!el.disabled) fn(e.timeStamp);
+    });
+    const release = () => { if (blockClickUntil === Infinity) blockClickUntil = performance.now() + 500; };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    el.addEventListener('lostpointercapture', release);
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    el.addEventListener('mousedown', (e) => e.preventDefault()); // kein Fokus-Sprung bei Mausklick
+    el.addEventListener('click', (e) => {
+      // Tastatur-Klicks (detail 0) immer; Zeiger-Klicks nur, wenn pointerdown nicht schon ausgelöst hat
+      if (e.detail !== 0 && performance.now() < blockClickUntil) return;
+      blockClickUntil = 0;
+      fn(performance.now());
+    });
+  }
+
+  function audioReady() {
+    if (!E.ready) return false;
+    if (E.ctx.state !== 'running') { resumeAudio(); return false; }
+    return true;
+  }
+
+  function padTap(i, ts) {
+    if (!audioReady()) return;
+    const x = timelineAt(ts);
+    const t = ST.tracks[i];
+    const mine = ST.open && ST.open.t === i;
+    const records = !mine && (!t.len || (ST.playing && !t.muted));
+    if (records && !E.micOn) {
+      showToast('Mikrofon wird eingeschaltet …');
+      reopenMic().then((ok) => { if (ok) showToast('Mikrofon bereit. Tippe erneut, um aufzunehmen.'); });
+      return;
+    }
+    post({ type: 'tap', t: i, x });
+  }
+
+  function playPress(ts) {
+    if (!audioReady()) return;
+    if (ST.playing || ST.open) post({ type: 'stop', x: timelineAt(ts) });
+    else if (ST.L) post({ type: 'play' });
+  }
+
+  function clearTrack(i) {
+    const had = ST.tracks[i].len > 0;
+    post({ type: 'clear', t: i });
+    if (had) showToast(`Spur ${i + 1} gelöscht.`, 'Rückgängig', () => post({ type: 'restore' }), true);
+    else showToast('Aufnahme verworfen.');
+  }
+
+  // ───────────── Spuren aufbauen ─────────────
+  const R = [];
+  const trackHTML = (i) => `
+    <button class="pad" type="button">
+      <svg class="ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+        <circle class="ring-base" cx="50" cy="50" r="46"/>
+        <circle class="ring-arc" cx="50" cy="50" r="46" transform="rotate(-90 50 50)" stroke-dasharray="0 400" visibility="hidden"/>
+        <g class="ring-head-g" visibility="hidden"><circle class="ring-head" cx="50" cy="4" r="4.2"/></g>
+      </svg>
+      <span class="face">
+        <canvas class="wave" aria-hidden="true"></canvas>
+        <span class="face-in" aria-hidden="true">
+          <svg class="pad-icon"><use href="#i-rec"/></svg>
+          <span class="pad-label">Aufnehmen</span>
+          <span class="pad-time"></span>
+        </span>
+      </span>
+    </button>
+    <div class="trow">
+      <span class="tname">Spur ${i + 1}</span>
+      <button class="ibtn sm undo" type="button" disabled aria-label="Spur ${i + 1}: rückgängig"><svg aria-hidden="true"><use href="#i-undo"/></svg></button>
+      <button class="ibtn sm clear" type="button" disabled aria-label="Spur ${i + 1} löschen"><svg aria-hidden="true"><use href="#i-trash"/></svg></button>
+    </div>
+    <div class="vrow">
+      <button class="ibtn sm mute" type="button" disabled aria-pressed="false" aria-label="Spur ${i + 1} stumm schalten"><svg aria-hidden="true"><use href="#i-speaker"/></svg></button>
+      <input class="vol" type="range" min="0" max="100" step="1" value="100" aria-label="Lautstärke Spur ${i + 1}">
+    </div>`;
+
+  function buildTracks() {
+    const host = $('#tracks');
+    for (let i = 0; i < NT; i++) {
+      const el = document.createElement('section');
+      el.className = 'track';
+      el.dataset.state = 'empty';
+      el.setAttribute('aria-label', 'Spur ' + (i + 1));
+      el.innerHTML = trackHTML(i);
+      host.appendChild(el);
+      const r = {
+        el, pad: $('.pad', el), wave: $('.wave', el), arc: $('.ring-arc', el), head: $('.ring-head-g', el),
+        icon: $('.pad-icon use', el), label: $('.pad-label', el), time: $('.pad-time', el),
+        undo: $('.undo', el), clear: $('.clear', el), mute: $('.mute', el), muteIcon: $('.mute use', el), vol: $('.vol', el),
+        pv: 0, vis: '', waveKey: '', p: -2, timeText: '', dragging: false,
+      };
+      R.push(r);
+      onPress(r.pad, (ts) => padTap(i, ts));
+      r.pad.addEventListener('contextmenu', (e) => e.preventDefault());
+      onPress(r.mute, () => { const t = ST.tracks[i]; if (E.ready && t.len) post({ type: 'mute', t: i, v: !t.muted }); });
+      r.undo.addEventListener('click', () => post({ type: 'undo', t: i }));
+      r.clear.addEventListener('click', () => clearTrack(i));
+      r.vol.addEventListener('input', () => {
+        const v = +r.vol.value / 100;
+        setFill(r.vol);
+        r.vol.setAttribute('aria-valuetext', Math.round(v * 100) + ' Prozent');
+        post({ type: 'vol', t: i, v: v * v });
+        ST.tracks[i].vol = v * v;
+      });
+      r.vol.addEventListener('pointerdown', () => { r.dragging = true; });
+      r.vol.addEventListener('change', () => { r.dragging = false; });
+    }
+    window.addEventListener('pointerup', () => R.forEach((r) => { r.dragging = false; }));
+  }
+
+  function setFill(input) {
+    const min = +input.min, max = +input.max;
+    input.style.setProperty('--fill', (((+input.value - min) / (max - min)) * 100).toFixed(1) + '%');
+  }
+
+  // ───────────── Darstellung ─────────────
+  const VIS = {
+    empty: { label: 'Aufnehmen', icon: 'i-rec', hint: 'Tippen startet die Aufnahme' },
+    rec: { label: 'Aufnahme', icon: 'i-rec', hint: 'Tippen beendet die Aufnahme' },
+    dub: { label: 'Overdub', icon: 'i-layers', hint: 'Tippen beendet den Overdub' },
+    play: { label: 'Läuft', icon: 'i-play', hint: 'Tippen startet einen Overdub' },
+    muted: { label: 'Stumm', icon: 'i-mute', hint: 'Tippen schaltet die Spur wieder ein' },
+    ready: { label: 'Bereit', icon: 'i-play', hint: 'Tippen startet die Wiedergabe' },
+  };
+
+  function visOf(i) {
+    const t = ST.tracks[i];
+    const o = ST.open && ST.open.t === i ? ST.open : null;
+    if (o) return o.k === 'rec' ? 'rec' : 'dub';
+    if (!t.len) return 'empty';
+    if (t.muted) return 'muted';
+    return ST.playing ? 'play' : 'ready';
+  }
+
+  function render() {
+    for (let i = 0; i < NT; i++) renderTrack(i);
+    renderTransport();
+    renderSimple();
+    renderCoach();
+    updateWakeLock();
+  }
+
+  function renderTrack(i) {
+    const r = R[i], t = ST.tracks[i], vis = visOf(i), v = VIS[vis];
+    const busy = !!(ST.open && ST.open.t === i);
+    const has = t.len > 0;
+    if (r.vis !== vis) {
+      r.vis = vis;
+      r.el.dataset.state = vis;
+      r.icon.setAttribute('href', '#' + v.icon);
+      r.label.textContent = v.label;
+      r.p = -2;
+    }
+    r.pad.setAttribute('aria-label', `Spur ${i + 1}: ${v.label}${has && t.mult > 1 ? ', ' + t.mult + '-fache Länge' : ''}. ${v.hint}.`);
+    r.undo.disabled = !has && !busy;
+    r.undo.setAttribute('aria-label', `Spur ${i + 1}: ${t.undo ? 'letzte Schicht rückgängig machen' : busy && !has ? 'Aufnahme verwerfen' : 'Aufnahme rückgängig machen'}`);
+    r.clear.disabled = !has && !busy;
+    r.mute.disabled = !has;
+    r.mute.setAttribute('aria-pressed', String(!!t.muted));
+    r.mute.setAttribute('aria-label', t.muted ? `Spur ${i + 1} wieder einschalten` : `Spur ${i + 1} stumm schalten`);
+    r.muteIcon.setAttribute('href', t.muted ? '#i-mute' : '#i-speaker');
+    if (!r.dragging) {
+      const sv = Math.round(Math.sqrt(t.vol) * 100);
+      if (+r.vol.value !== sv) r.vol.value = sv;
+      setFill(r.vol);
+      r.vol.setAttribute('aria-valuetext', sv + ' Prozent');
+    }
+    const key = vis + ':' + r.pv + ':' + (has ? 1 : 0) + ':' + layerSig(t);
+    if (r.waveKey !== key) { r.waveKey = key; drawWave(i); }
+  }
+
+  function renderTransport() {
+    const any = ST.tracks.some((t) => t.len > 0);
+    const active = ST.playing || !!ST.open;
+    const pb = $('#btn-play');
+    pb.disabled = !active && !ST.L;
+    pb.classList.toggle('is-stop', active);
+    $('use', pb).setAttribute('href', active ? '#i-stop' : '#i-play');
+    pb.setAttribute('aria-label', active ? 'Alles stoppen' : 'Alle Spuren von vorne starten');
+    $('#btn-clear-all').disabled = !any && !ST.open;
+    $('#btn-export').disabled = !any;
+    $('#loopinfo').textContent = ST.L ? 'Loop ' + fmtSec(ST.L / E.sr) : ST.open && ST.open.first ? 'Erster Loop …' : 'Noch kein Loop';
+  }
+
+  function coachText() {
+    if (isSimple()) return coachSimple();
+    if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf eine Spur, um es wieder einzuschalten.';
+    const o = ST.open;
+    if (o && o.k === 'rec' && o.first) return 'Aufnahme läuft. Tippe nochmal, um den Loop zu schließen.';
+    if (o && o.k === 'rec') return `Spur ${o.t + 1} nimmt auf. Tippe zum Beenden, die Länge rastet auf den Loop ein.`;
+    if (o && o.k === 'dub') return `Overdub auf Spur ${o.t + 1}. Tippe nochmal, um ihn zu beenden.`;
+    if (!ST.L) return 'Tippe auf eine Spur und spiel los. Nochmal tippen schließt den Loop.';
+    if (!ST.playing) return `Gestoppt. ${PLAY_GLYPH} startet alle Spuren von vorne.`;
+    if (ST.tracks.some((t) => !t.len)) return 'Tippe eine laufende Spur für einen Overdub oder eine leere für eine neue Spur.';
+    return 'Tippe eine Spur für einen Overdub. Der Pfeil zurück entfernt die letzte Schicht.';
+  }
+
+  function renderCoach() {
+    const nudge = E.ready && ST.L > 0 && !ST.open && !S.calibrated && !S.nudgeOff && !E.calibrating;
+    $('#nudge').hidden = !nudge;
+    const c = $('#coach');
+    c.hidden = nudge;
+    const txt = coachText();
+    if (c.textContent !== txt) c.textContent = txt;
+  }
+
+  // Wellenform-Daten je Schicht (ID → Spitzenwerte) und ihre Versionen
+  const PK = new Map(), PV = new Map();
+  function setPeaks(i, id, p) {
+    PK.set(id, p);
+    PV.set(id, (PV.get(id) || 0) + 1);
+    const r = R[i];
+    if (r) { r.pv++; renderTrack(i); }
+    if (isSimple()) renderSimpleRows();
+  }
+  function prunePeaks() {
+    const live = new Set();
+    for (const t of ST.tracks) for (const l of t.layers || []) live.add(l.id);
+    for (const id of PK.keys()) if (!live.has(id)) { PK.delete(id); PV.delete(id); }
+  }
+  /** Hörbare Summe der Schicht-Wellenformen einer Spur. */
+  function trackPeaks(i) {
+    const t = ST.tracks[i];
+    let out = null;
+    for (const l of t.layers || []) {
+      const p = PK.get(l.id);
+      if (l.muted || !p) continue;
+      if (!out) out = new Float32Array(p.length);
+      for (let k = 0; k < p.length; k++) out[k] += p[k];
+    }
+    if (out) for (let k = 0; k < out.length; k++) if (out[k] > 1) out[k] = 1;
+    return out;
+  }
+  const layerSig = (t) => (t.layers || []).map((l) => l.id + (l.muted ? 'm' : '')).join(',');
+
+  /** Radiale Wellenform: der Loop als Kreis, Start oben, im Uhrzeigersinn. */
+  function drawWave(i) {
+    const r = R[i], cv = r.wave;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    const pk = trackPeaks(i);
+    if (!ST.tracks[i].len || !pk) return;
+    const color = getComputedStyle(r.el).getPropertyValue('--wave').trim() || '#888';
+    const cx = W / 2, cy = H / 2, rad = Math.min(W, H) / 2;
+    const base = rad * 0.72, out = rad * 0.25, inn = rad * 0.16, n = pk.length;
+    const dim = r.vis === 'ready' || r.vis === 'muted';
+    g.globalAlpha = dim ? 0.22 : 0.3;
+    g.strokeStyle = color;
+    g.lineWidth = Math.max(1, dpr);
+    g.beginPath();
+    g.arc(cx, cy, base, 0, Math.PI * 2);
+    g.stroke();
+    g.beginPath();
+    const sm = new Float32Array(n);
+    for (let k = 0; k < n; k++) sm[k] = Math.min(1, Math.sqrt(0.25 * pk[(k + n - 1) % n] + 0.5 * pk[k] + 0.25 * pk[(k + 1) % n]));
+    for (let k = 0; k <= n; k++) {
+      const v = sm[k % n];
+      const a = -Math.PI / 2 + (k / n) * Math.PI * 2, rr = base + v * out;
+      if (k) g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); else g.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    for (let k = n; k >= 0; k--) {
+      const v = sm[k % n];
+      const a = -Math.PI / 2 + (k / n) * Math.PI * 2, rr = base - v * inn;
+      g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    g.closePath();
+    g.globalAlpha = dim ? 0.45 : 0.9;
+    g.fillStyle = color;
+    g.fill();
+    g.globalAlpha = 1;
+  }
+
+  /** Pads so groß wie möglich, ohne Scrollen; 2×2 oder 4×1 – je nachdem, was größere Pads ergibt. */
+  function fitLayout() {
+    if (!R.length || isSimple()) return;
+    const app = $('#app'), grid = $('#tracks'), card = R[0].el;
+    const gcs = getComputedStyle(grid), ccs = getComputedStyle(card);
+    const colGap = parseFloat(gcs.columnGap) || 0, rowGap = parseFloat(gcs.rowGap) || 0, pb = parseFloat(gcs.paddingBottom) || 0;
+    const padX = parseFloat(ccs.paddingLeft) + parseFloat(ccs.paddingRight) + parseFloat(ccs.borderLeftWidth) + parseFloat(ccs.borderRightWidth);
+    const cardNon = card.offsetHeight - R[0].pad.offsetHeight;
+    const others = app.offsetHeight - grid.offsetHeight;
+    const vh = window.innerHeight, width = grid.clientWidth;
+    let best = { cols: 2, size: 0 };
+    for (const cols of [2, 4]) {
+      const rows = NT / cols;
+      const byW = (width - (cols - 1) * colGap) / cols - padX;
+      const byH = (vh - others - pb - (rows - 1) * rowGap) / rows - cardNon;
+      const size = Math.min(byW, byH, 236);
+      if (size > best.size + 8) best = { cols, size };
+    }
+    grid.classList.toggle('cols-4', best.cols === 4);
+    document.documentElement.style.setProperty('--pad', Math.max(72, Math.floor(best.size)) + 'px');
+  }
+
+  function setRing(r, p) {
+    if (Math.abs(p - r.p) < 0.0006) return;
+    r.p = p;
+    if (p < 0) {
+      r.arc.setAttribute('visibility', 'hidden');
+      r.head.setAttribute('visibility', 'hidden');
+      return;
+    }
+    r.arc.setAttribute('visibility', 'visible');
+    r.arc.setAttribute('stroke-dasharray', (p >= 1 ? RING_C + 1 : p * RING_C).toFixed(2) + ' ' + (RING_C + 1).toFixed(2));
+    r.head.setAttribute('visibility', p >= 1 ? 'hidden' : 'visible');
+    r.head.setAttribute('transform', 'rotate(' + (p * 360).toFixed(2) + ' 50 50)');
+  }
+
+  // ───────────── Animation (Ringe, Loop-Linie, Pegel) ─────────────
+  let loopP = -1;
+  function tick() {
+    requestAnimationFrame(tick);
+    if (!E.ready || document.hidden) return;
+    const now = performance.now();
+    const H = timelineAt(now);
+    drawMeters(now);
+    if (isSimple()) { tickSimple(H); return; }
+    for (let i = 0; i < NT; i++) {
+      const r = R[i], t = ST.tracks[i];
+      const o = ST.open && ST.open.t === i ? ST.open : null;
+      let p = -1, txt = '';
+      if (o && o.k === 'rec') {
+        const el = Math.max(0, H - o.x0);
+        if (o.first || !ST.L) { p = 1; txt = fmtSec(Math.floor((el / E.sr) * 10) / 10); }
+        else { const c = el / ST.L; p = c % 1; txt = '×' + Math.max(1, Math.round(c)); }
+      } else if (t.len) {
+        if (ST.playing) p = H <= ST.origin ? 0 : ((H - ST.origin) % t.len) / t.len;
+        if (t.mult > 1) txt = '×' + t.mult;
+      }
+      setRing(r, p);
+      if (r.timeText !== txt) { r.timeText = txt; r.time.textContent = txt; }
+    }
+    const lp = ST.L && ST.playing ? (H <= ST.origin ? 0 : ((H - ST.origin) % ST.L) / ST.L) : 0;
+    if (Math.abs(lp - loopP) > 0.001) { loopP = lp; $('#loopline-fill').style.transform = 'scaleX(' + lp.toFixed(4) + ')'; }
+  }
+
+  // ───────────── Einfache Ansicht: ein großer Knopf, Loop und Schichten als Balken ─────────────
+  const SV = { rows: new Map(), mainKey: '', bar: { st: '', l: '', r: '' }, run: '' };
+  const isSimple = () => S.view !== 'tracks';
+  const layerColor = (k) => 'var(--l' + ((k % 8) + 1) + ')';
+
+  function coachSimple() {
+    if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf den großen Knopf, um es wieder einzuschalten.';
+    const o = ST.open;
+    if (o && o.k === 'rec' && o.t === 0) return 'Aufnahme läuft. Spiel deine Phrase und tippe am Ende auf den großen Knopf.';
+    if (o && o.k === 'dub' && o.t === 0) return 'Neue Schicht wird aufgenommen. Tippe auf den großen Knopf, wenn du fertig bist.';
+    if (!ST.L) return 'Tippe auf den großen Knopf und spiel los.';
+    if (!ST.playing) return 'Gestoppt. Der große Knopf spielt alles von vorne ab.';
+    return 'Dein Loop läuft. Tippe eine Schicht an, um sie aus- oder wieder einzuschalten.';
+  }
+
+  /** Was der große Knopf als Nächstes tut – in Worten. */
+  function simpleMain() {
+    const t = ST.tracks[0], o = ST.open && ST.open.t === 0 ? ST.open : null;
+    if (o && o.k === 'rec') return { k: 'rec', ico: 'i-stop', title: o.first ? 'Loop fertig' : 'Aufnahme fertig', sub: 'Tippe am Ende deiner Phrase' };
+    if (o && o.k === 'dub') return { k: 'dub', ico: 'i-stop', title: 'Schicht fertig', sub: 'Tippe, wenn du fertig bist' };
+    if (!t.len) return { k: 'idle', ico: 'i-rec', title: 'Aufnehmen', sub: ST.L ? 'Neue Aufnahme passend zum Loop' : 'Tippe und spiel los' };
+    if (!ST.playing) return { k: 'play', ico: 'i-play', title: 'Abspielen', sub: 'Dein Loop startet von vorne' };
+    if (t.muted) return { k: 'play', ico: 'i-speaker', title: 'Einschalten', sub: 'Die Aufnahme ist stumm geschaltet' };
+    return { k: 'add', ico: 'i-plus', title: 'Neue Schicht', sub: 'Tippe und spiel etwas dazu' };
+  }
+
+  /** Zeilen der Liste: neueste Schicht oben, darunter Spuren aus der 4-Spuren-Ansicht. */
+  function simpleRows() {
+    const rows = [], t0 = ST.tracks[0], o = ST.open;
+    if (o && o.t === 0 && o.k === 'rec') rows.push({ key: 'rec', kind: 'rec', label: 'Schicht 1', color: 0, rec: true, ti: 0 });
+    const ls = t0.layers || [];
+    for (let k = ls.length - 1; k >= 0; k--) {
+      const l = ls[k];
+      rows.push({ key: 'L' + l.id, kind: 'layer', id: l.id, ti: 0, label: 'Schicht ' + (k + 1), color: k, muted: l.muted, rec: !!(o && o.t === 0 && o.k === 'dub' && o.id === l.id) });
+    }
+    for (let i = 1; i < NT; i++) {
+      const t = ST.tracks[i], busy = !!(o && o.t === i);
+      if (!t.len && !busy) continue;
+      rows.push({ key: 'T' + i, kind: 'track', ti: i, label: 'Spur ' + (i + 1) + (t.mult > 1 ? ' · ×' + t.mult : ''), color: 8 - i, muted: t.muted, rec: busy });
+    }
+    return rows;
+  }
+
+  function makeRow() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 's-layer';
+    b.innerHTML = '<canvas class="s-lwave" aria-hidden="true"></canvas><span class="s-ph" aria-hidden="true"></span><span class="s-chip l" aria-hidden="true"></span><span class="s-chip r" aria-hidden="true"><svg><use href="#i-speaker"/></svg><span></span></span>';
+    const el = { b, wave: $('.s-lwave', b), l: $('.s-chip.l', b), r: $('.s-chip.r span', b), ico: $('.s-chip.r use', b), row: null, drawKey: '' };
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => {
+      const row = el.row;
+      if (!E.ready || !row || row.rec) return;
+      if (row.kind === 'layer') post({ type: 'lmute', t: row.ti, id: row.id, v: !row.muted });
+      else if (row.kind === 'track') post({ type: 'mute', t: row.ti, v: !row.muted });
+    });
+    return el;
+  }
+
+  function renderSimpleRows() {
+    const list = $('#s-list'), rows = simpleRows();
+    $('#s-empty').hidden = rows.length > 0;
+    const seen = new Set();
+    rows.forEach((row, idx) => {
+      seen.add(row.key);
+      let el = SV.rows.get(row.key);
+      if (!el) { el = makeRow(); SV.rows.set(row.key, el); }
+      el.row = row;
+      const want = list.children[idx + 1] || null; // Kind 0 ist die Anleitung
+      if (el.b !== want) list.insertBefore(el.b, want);
+      const st = row.rec ? 'rec' : row.muted ? 'off' : 'on';
+      if (el.b.dataset.st !== st) el.b.dataset.st = st;
+      el.b.style.setProperty('--lc', layerColor(row.color));
+      if (el.l.textContent !== row.label) el.l.textContent = row.label;
+      const word = row.rec ? 'nimmt auf' : row.muted ? 'aus' : 'an';
+      if (el.r.textContent !== word) el.r.textContent = word;
+      el.ico.setAttribute('href', row.rec ? '#i-rec' : row.muted ? '#i-mute' : '#i-speaker');
+      el.b.disabled = !!row.rec;
+      el.b.setAttribute('aria-pressed', String(!row.muted));
+      el.b.setAttribute('aria-label', row.label + ': ' + (row.rec ? 'wird gerade aufgenommen' : row.muted ? 'aus. Tippen schaltet sie ein.' : 'an. Tippen schaltet sie aus.'));
+      drawRow(el);
+    });
+    for (const [k, el] of SV.rows) if (!seen.has(k)) { el.b.remove(); SV.rows.delete(k); }
+    const n = (ST.tracks[0].layers || []).length;
+    $('#s-count').textContent = n ? (n === 1 ? '1 Schicht' : n + ' Schichten') : 'Schichten';
+    $('#s-hint').textContent = n ? 'Antippen: aus / an' : '';
+  }
+
+  /** Lineare Wellenform einer Schicht – gleiche Breite wie der Loop-Balken. */
+  function drawRow(el) {
+    const row = el.row, cv = el.wave;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    const ver = row.kind === 'layer' ? PV.get(row.id) || 0 : row.kind === 'track' ? R[row.ti].pv + layerSig(ST.tracks[row.ti]) : 0;
+    const key = row.key + ':' + ver + ':' + el.b.dataset.st + ':' + w + 'x' + h + ':' + row.color;
+    if (key === el.drawKey || !w || !h) return;
+    el.drawKey = key;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    const pk = row.kind === 'layer' ? PK.get(row.id) : row.kind === 'track' ? trackPeaks(row.ti) : null;
+    if (!pk) return;
+    const n = pk.length, mid = H / 2, amp = H * 0.4;
+    const v = (k) => Math.min(1, Math.sqrt(0.25 * pk[Math.max(0, k - 1)] + 0.5 * pk[k] + 0.25 * pk[Math.min(n - 1, k + 1)]));
+    g.beginPath();
+    g.moveTo(0, mid);
+    for (let k = 0; k < n; k++) g.lineTo(((k + 0.5) / n) * W, mid - v(k) * amp - 0.6 * dpr);
+    g.lineTo(W, mid);
+    for (let k = n - 1; k >= 0; k--) g.lineTo(((k + 0.5) / n) * W, mid + v(k) * amp + 0.6 * dpr);
+    g.closePath();
+    g.fillStyle = getComputedStyle(el.b).getPropertyValue('--lc').trim() || '#888';
+    g.globalAlpha = 0.85;
+    g.fill();
+    g.globalAlpha = 1;
+  }
+
+  function renderSimple() {
+    if (!isSimple()) return;
+    const m = simpleMain(), main = $('#s-main');
+    const mk = m.k + '|' + m.title + '|' + m.sub;
+    if (SV.mainKey !== mk) {
+      SV.mainKey = mk;
+      main.dataset.k = m.k;
+      $('use', main).setAttribute('href', '#' + m.ico);
+      $('#s-main-title').textContent = m.title;
+      $('#s-main-sub').textContent = m.sub;
+      main.setAttribute('aria-label', m.title + '. ' + m.sub + '.');
+    }
+    const t0 = ST.tracks[0], any = ST.tracks.some((t) => t.len > 0);
+    $('#s-undo').disabled = !t0.len && !(ST.open && ST.open.t === 0);
+    $('#s-stop').disabled = !ST.playing && !ST.open;
+    $('#s-clear').disabled = !any && !ST.open;
+    $('#s-export').disabled = !any;
+    renderSimpleRows();
+  }
+
+  /** Pro Bild: Abspielposition im Loop-Balken und in allen Schicht-Balken. */
+  function tickSimple(H) {
+    const o = ST.open, bar = $('#s-bar');
+    let st, l = '', r = '', ph = 0;
+    if (o && o.k === 'rec' && (o.first || !ST.L)) { st = 'rec'; l = '● Aufnahme'; r = fmtSec(Math.floor((Math.max(0, H - o.x0) / E.sr) * 10) / 10); }
+    else if (!ST.L) { st = 'empty'; r = 'Noch kein Loop'; }
+    else if (!ST.playing) { st = 'stop'; l = 'Gestoppt'; r = fmtSec(ST.L / E.sr); }
+    else {
+      ph = H <= ST.origin ? 0 : ((H - ST.origin) % ST.L) / ST.L;
+      st = o ? 'dub' : 'play';
+      l = o ? (o.k === 'dub' ? '● Neue Schicht' : '● Aufnahme') : fmtSec(Math.floor(((ph * ST.L) / E.sr) * 10) / 10);
+      r = fmtSec(ST.L / E.sr);
+    }
+    const B = SV.bar;
+    if (B.st !== st) { B.st = st; bar.dataset.st = st; }
+    if (B.l !== l) { B.l = l; $('#s-bar-l').textContent = l; }
+    if (B.r !== r) { B.r = r; $('#s-bar-r').textContent = r; }
+    bar.style.setProperty('--ph', ph.toFixed(4));
+    const run = ST.playing && ST.L ? '1' : '0';
+    if (SV.run !== run) { SV.run = run; $('#simple').dataset.run = run; }
+    if (run === '1') {
+      for (const el of SV.rows.values()) {
+        const t = ST.tracks[el.row.ti];
+        const len = t.len || ST.L;
+        el.b.style.setProperty('--ph', (H <= ST.origin ? 0 : ((H - ST.origin) % len) / len).toFixed(4));
+      }
+    }
+  }
+
+  function redrawAll() {
+    R.forEach((r, i) => drawWave(i));
+    for (const el of SV.rows.values()) { el.drawKey = ''; drawRow(el); }
+  }
+
+  function setView(v) {
+    S.view = v === 'tracks' ? 'tracks' : 'simple';
+    saveSettings();
+    applyView();
+  }
+
+  function applyView() {
+    document.body.dataset.view = S.view;
+    $$('.viewsw button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S.view)));
+    R.forEach((r) => { r.waveKey = ''; r.p = -2; r.vis = ''; });
+    SV.mainKey = ''; SV.bar = { st: '', l: '', r: '' }; SV.run = '';
+    render();
+    requestAnimationFrame(() => { fitLayout(); redrawAll(); });
+  }
+
+  // ───────────── Pegelanzeige und Übersteuerungs-Warnung ─────────────
+  const MT = { pk: 0, lvl: 0, hold: 0, holdT: 0, clipT: -1e9, warnT: -1e9, st: '', lvlTxt: '', holdTxt: '' };
+  const norm = (a) => (a <= 1e-5 ? 0 : clamp((20 * Math.log10(a) + 54) / 54, 0, 1));
+  const meters = () => $$('.meter');
+
+  function onMeter(m) {
+    const now = performance.now();
+    MT.pk = m.i;
+    if (m.i >= MT.hold || now - MT.holdT > 1500) { MT.hold = m.i; MT.holdT = now; }
+    if (m.c > 0 && E.micOn) {
+      MT.clipT = now;
+      const recording = ST.open && ST.open.k;
+      if (recording && now - MT.warnT > 15000 && S.inGainDb > -12) {
+        MT.warnT = now;
+        showToast('Eingang übersteuert.', 'Leiser stellen', () => { S.inGainDb = clamp(S.inGainDb - 6, -12, 24); applyGain(); saveSettings(); });
+      }
+    }
+    if (E.probe) E.probe.max = Math.max(E.probe.max, m.r);
+  }
+
+  function drawMeters(now) {
+    const target = E.micOn ? norm(MT.pk) : 0;
+    MT.lvl = target > MT.lvl ? target : MT.lvl + (target - MT.lvl) * 0.12;
+    const hold = E.micOn ? norm(MT.hold) : 0;
+    let st = 'idle', label = 'Eingang';
+    if (!E.micOn) { st = 'off'; label = 'Mikro aus'; }
+    else if (now - MT.clipT < 2000) { st = 'clip'; label = 'Zu laut!'; }
+    else if (MT.hold > 0.71) { st = 'hot'; label = 'Laut'; }
+    else if (MT.hold > 0.01) { st = 'ok'; label = 'Gut'; }
+    const lvlTxt = (MT.lvl * 100).toFixed(1) + '%', holdTxt = (hold * 100).toFixed(1) + '%';
+    if (lvlTxt === MT.lvlTxt && holdTxt === MT.holdTxt && st === MT.st) return;
+    const stChanged = st !== MT.st;
+    MT.lvlTxt = lvlTxt; MT.holdTxt = holdTxt; MT.st = st;
+    for (const m of meters()) {
+      m.style.setProperty('--lvl', lvlTxt);
+      const hEl = $('.meter-hold', m);
+      hEl.style.setProperty('--hold', 'calc(' + holdTxt + ' - 2px)');
+      hEl.classList.toggle('on', hold > 0.02);
+      if (stChanged) { m.dataset.st = st; $('.meter-status', m).textContent = label; }
+    }
+  }
+
+  // ───────────── Meldungen ─────────────
+  let toastTimer = 0, toastTrash = false, toastMs = 0, toastHold = false;
+  function showToast(msg, act, fn, trash) {
+    const el = $('#toast'), b = $('#toast-act');
+    clearTimeout(toastTimer);
+    if (toastTrash && !trash) post({ type: 'dropTrash' });
+    toastTrash = !!trash;
+    $('#toast-msg').textContent = msg;
+    b.hidden = !act;
+    b.onclick = null;
+    if (act) { b.textContent = act; b.onclick = () => { hideToast(true); fn(); }; }
+    el.hidden = false;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+    toastMs = act ? 6500 : 3800;
+    if (!toastHold) toastTimer = setTimeout(() => hideToast(false), toastMs);
+  }
+  function holdToast(on) {
+    toastHold = on;
+    clearTimeout(toastTimer);
+    if (!on && !$('#toast').hidden) toastTimer = setTimeout(() => hideToast(false), 2500);
+  }
+  function hideToast(acted) {
+    clearTimeout(toastTimer);
+    toastHold = false;
+    $('#toast').hidden = true;
+    if (toastTrash && !acted) post({ type: 'dropTrash' });
+    toastTrash = false;
+  }
+
+  // ───────────── Dialoge ─────────────
+  function openDialog(d) {
+    if (d.open) return;
+    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+  }
+  function closeDialog(d) { if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); }
+
+  function openSettings(focusTiming) {
+    renderLatency();
+    applyGain();
+    $('#aec').checked = S.aec;
+    $('#monitor').checked = monitorOn;
+    $('#engine-info').textContent = E.mode ? (E.mode === 'worklet' ? 'AudioWorklet' : 'Kompatibilitätsmodus') + ' · ' + fmt1.format(E.sr / 1000) + ' kHz' : '–';
+    openDialog($('#dlg-settings'));
+    listDevices();
+    if (focusTiming) $('#g-timing').scrollIntoView({ block: 'start' });
+  }
+
+  function renderLatency() {
+    const ms = rtlMs();
+    $('#lat').value = ms;
+    setFill($('#lat'));
+    $('#lat-out').textContent = ms + ' ms · ' + (S.calibrated ? 'gemessen' : S.rtlMs === null ? 'geschätzt' : 'manuell');
+  }
+
+  function setLatencyManual(ms) {
+    S.rtlMs = clamp(Math.round(ms), 0, 400);
+    S.calibrated = false;
+    saveSettings();
+    applyLatency();
+    render();
+  }
+
+  async function listDevices() {
+    const row = $('#dev-row'), sel = $('#dev');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    let devs = [];
+    try { devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId); } catch (e) { return; }
+    row.hidden = devs.length < 2;
+    if (devs.length < 2) return;
+    sel.textContent = '';
+    devs.forEach((d, k) => {
+      const o = document.createElement('option');
+      o.value = d.deviceId;
+      o.textContent = d.label || 'Mikrofon ' + (k + 1);
+      sel.appendChild(o);
+    });
+    const cur = devs.find((d) => d.deviceId === (S.deviceId || E.deviceId));
+    sel.value = cur ? cur.deviceId : devs[0].deviceId;
+  }
+
+  async function autoLevel() {
+    if (E.probe || !E.ready) return;
+    const btn = $('#btn-autolevel'), msg = $('#autolevel-msg');
+    if (!E.micOn && !(await reopenMic())) return;
+    btn.disabled = true;
+    msg.className = 'hint';
+    E.probe = { max: 0 };
+    for (let s = 4; s > 0; s--) {
+      msg.textContent = 'Jetzt spielen oder singen … ' + s;
+      await new Promise((res) => setTimeout(res, 1000));
+    }
+    const peak = E.probe.max;
+    E.probe = null;
+    btn.disabled = false;
+    if (peak < 0.003) {
+      msg.textContent = 'Kein Signal erkannt. Ist das Mikrofon frei und nah genug an der Klangquelle?';
+      msg.className = 'hint warn';
+      return;
+    }
+    S.inGainDb = clamp(Math.round(20 * Math.log10(0.5 / peak)), -12, 24);
+    saveSettings();
+    applyGain();
+    msg.textContent = 'Fertig: Eingang auf ' + dbText(S.inGainDb) + ' gesetzt. Spitzen liegen jetzt bei etwa −6 dB.';
+    msg.className = 'hint ok';
+  }
+
+  // ───────────── Latenz-Messung ─────────────
+  async function calibrate() {
+    if (E.calibrating || !E.ready || !audioReady()) return;
+    const btn = $('#btn-calib'), msg = $('#calib-msg');
+    if (!E.micOn && !(await reopenMic())) return;
+    if (ST.playing || ST.open) post({ type: 'stop', x: timelineAt(performance.now()) });
+    if (monitorOn) post({ type: 'config', monitor: false });
+    E.calibrating = true;
+    btn.disabled = true;
+    $('span', btn).textContent = 'Misst … bitte still sein';
+    msg.className = 'hint';
+    msg.textContent = 'Fünf kurze Klicks werden abgespielt und wieder aufgenommen.';
+    render();
+    post({ type: 'calib' });
+    E.calibTimer = setTimeout(() => finishCalib(null, E.sr), 9000);
+  }
+
+  function onCalib(m) {
+    clearTimeout(E.calibTimer);
+    setTimeout(() => finishCalib(Tools.analyzeCalib(m.data, m.emits, m.chirp, m.sr), m.sr), 30);
+  }
+
+  function finishCalib(lag, sr) {
+    if (!E.calibrating) return;
+    clearTimeout(E.calibTimer);
+    E.calibrating = false;
+    if (monitorOn) post({ type: 'config', monitor: true });
+    const btn = $('#btn-calib'), msg = $('#calib-msg');
+    btn.disabled = false;
+    $('span', btn).textContent = 'Automatisch messen';
+    if (lag == null) {
+      msg.textContent = 'Kein klares Signal erkannt. Lautsprecher lauter stellen, Kopfhörer trennen' + (S.aec ? ', Echo-Unterdrückung ausschalten' : '') + ' und erneut messen.';
+      msg.className = 'hint warn';
+    } else {
+      const ms = Math.round((lag / sr) * 1000);
+      S.rtlMs = clamp(ms, 0, 400);
+      S.calibrated = true;
+      saveSettings();
+      applyLatency();
+      msg.textContent = 'Gemessen: ' + ms + ' ms. Overdubs landen jetzt exakt im Takt.';
+      msg.className = 'hint ok';
+    }
+    render();
+  }
+
+  // ───────────── Export ─────────────
+  function canShareFiles() {
+    try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(4)], 'x.wav', { type: 'audio/wav' })] })); } catch (e) { return false; }
+  }
+
+  function openExport() {
+    if (!E.ready || !ST.tracks.some((t) => t.len)) return;
+    E.exportFile = null;
+    $('#exp-info').textContent = 'Mix wird erstellt …';
+    $('#btn-dl').disabled = true;
+    const sh = $('#btn-share');
+    sh.hidden = !canShareFiles();
+    sh.disabled = true;
+    openDialog($('#dlg-export'));
+    post({ type: 'export' });
+  }
+
+  function onExport(m) {
+    if (!$('#dlg-export').open) return;
+    setTimeout(() => {
+      const out = Tools.renderMix(m.tracks, m.L, m.sr, 180);
+      if (!out) { $('#exp-info').textContent = 'Alle Spuren sind stumm oder leer, es gibt nichts zu exportieren.'; return; }
+      const wav = Tools.encodeWav(out, m.sr);
+      const d = new Date(), z = (n) => String(n).padStart(2, '0');
+      const name = `Loopstation_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}.wav`;
+      try { E.exportFile = new File([wav], name, { type: 'audio/wav' }); } catch (e) { E.exportFile = Object.assign(new Blob([wav], { type: 'audio/wav' }), { name }); }
+      const used = m.tracks.filter((t) => t && !t.muted && t.vol > 0).length;
+      const mb = wav.byteLength / 1048576;
+      $('#exp-info').textContent = `${fmtSec(out.length / m.sr)} · ${used} ${used === 1 ? 'Spur' : 'Spuren'} · WAV ${fmt1.format(m.sr / 1000)} kHz/16 Bit · ${mb < 1 ? Math.max(1, Math.round(mb * 1024)) + ' KB' : fmt1.format(mb) + ' MB'}`;
+      $('#btn-dl').disabled = false;
+      $('#btn-share').disabled = false;
+    }, 20);
+  }
+
+  function downloadExport() {
+    const f = E.exportFile;
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = f.name;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showToast('Gespeichert: ' + f.name);
+  }
+
+  async function shareExport() {
+    const f = E.exportFile;
+    if (!f) return;
+    try { await navigator.share({ files: [f], title: 'Loopstation-Mix' }); } catch (e) {
+      if (!e || e.name !== 'AbortError') showToast('Teilen ist hier nicht möglich. Nutze „Herunterladen“.');
+    }
+  }
+
+  // ───────────── System: Bildschirm, Hintergrund, Unterbrechungen ─────────────
+  async function updateWakeLock() {
+    const want = E.ready && !document.hidden && (ST.playing || !!ST.open);
+    if (want && !E.wake && !E.wakeBusy && 'wakeLock' in navigator) {
+      E.wakeBusy = true;
+      try {
+        E.wake = await navigator.wakeLock.request('screen');
+        E.wake.addEventListener('release', () => { E.wake = null; });
+      } catch (e) { /* nicht unterstützt oder verweigert */ }
+      E.wakeBusy = false;
+    } else if (!want && E.wake) {
+      const w = E.wake;
+      E.wake = null;
+      try { await w.release(); } catch (e) { /* egal */ }
+    }
+  }
+
+  function resumeAudio() {
+    if (!E.ctx) return;
+    E.ctx.resume().then(updateResume, updateResume);
+    setTimeout(updateResume, 400);
+  }
+  function updateResume() {
+    if (!E.ready) return;
+    $('#resume').hidden = E.ctx.state === 'running' || document.hidden;
+  }
+
+  function onHidden() {
+    if (!E.ready) return;
+    post({ type: 'commit' });
+    if (E.calibrating) finishCalib(null, E.sr);
+    E.micWanted = E.micOn || E.micWanted;
+    E.micGen++; // laufende Mikrofon-Anfragen verfallen lassen
+    // Kurz offen lassen, damit eine gerade beendete Aufnahme ihr letztes Stück (Latenz + Blende) erhält.
+    clearTimeout(E.hideTimer);
+    E.hideTimer = setTimeout(() => { if (document.hidden) { closeMic(); render(); } }, Math.min(600, rtlMs() + 150));
+    render();
+  }
+
+  function onVisible() {
+    if (!E.ready) return;
+    clearTimeout(E.hideTimer);
+    resumeAudio();
+    if (E.micWanted && !E.micOn) reopenMic();
+    updateWakeLock();
+    render();
+  }
+
+  // ───────────── Start ─────────────
+  function errText(e) {
+    switch ((e && (e.code || e.name)) || '') {
+      case 'insecure':
+        return 'Diese Seite wurde nicht über eine sichere Adresse geöffnet. Browser geben das Mikrofon nur über https:// oder http://localhost frei. Wie du die Loopstation richtig startest, steht in der Anleitung (README).';
+      case 'noaudio':
+        return 'Dein Browser unterstützt kein Web Audio. Bitte nutze einen aktuellen Chrome, Safari, Firefox oder Edge.';
+      case 'NotAllowedError': case 'PermissionDeniedError': case 'SecurityError':
+        // Android öffnet heruntergeladene Dateien als content://… – dafür gibt Chrome das Mikrofon
+        // grundsätzlich nicht frei, und es gibt keine Website-Einstellungen, in denen man das ändern könnte.
+        if (location.protocol === 'content:') {
+          return 'Dein Browser gibt das Mikrofon für Dateien, die direkt vom Handy geöffnet werden, nicht frei. Das lässt sich auch in den Einstellungen nicht ändern. So funktioniert es: die Loopstation einmal über eine Webadresse (https://) öffnen und als App installieren, oder auf Android mit Termux über http://localhost starten. Die Anleitung steht in der README-Datei.';
+        }
+        return 'Der Mikrofonzugriff wurde blockiert. Erlaube ihn in den Website-Einstellungen deines Browsers (meist über das Symbol links neben der Adresse) und tippe dann erneut auf Starten.' +
+          (location.protocol === 'file:' ? ' Klappt das bei einer direkt geöffneten Datei nicht, starte die Loopstation über eine Webadresse (Anleitung in der README-Datei).' : '');
+      case 'NotFoundError': case 'DevicesNotFoundError': case 'OverconstrainedError':
+        return 'Es wurde kein Mikrofon gefunden.';
+      case 'NotReadableError': case 'TrackStartError': case 'AbortError':
+        return 'Das Mikrofon ist gerade belegt, zum Beispiel durch einen Anruf oder eine andere App. Schließe sie und versuche es erneut.';
+      default:
+        return 'Audio konnte nicht gestartet werden' + (e && e.message ? ': ' + e.message : '.');
+    }
+  }
+
+  function setStartError(msg) {
+    const el = $('#start-error');
+    el.textContent = msg;
+    el.hidden = !msg;
+  }
+
+  async function start() {
+    const btn = $('#btn-start'), label = $('#start-label');
+    if (btn.disabled) return;
+    setStartError('');
+    btn.disabled = true;
+    label.textContent = 'Starte …';
+    try {
+      await startEngine();
+      applyGain();
+      E.ready = true;
+      applyLatency();
+      post({ type: 'state' });
+      $('#intro').hidden = true;
+      $('#app').inert = false;
+      document.title = 'Loopstation';
+      render();
+      R.forEach((r, i) => drawWave(i));
+      setTimeout(() => { if (S.rtlMs === null) applyLatency(); }, 1200);
+      updateResume();
+    } catch (e) {
+      closeMic();
+      setStartError(errText(e));
+    } finally {
+      btn.disabled = false;
+      label.textContent = 'Mikrofon freigeben und starten';
+    }
+  }
+
+  function drawIntroArt() {
+    const path = $('#intro-wave');
+    if (!path) return;
+    let s = 11;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const n = 96, base = 52, out = 18, inn = 11, o = [], q = [];
+    for (let k = 0; k < n; k++) {
+      const beat = Math.pow(Math.abs(Math.cos((k / n) * Math.PI * 4)), 3);
+      const v = Math.min(1, 0.18 + 0.75 * beat * (0.6 + 0.4 * rnd()) + 0.12 * rnd());
+      const a = -Math.PI / 2 + (k / n) * Math.PI * 2;
+      o.push([100 + Math.cos(a) * (base + v * out), 100 + Math.sin(a) * (base + v * out)]);
+      q.push([100 + Math.cos(a) * (base - v * inn), 100 + Math.sin(a) * (base - v * inn)]);
+    }
+    const f = (p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    path.setAttribute('d', 'M' + o.map(f).join('L') + 'ZM' + q.reverse().map(f).join('L') + 'Z');
+  }
+
+  // ───────────── Als App installieren ─────────────
+  // Android/Chrome liefert ein Installations-Ereignis; auf dem iPhone zeigt die App, wo man tippen muss.
+  let installEvt = null, installWaited = false;
+  const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = () => /Android/i.test(navigator.userAgent);
+
+  function renderInstall() {
+    const web = /^https?:$/.test(location.protocol), app = standalone();
+    const can = !!installEvt && !app;
+    let hint = '';
+    if (web && !app && !installEvt) {
+      if (isIOS()) hint = 'Als App installieren: auf das Teilen-Symbol tippen, dann „Zum Home-Bildschirm“.';
+      else if (isAndroid() && installWaited) hint = 'Als App installieren: im Browser-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.';
+    }
+    $('#btn-install').hidden = !can;
+    $('#btn-install-help').hidden = !can;
+    const h = $('#install-hint');
+    h.textContent = hint;
+    h.hidden = !hint;
+    $('#install').hidden = !can && !hint;
+  }
+
+  async function doInstall() {
+    const e = installEvt;
+    if (!e) return;
+    installEvt = null;
+    try { await e.prompt(); await e.userChoice; } catch (err) { /* abgebrochen */ }
+    installWaited = true;
+    renderInstall();
+  }
+
+  function framed() {
+    try { return window.top !== window.self; } catch (e) { return true; }
+  }
+
+  function init() {
+    if (framed()) {
+      setStartError('Die Loopstation läuft aus Sicherheitsgründen nicht eingebettet in einer anderen Seite. Bitte öffne sie direkt im Browser.');
+      $('#btn-start').disabled = true;
+      return;
+    }
+    buildTracks();
+    drawIntroArt();
+    $('#ver').textContent = VERSION;
+    if (!window.isSecureContext) setStartError(errText({ code: 'insecure' }));
+
+    const toastEl = $('#toast');
+    toastEl.addEventListener('focusin', () => holdToast(true));
+    toastEl.addEventListener('focusout', () => holdToast(false));
+    toastEl.addEventListener('mouseenter', () => holdToast(true));
+    toastEl.addEventListener('mouseleave', () => holdToast(false));
+    $('#btn-start').addEventListener('click', start);
+    $$('.viewsw button').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.view)));
+    onPress($('#s-main'), (ts) => padTap(0, ts));
+    $('#s-main').addEventListener('contextmenu', (e) => e.preventDefault());
+    $('#s-undo').addEventListener('click', () => post({ type: 'undo', t: 0 }));
+    onPress($('#s-stop'), playPress);
+    $('#s-clear').addEventListener('click', () => {
+      post({ type: 'clearAll' });
+      showToast('Alles gelöscht.', 'Rückgängig', () => post({ type: 'restore' }), true);
+    });
+    $('#s-export').addEventListener('click', openExport);
+    $('#btn-resume').addEventListener('click', resumeAudio);
+    onPress($('#btn-play'), playPress);
+    $('#btn-clear-all').addEventListener('click', () => {
+      post({ type: 'clearAll' });
+      showToast('Alle Spuren gelöscht.', 'Rückgängig', () => post({ type: 'restore' }), true);
+    });
+    $('#btn-export').addEventListener('click', openExport);
+    $('#btn-dl').addEventListener('click', downloadExport);
+    $('#btn-share').addEventListener('click', shareExport);
+    $('#btn-settings').addEventListener('click', () => openSettings(false));
+    $('#btn-help').addEventListener('click', () => openDialog($('#dlg-help')));
+    $('#meter').addEventListener('click', () => openSettings(false));
+    $('#nudge-go').addEventListener('click', () => { openSettings(true); calibrate(); });
+    $('#nudge-x').addEventListener('click', () => { S.nudgeOff = true; saveSettings(); render(); });
+
+    $('#gain').addEventListener('input', () => { S.inGainDb = +$('#gain').value; applyGain(); saveSettings(); });
+    $('#btn-autolevel').addEventListener('click', autoLevel);
+    $('#aec').addEventListener('change', () => {
+      S.aec = $('#aec').checked;
+      saveSettings();
+      restartMic();
+    });
+    $('#monitor').addEventListener('change', () => { monitorOn = $('#monitor').checked; post({ type: 'config', monitor: monitorOn }); });
+    $('#dev').addEventListener('change', () => { S.deviceId = $('#dev').value; saveSettings(); restartMic(); });
+    $('#lat').addEventListener('input', () => setLatencyManual(+$('#lat').value));
+    $('#lat-minus').addEventListener('click', () => setLatencyManual(rtlMs() - 1));
+    $('#lat-plus').addEventListener('click', () => setLatencyManual(rtlMs() + 1));
+    $('#btn-lat-auto').addEventListener('click', () => {
+      S.rtlMs = null; S.calibrated = false; saveSettings(); applyLatency(); render();
+      const msg = $('#calib-msg');
+      msg.className = 'hint';
+      msg.textContent = 'Schätzwert aus den Angaben deines Browsers. Genauer wird es mit „Automatisch messen“.';
+    });
+    $('#btn-calib').addEventListener('click', calibrate);
+
+    $$('dialog').forEach((d) => {
+      d.addEventListener('click', (e) => { if (e.target === d) closeDialog(d); });
+      $$('[data-close]', d).forEach((b) => b.addEventListener('click', () => closeDialog(d)));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (!E.ready || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ($('dialog[open]')) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && e.target.type !== 'range')) return;
+      if (isSimple()) {
+        // Großer Knopf und „Letzte Schicht weg“ – auch per Bluetooth-Fußpedal (Pfeil-/Bildtasten)
+        const k = e.key;
+        if ((k === ' ' || k === 'Enter') && tag === 'BUTTON') return;
+        if (k === ' ' || k === 'Enter' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); padTap(0, e.timeStamp); return; }
+        if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); post({ type: 'undo', t: 0 }); return; }
+      }
+      if (/^[1-4]$/.test(e.key)) { e.preventDefault(); padTap(+e.key - 1, e.timeStamp); }
+      else if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'INPUT') { e.preventDefault(); playPress(e.timeStamp); }
+    });
+
+    document.addEventListener('visibilitychange', () => { if (document.hidden) onHidden(); else onVisible(); });
+    window.addEventListener('pagehide', () => { onHidden(); closeMic(); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) onVisible(); });
+    window.addEventListener('beforeunload', (e) => {
+      if (ST.tracks.some((t) => t.len)) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    applyView();
+    let rz = 0, fz = 0;
+    const redraw = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(redrawAll); };
+    const refit = () => { cancelAnimationFrame(fz); fz = requestAnimationFrame(fitLayout); };
+    if ('ResizeObserver' in window) { const ro = new ResizeObserver(redraw); R.forEach((r) => ro.observe(r.wave)); ro.observe($('#s-list')); }
+    window.addEventListener('resize', () => { refit(); redraw(); });
+    window.addEventListener('orientationchange', refit);
+    fitLayout();
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', redraw);
+
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; renderInstall(); });
+    window.addEventListener('appinstalled', () => { installEvt = null; renderInstall(); showToast('Die Loopstation ist jetzt als App installiert.'); });
+    $('#btn-install').addEventListener('click', doInstall);
+    $('#btn-install-help').addEventListener('click', doInstall);
+    setTimeout(() => { installWaited = true; renderInstall(); }, 3500);
+    renderInstall();
+
+    // Offline-Fähigkeit und Installation – nur wenn über http(s) ausgeliefert
+    if (/^https?:$/.test(location.protocol)) {
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = 'manifest.webmanifest';
+      document.head.appendChild(link);
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* optional */ }); });
+      }
+    }
+
+    render();
+    requestAnimationFrame(tick);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
