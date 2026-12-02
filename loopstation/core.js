@@ -49,9 +49,8 @@
   const JOB_MERGE = 32768;            // Samples pro Audio-Block beim Zusammenführen
   const GUARD = 0.2;                  // s: Tippgeräusch direkt nach dem Antippen ignorieren
   const PRE = 0.03;                   // s: Vorlauf vor dem erkannten Einsatz (Anschlag bleibt erhalten)
-  const K_ECHO = 4;                   // neuer Klang: 6 dB über dem erwarteten Echo …
-  const K_NOISE = 8;                  // … 9 dB über dem Rauschboden …
-  const E_MIN = 1e-6;                 // … und lauter als −60 dBFS
+  const K_ECHO = 4;                   // neuer Klang: 6 dB über dem erwarteten Echo (Rauschabstand
+                                      // und Mindestpegel je nach Empfindlichkeit, siehe setSens)
   const C_DEF = 0.25;                 // Kopplung Lautsprecher → Mikrofon, solange nichts gelernt ist
   const R_MIN = 1e-5;                 // Wiedergabe-Energie, ab der sich die Kopplung lernen lässt
 
@@ -160,7 +159,8 @@
       this.nb = 0;
       // Rauschboden: Minimum der letzten 2 s (8 Teilfenster à 0,25 s)
       this.SN = Math.max(4, Math.round(0.25 / bs));
-      this.nmin = new Float32Array(8).fill(1); this.ni = 0; this.nk = 0; this.ncur = Infinity; this.nf = 1;
+      // Startwert −70 dB: Bis echte Messwerte vorliegen, entscheidet der Mindestpegel der Empfindlichkeit
+      this.nmin = new Float32Array(8).fill(1e-7); this.ni = 0; this.nk = 0; this.ncur = Infinity; this.nf = 1e-7;
       // Kopplung: 99. Perzentil von Eingang/Wiedergabe je 0,5 s (erfasst auch kurze, laute Schläge);
       // das kleinste der letzten 8 Teilfenster zählt – so stört eigenes Mitspielen das Lernen nicht
       this.SQ = Math.max(8, Math.round(0.5 / bs));
@@ -223,14 +223,6 @@
     }
   }
 
-  /** Schwelle für neuen Klang in einem Block. */
-  function threshold(c, R, N) {
-    let p = K_ECHO * c * R;
-    const q = K_NOISE * N;
-    if (q > p) p = q;
-    return p > E_MIN ? p : E_MIN;
-  }
-
   class Track {
     constructor(i) { this.i = i; this.vol = 1; this.g = 0; this.fading = []; this.reset(); }
     reset() {
@@ -253,7 +245,8 @@
       this.ohist = new Float32Array(H);             // was tatsächlich ausgegeben wurde (nach dem Limiter)
       this.echoOn = true;                           // Wiedergabe aus neuen Schichten herausrechnen
       this.dubEnd = 'stop';                         // Rundenende: 'stop' beendet, 'replace' nimmt neu auf
-      this.autoStart = true;                        // Overdubs starten beim ersten Ton
+      this.autoStart = true;                        // Aufnahmen starten beim ersten Ton
+      this.setSens('normal');                       // Empfindlichkeit der Klangerkennung
       this.det = new Detect(sr);                    // Klangerkennung
       this.dx = 0;                                  // nächste Zeitachsen-Position für die Klangerkennung
       this.LA = Math.round(0.04 * sr);              // Vorausschau der Wiedergabe-Hüllkurve
@@ -335,6 +328,7 @@
           if (m.echo != null) this.echoOn = !!m.echo;
           if (m.dubEnd != null) this.dubEnd = m.dubEnd === 'replace' ? 'replace' : 'stop';
           if (m.autoStart != null) this.autoStart = !!m.autoStart;
+          if (m.sens != null) this.setSens(m.sens);
           if (m.aligned != null) this.calOk = !!m.aligned;
           if (m.echoReset) { this.eT = null; this.cFir = -1; }   // anderes Mikrofon: neu lernen
           break;
@@ -397,7 +391,7 @@
       return {
         k, t, x0: x, x1: Infinity, nx: x, rtl: this.rtl, org: this.origin, tape: null, first: false, buf: null, layer: null, tail: null, fill: null,
         ref: null, refTape: null, echoOk: true, ig: this.igT,
-        arm: false, xa: x, scan: x, ba: 0, bi: 0, hits: 0,                            // Warten auf den ersten Ton
+        arm: false, xa: x, xon: x, scan: x, ba: 0, bi: 0, hits: 0,                    // Warten auf den ersten Ton
         mode: '', end: Infinity, bak: null, bakR: null, rv: null, rk: 0, rvDone: 0,    // Rundenende
       };
     }
@@ -406,7 +400,7 @@
       if (this.L > 0 && x < this.origin) x = this.origin;
       const op = this.newOp('rec', t, x);
       op.first = this.L === 0;
-      if (!op.first && this.autoStart) this.arm(op, x); else this.begin(op, x);
+      if (this.autoStart) this.arm(op, x); else this.begin(op, x);
       this.ops.push(op); this.open = op;
     }
 
@@ -435,7 +429,7 @@
     /** Die Aufnahme beginnt an Zeitachsen-Position x (beim Tippen oder beim erkannten Einsatz). */
     begin(op, x) {
       const t = op.t;
-      op.arm = false; op.x0 = op.nx = x; op.rtl = this.rtl; op.ig = this.igT;
+      op.arm = false; op.x0 = op.nx = op.xon = x; op.rtl = this.rtl; op.ig = this.igT;
       if (op.k === 'dub') {
         t.redo.length = 0;
         t.state = 'dub';
@@ -468,6 +462,24 @@
     /** „Neu aufnehmen“: Stopp so kurz nach Rundenbeginn behält die vorige, vollständige Runde. */
     revertN(t) { return Math.min(Math.round(1.0 * this.sr), Math.round(0.25 * t.len)); }
 
+    /**
+     * Empfindlichkeit: Abstand zum Rauschboden und Mindestpegel, ab dem ein Ton zählt.
+     * hoch: auch sanftes Spiel (−60 dBFS) · mittel: normales Spiel (−50 dBFS) · niedrig: nur kräftig (−40 dBFS)
+     */
+    setSens(v) {
+      const S = { high: [8, 1e-6], normal: [16, 1e-5], low: [40, 1e-4] }[v] || [16, 1e-5];
+      this.sens = v in { high: 1, normal: 1, low: 1 } ? v : 'normal';
+      this.kNoise = S[0]; this.eMin = S[1];
+    }
+
+    /** Schwelle für neuen Klang in einem Block. */
+    thr(c, R, N) {
+      let p = K_ECHO * c * R;
+      const q = this.kNoise * N;
+      if (q > p) p = q;
+      return p > this.eMin ? p : this.eMin;
+    }
+
     /** Gelernte Kopplung Lautsprecher → Mikrofon (Energieverhältnis). */
     coupling() {
       if (this.monT > 0 || this.mon > 0) return 0;      // Mithören nur mit Kopfhörern: kein Echo
@@ -479,7 +491,7 @@
       return c;
     }
 
-    /** Wartende Aufnahme: neue Blöcke der Klangerkennung prüfen. Zwei Blöcke in Folge über der Schwelle starten. */
+    /** Wartende Aufnahme: neue Blöcke der Klangerkennung prüfen; mehrere Blöcke in Folge über der Schwelle starten. */
     scan(op) {
       const d = this.det, M = d.NB - 1;
       if (op.bi < d.nb - M) op.bi = d.nb - M;
@@ -487,8 +499,10 @@
       for (; op.bi < d.nb; op.bi++) {
         const i = op.bi & M;
         if (d.bx[i] < op.scan) { op.hits = 0; continue; }
-        if (d.bE[i] > threshold(c, d.bR[i], d.bN[i])) {
-          if (++op.hits >= 2) { this.trigger(op, op.bi, c); return; }
+        if (d.bE[i] > this.thr(c, d.bR[i], d.bN[i])) {
+          // Erste Schicht (kein Echo, aber Hantier-Geräusche): 3 Blöcke = 12 ms; Overdubs: 2 Blöcke
+          const need = op.first ? 3 : 2;
+          if (++op.hits >= need) { this.trigger(op, op.bi - need + 2, c); return; }
         } else op.hits = 0;
       }
     }
@@ -508,11 +522,13 @@
         const i = k & M;
         if (d.bx[i] < op.xa) break;
         const E = d.bE[i];
-        if (E > 2 * c * d.bR[i] + 4 * d.bN[i] && E > E_MIN) { j = k; run = 0; } else if (++run >= gap) break;
+        if (E > 2 * c * d.bR[i] + 0.5 * this.kNoise * d.bN[i] && E > 0.5 * this.eMin) { j = k; run = 0; } else if (++run >= gap) break;
       }
-      let x0 = d.bx[j & M] - Math.round(PRE * this.sr);
+      const xon = d.bx[j & M];
+      let x0 = xon - Math.round(PRE * this.sr);
       if (x0 < op.xa) x0 = op.xa;
       this.begin(op, x0);
+      op.xon = Math.max(xon, x0);                       // Einsatz: ab hier zählt die Looplänge
       this.emitState();
     }
 
@@ -563,9 +579,10 @@
         return true;
       }
       if (op.first) {
-        // Erster Loop: definiert die Grundlänge. Der Rest der Latenz-Verzögerung wird
+        // Erster Loop: definiert die Grundlänge – gezählt ab dem Einsatz (xon), damit der Vorlauf
+        // vor dem ersten Ton den Loop nicht verlängert. Der Rest der Latenz-Verzögerung wird
         // nachträglich eingesammelt, dazu ein kurzer Nachlauf für die nahtlose Loop-Blende.
-        const L = x - op.x0;
+        const L = x - op.xon;
         if (L < this.minFirst) { this.cancel(op); this.event('short', t.i); return false; }
         this.L = L; this.origin = op.x0; this.playing = true;
         const ly = this.newLayer(L);
@@ -575,7 +592,7 @@
         return true;
       }
       // Weitere Spur: Länge rastet auf ein Vielfaches des ersten Loops ein.
-      const d = x - op.x0;
+      const d = x - op.xon;
       if (d < this.minNext) { this.cancel(op); this.event('short', t.i); return false; }
       const L = this.L;
       let k = Math.max(1, Math.round(d / L));
@@ -1239,20 +1256,27 @@
     }
 
     // ───────────────────────── Latenz-Kalibrierung ─────────────────────────
+    /**
+     * Spielt fünf Gleittöne (120 ms, 200 Hz → 10 kHz) und zeichnet auf, was das Mikrofon hört –
+     * dazu 0,2 s davor (Ruhepegel). Gleittöne sind lang genug, dass die Geräuschunterdrückung
+     * mancher Handys sie nicht wie einen Klick entfernt, und ergeben trotzdem eine scharfe
+     * Zeitmarke. Abstand 0,8 s: Auch Verzögerungen bis 0,6 s (Bluetooth) bleiben eindeutig.
+     */
     calibStart() {
       if (this.calib) return;
-      const sr = this.sr, m = Math.round(0.008 * sr);
-      const chirp = new Float32Array(m), f0 = 900, f1 = 6500, T = m / sr;
+      const sr = this.sr, m = Math.round(0.12 * sr), f0 = 200, f1 = Math.min(10000, 0.45 * sr), T = m / sr;
+      const chirp = new Float32Array(m), kl = Math.log(f1 / f0), fade = Math.round(0.005 * sr);
       for (let i = 0; i < m; i++) {
-        const tt = i / sr;
-        const ph = 2 * Math.PI * (f0 * tt + ((f1 - f0) * tt * tt) / (2 * T));
-        const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (m - 1));
-        chirp[i] = Math.sin(ph) * w * 0.7;
+        const ph = ((2 * Math.PI * f0 * T) / kl) * (Math.exp((i / m) * kl) - 1);
+        let w = 1;
+        if (i < fade) w = 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
+        else if (i >= m - fade) w = 0.5 - 0.5 * Math.cos((Math.PI * (m - 1 - i)) / fade);
+        chirp[i] = Math.sin(ph) * w * 0.6;
       }
-      const N = 5, gap = Math.round(0.62 * sr), start = this.f + Math.round(0.3 * sr);
+      const N = 5, gap = Math.round(0.8 * sr), pre = Math.round(0.2 * sr), start = this.f + Math.round(0.4 * sr);
       const emits = [];
       for (let k = 0; k < N; k++) emits.push(start + k * gap);
-      this.calib = { chirp, emits, end: emits[N - 1] + gap };
+      this.calib = { chirp, emits, from: start - pre, end: emits[N - 1] + gap };
     }
 
     runCalib(mix, f, n) {
@@ -1264,7 +1288,7 @@
         for (let x = a; x < b; x++) mix[x - f] += c.chirp[x - e];
       }
       if (fe >= c.end) {
-        const s = c.emits[0], len = c.end - s, data = new Float32Array(len), HM = this.HM;
+        const s = c.from, len = c.end - s, data = new Float32Array(len), HM = this.HM;
         for (let i = 0; i < len; i++) data[i] = this.hist[(s + i) & HM];
         this.calib = null;
         this.post({ type: 'calib', data, emits: c.emits.map((e) => e - s), chirp: c.chirp, sr: this.sr }, [data.buffer]);
@@ -1296,30 +1320,71 @@
 
   // ───────────────────────── Hilfsfunktionen (Hauptthread) ─────────────────────────
 
-  /** Findet die Roundtrip-Latenz (in Frames) per Kreuzkorrelation der Messsignale. */
-  function analyzeCalib(data, emits, chirp, sr) {
-    const m = chirp.length, maxLag = Math.round(0.55 * sr);
-    const lags = [];
+  /**
+   * Wertet die Latenz-Messung aus. Je Testton: verallgemeinerte Kreuzkorrelation (GCC, spektral
+   * weitgehend geglättet) zwischen gesendetem Gleitton und Aufnahme – unempfindlich gegen
+   * Klangfärbung von Lautsprecher und Mikrofon und gegen Hall. Zeitmarke ist der früheste starke
+   * Gipfel (Direktschall). Gültig, wenn mindestens drei Töne auf ±4 ms übereinstimmen.
+   * Ergebnis: { lag (Frames) | null, why: 'ok' | 'silent' | 'unclear' | 'unstable', level, noise }.
+   */
+  function calibAnalyze(data, emits, chirp, sr) {
+    const m = chirp.length, maxLag = Math.round(0.6 * sr), W = maxLag + m;
+    const NF = pow2(W + m), H = NF >> 1, p = fftPlan(NF);
+    const cr = new Float64Array(NF), ci = new Float64Array(NF);
+    for (let i = 0; i < m; i++) cr[i] = chirp[i];
+    fft(cr, ci, p, false);
+    const k1 = Math.max(1, Math.ceil((250 * NF) / sr)), k2 = Math.min(H - 1, Math.floor((Math.min(9000, 0.45 * sr) * NF) / sr));
+    // Ruhepegel vor dem ersten Ton, Spitzenpegel in den Messfenstern
+    let nE = 0;
+    const e0 = Math.min(emits[0], data.length);
+    for (let i = 0; i < e0; i++) nE += data[i] * data[i];
+    const noise = e0 ? Math.sqrt(nE / e0) : 0;
+    let level = 0;
+    const lags = [], re = new Float64Array(NF), im = new Float64Array(NF);
     for (const e of emits) {
-      let best = 0, bestL = -1, sum = 0, cnt = 0;
-      for (let l = 0; l < maxLag; l++) {
-        const o = e + l;
-        if (o + m > data.length) break;
-        let acc = 0;
-        for (let j = 0; j < m; j++) acc += chirp[j] * data[o + j];
-        const a = acc < 0 ? -acc : acc;
-        sum += a; cnt++;
-        if (a > best) { best = a; bestL = l; }
+      re.fill(0); im.fill(0);
+      for (let i = 0; i < W && e + i < data.length; i++) {
+        const v = data[e + i];
+        re[i] = v;
+        if (v > level) level = v; else if (-v > level) level = -v;
       }
-      if (cnt && bestL >= 0 && best > (sum / cnt) * 10 && best > 1e-4) lags.push(bestL);
+      fft(re, im, p, false);
+      for (let k = 0; k <= H; k++) {
+        let yr = 0, yi = 0;
+        if (k >= k1 && k <= k2) {
+          const xr = re[k], xi = im[k], sR = cr[k], sI = -ci[k];
+          yr = xr * sR - xi * sI; yi = xr * sI + xi * sR;
+          const a = Math.pow(yr * yr + yi * yi, 0.4);            // Betrag^0,8: fast vollständig geglättet
+          if (a > 0) { yr /= a; yi /= a; }
+        }
+        re[k] = yr; im[k] = yi;
+        if (k > 0 && k < H) { re[NF - k] = yr; im[NF - k] = -yi; }
+      }
+      fft(re, im, p, true);
+      let best = 0, e2 = 0;
+      for (let l = 0; l <= maxLag; l++) { const v = re[l] < 0 ? -re[l] : re[l]; e2 += v * v; if (v > best) best = v; }
+      if (!(best > 0) || !(best >= 8 * Math.sqrt(e2 / (maxLag + 1)))) continue;  // kein klarer Gipfel
+      // frühester starker Gipfel (Direktschall), dort das lokale Maximum innerhalb 1 ms
+      let l0 = 0;
+      while (l0 < maxLag && (re[l0] < 0 ? -re[l0] : re[l0]) < 0.5 * best) l0++;
+      let lb = l0, vb = 0;
+      for (let l = l0, le = Math.min(maxLag, l0 + Math.round(0.001 * sr)); l <= le; l++) {
+        const v = re[l] < 0 ? -re[l] : re[l];
+        if (v > vb) { vb = v; lb = l; }
+      }
+      lags.push(lb);
     }
-    if (lags.length < 3) return null;
-    lags.sort((a, b) => a - b);
-    const med = lags[lags.length >> 1];
-    const near = lags.filter((l) => Math.abs(l - med) <= 0.002 * sr);
-    if (near.length < 3) return null;
-    return near.reduce((a, b) => a + b, 0) / near.length;
+    const heard = level > 0.004 && level > 6 * noise;
+    if (!heard) return { lag: null, why: 'silent', level, noise };
+    if (lags.length < 3) return { lag: null, why: 'unclear', level, noise };
+    const sorted = lags.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1];
+    const near = lags.filter((l) => Math.abs(l - med) <= 0.004 * sr);
+    if (near.length < 3) return { lag: null, why: 'unstable', level, noise };
+    return { lag: near.reduce((a, b) => a + b, 0) / near.length, why: 'ok', level, noise };
   }
+
+  /** Findet die Roundtrip-Latenz (in Frames) oder null. */
+  function analyzeCalib(data, emits, chirp, sr) { return calibAnalyze(data, emits, chirp, sr).lag; }
 
   const gcd = (a, b) => { while (b) { const t = a % b; a = b; b = t; } return a; };
 
@@ -1489,7 +1554,8 @@
       e2 += v * v; cnt++;
       if (a > best) { best = a; lag = l; }
     }
-    if (!(best >= 7 * Math.sqrt(e2 / cnt))) return null;           // kein klares Echo (z. B. Kopfhörer)
+    const sig = best / Math.sqrt(e2 / cnt);
+    if (!(sig >= 7)) return null;                                     // kein klares Echo (z. B. Kopfhörer)
     yield;
 
     // 2) Übertragungsweg schätzen. Die Wiedergabe wird so verschoben, dass der Hauptpfad 0,5 ms
@@ -1638,7 +1704,7 @@
       if ((t & 65535) === 65535) yield;
     }
     const q = yield* echoQ(ech, RF, pos0, N, full, Math.round(0.008 * sr) - lag, sr);
-    return { buf: X, q, erle, lag };
+    return { buf: X, q, erle, lag, sig };
   }
 
   /** Kopplung des geschätzten Echos in der Messgröße der Klangerkennung (99. Perzentil). */
@@ -1669,7 +1735,7 @@
   }
 
   G.LoopCore = LoopCore;
-  G.LoopTools = { Limiter, analyzeCalib, renderMix, encodeWav, echoSteps, fft, fftPlan, BINS, NT };
+  G.LoopTools = { Limiter, analyzeCalib, calibAnalyze, renderMix, encodeWav, echoSteps, fft, fftPlan, BINS, NT };
 
   // ───────────────────────── AudioWorklet-Registrierung ─────────────────────────
   if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 'function') {

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9z0KIieZoZSdNO+R3WZMo+r1qC55yuBKJUGIgg6VP3E=' 'sha256-DwbFcpPW5BQmmh04++gALapJ3IwvucHk+EoM6+j+n/8=' 'self' blob:; style-src 'sha256-jeN8Iqp+1omcGAx98RUTVHJAK0W1Z3Q/6r0kBoZxQt4='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0+yDdzD9kLNtUwGkyttF6/tOXDV2a+qY3+VzeOJPfLU=' 'sha256-MdhMOst7CUIiGW1zGhS9+FpIIY37vEYbqfeMEvjbVmc=' 'self' blob:; style-src 'sha256-Sha0bPkfYkWTQh4+0SS1nBEk1TsBEXO7idzgjgsGeSs='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -444,6 +444,7 @@ select {
 .sw-text small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--ink-3); }
 .seg-label { margin: 16px 0 8px; font-weight: 650; }
 .seg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; padding: 3px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
+.seg.seg3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .seg label { position: relative; display: block; min-width: 0; }
 .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .seg span { display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 4px 8px; border-radius: 9px; color: var(--ink-2); font-size: 15px; font-weight: 650; line-height: 1.2; text-align: center; cursor: pointer; }
@@ -768,7 +769,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     <h1 id="intro-title">Loopstation</h1>
     <p class="lead">Nimm Loops auf, schichte sie übereinander und spiel dazu. Direkt im Browser, auf deinem Handy.</p>
     <ol class="steps">
-      <li><span class="led rec" aria-hidden="true"></span><span><b>Tippen</b> – die Aufnahme startet</span></li>
+      <li><span class="led rec" aria-hidden="true"></span><span><b>Tippen und losspielen</b> – die Aufnahme startet mit deinem ersten Ton</span></li>
       <li><span class="led play" aria-hidden="true"></span><span><b>Nochmal tippen</b> – der Loop läuft</span></li>
       <li><span class="led dub" aria-hidden="true"></span><span><b>Wieder tippen</b> – darüber aufnehmen</span></li>
     </ol>
@@ -816,7 +817,14 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 
       <section class="group" aria-labelledby="g-rec">
         <h3 id="g-rec">Aufnahme</h3>
-        <label class="switch"><input type="checkbox" id="autostart"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Start beim ersten Ton</b><small>Eine neue Schicht wartet nach dem Tippen, bis du spielst. Was aus dem Lautsprecher kommt, zählt nicht. Der Anschlag bleibt erhalten.</small></span></label>
+        <label class="switch"><input type="checkbox" id="autostart"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Start beim ersten Ton</b><small>Jede Aufnahme, auch die erste, wartet nach dem Tippen, bis du spielst. Was aus dem Lautsprecher kommt, zählt nicht. Der Anschlag bleibt erhalten.</small></span></label>
+        <p class="seg-label" id="sens-l">Empfindlichkeit</p>
+        <div class="seg seg3" role="radiogroup" aria-labelledby="sens-l" aria-describedby="sens-hint">
+          <label><input type="radio" name="sens" value="high"><span>Hoch</span></label>
+          <label><input type="radio" name="sens" value="normal"><span>Mittel</span></label>
+          <label><input type="radio" name="sens" value="low"><span>Niedrig</span></label>
+        </div>
+        <p class="hint" id="sens-hint"></p>
         <p class="seg-label" id="dubend-l">Am Ende der Runde</p>
         <div class="seg" role="radiogroup" aria-labelledby="dubend-l" aria-describedby="dubend-hint">
           <label><input type="radio" name="dubend" value="stop"><span>Aufnahme stoppen</span></label>
@@ -832,11 +840,11 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         <div class="field"><label for="lat">Latenzausgleich</label><output id="lat-out" for="lat">–</output></div>
         <div class="lat-row">
           <button class="ibtn" type="button" id="lat-minus" aria-label="Latenzausgleich verringern">−</button>
-          <input type="range" id="lat" min="0" max="400" step="1" value="80">
+          <input type="range" id="lat" min="0" max="600" step="1" value="80">
           <button class="ibtn" type="button" id="lat-plus" aria-label="Latenzausgleich erhöhen">+</button>
         </div>
         <button class="btn primary" type="button" id="btn-calib"><svg aria-hidden="true"><use href="#i-timer"/></svg><span>Automatisch messen</span></button>
-        <p class="hint" id="calib-msg">Lautsprecher an, Kopfhörer ab, kurz still sein. Es ertönen fünf kurze Klicks, das dauert etwa 4 Sekunden.</p>
+        <p class="hint" id="calib-msg">Lautsprecher an, Kopfhörer ab, kurz still sein. Es ertönen fünf kurze Gleittöne, das dauert etwa 5 Sekunden. Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Schicht dazu spielst.</p>
         <button class="linkbtn" type="button" id="btn-lat-auto">Auf Schätzwert zurücksetzen</button>
       </section>
 
@@ -867,7 +875,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     </header>
     <div class="sheet-body help">
       <ol class="help-steps">
-        <li><span class="led rec" aria-hidden="true"></span><p><b>Antippen:</b> Die Aufnahme startet sofort. Spiel deine Phrase.</p></li>
+        <li><span class="led rec" aria-hidden="true"></span><p><b>Antippen und losspielen:</b> Die Aufnahme startet mit deinem ersten Ton. Spiel deine Phrase.</p></li>
         <li><span class="led play" aria-hidden="true"></span><p><b>Nochmal antippen:</b> Der Loop schließt sich und läuft endlos weiter.</p></li>
         <li><span class="led dub" aria-hidden="true"></span><p><b>Wieder antippen und losspielen:</b> Die neue Schicht beginnt mit deinem ersten Ton und endet nach einer Runde von selbst.</p></li>
         <li><span class="led idle" aria-hidden="true"></span><p><b>Oben umschalten:</b> „Einfach“ für einen Loop mit Schichten, „4 Spuren“ für vier unabhängige Spuren. Weitere Spuren rasten dort automatisch auf die Länge des ersten Loops ein, auch doppelt oder dreifach so lang (×2, ×3).</p></li>
@@ -881,7 +889,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       <p class="hint">Fußpedal: Viele Bluetooth-Notenblätterer senden Pfeil- oder Bildtasten. Rechts bzw. unten löst den großen Knopf aus, links bzw. oben entfernt die letzte Schicht.</p>
       <h3>Schichten und Runden</h3>
       <ul class="plain">
-        <li>Eine Schicht ist höchstens so lang wie dein Loop. Nach dem Tippen wartet sie auf deinen ersten Ton, das Geräusch des Tippens und der Lautsprecher zählen nicht.</li>
+        <li>Jede Aufnahme wartet nach dem Tippen auf deinen ersten Ton, auch die erste. Das Geräusch des Tippens und der Lautsprecher zählen nicht. Wie leise ein Ton sein darf, stellst du unter Einstellungen › Aufnahme › Empfindlichkeit ein.</li>
+        <li>Eine Schicht ist höchstens so lang wie dein Loop.</li>
         <li>In den Einstellungen unter Aufnahme wählst du, was am Ende der Runde passiert: <b>Aufnahme stoppen</b>, oder <b>Neu aufnehmen</b>: Spielst du weiter, ersetzt jede neue Runde die vorige, bis du tippst.</li>
       </ul>
       <h3>4-Spuren-Ansicht, pro Spur</h3>
@@ -897,7 +906,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       </dl>
       <h3>Gutes Timing, sauberer Klang</h3>
       <ul class="plain">
-        <li>Miss einmal die Latenz (Einstellungen › Timing). Danach sitzen Overdubs exakt.</li>
+        <li>Miss einmal die Latenz (Einstellungen › Timing). Danach sitzen Overdubs exakt. Ohne Kopfhörer misst die App sie auch selbst, sobald du eine Schicht dazu spielst, und rückt diese Schicht passend zurecht.</li>
         <li>Achte auf die Pegelanzeige oben. Bei „Zu laut!“ den Eingang leiser stellen. Die Wiedergabe ist durch einen Limiter gegen Übersteuern geschützt.</li>
         <li>Ohne Kopfhörer rechnet die Loopstation nach jeder Aufnahme heraus, was der Lautsprecher ins Mikrofon gespielt hat. Am besten klappt das, wenn das Handy beim Aufnehmen ruhig liegt.</li>
         <li>Mit Kopfhörern gelangt die Wiedergabe gar nicht erst ins Mikrofon.</li>
@@ -980,9 +989,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   const JOB_MERGE = 32768;            // Samples pro Audio-Block beim Zusammenführen
   const GUARD = 0.2;                  // s: Tippgeräusch direkt nach dem Antippen ignorieren
   const PRE = 0.03;                   // s: Vorlauf vor dem erkannten Einsatz (Anschlag bleibt erhalten)
-  const K_ECHO = 4;                   // neuer Klang: 6 dB über dem erwarteten Echo …
-  const K_NOISE = 8;                  // … 9 dB über dem Rauschboden …
-  const E_MIN = 1e-6;                 // … und lauter als −60 dBFS
+  const K_ECHO = 4;                   // neuer Klang: 6 dB über dem erwarteten Echo (Rauschabstand
+                                      // und Mindestpegel je nach Empfindlichkeit, siehe setSens)
   const C_DEF = 0.25;                 // Kopplung Lautsprecher → Mikrofon, solange nichts gelernt ist
   const R_MIN = 1e-5;                 // Wiedergabe-Energie, ab der sich die Kopplung lernen lässt
 
@@ -1091,7 +1099,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       this.nb = 0;
       // Rauschboden: Minimum der letzten 2 s (8 Teilfenster à 0,25 s)
       this.SN = Math.max(4, Math.round(0.25 / bs));
-      this.nmin = new Float32Array(8).fill(1); this.ni = 0; this.nk = 0; this.ncur = Infinity; this.nf = 1;
+      // Startwert −70 dB: Bis echte Messwerte vorliegen, entscheidet der Mindestpegel der Empfindlichkeit
+      this.nmin = new Float32Array(8).fill(1e-7); this.ni = 0; this.nk = 0; this.ncur = Infinity; this.nf = 1e-7;
       // Kopplung: 99. Perzentil von Eingang/Wiedergabe je 0,5 s (erfasst auch kurze, laute Schläge);
       // das kleinste der letzten 8 Teilfenster zählt – so stört eigenes Mitspielen das Lernen nicht
       this.SQ = Math.max(8, Math.round(0.5 / bs));
@@ -1154,14 +1163,6 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     }
   }
 
-  /** Schwelle für neuen Klang in einem Block. */
-  function threshold(c, R, N) {
-    let p = K_ECHO * c * R;
-    const q = K_NOISE * N;
-    if (q > p) p = q;
-    return p > E_MIN ? p : E_MIN;
-  }
-
   class Track {
     constructor(i) { this.i = i; this.vol = 1; this.g = 0; this.fading = []; this.reset(); }
     reset() {
@@ -1184,7 +1185,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       this.ohist = new Float32Array(H);             // was tatsächlich ausgegeben wurde (nach dem Limiter)
       this.echoOn = true;                           // Wiedergabe aus neuen Schichten herausrechnen
       this.dubEnd = 'stop';                         // Rundenende: 'stop' beendet, 'replace' nimmt neu auf
-      this.autoStart = true;                        // Overdubs starten beim ersten Ton
+      this.autoStart = true;                        // Aufnahmen starten beim ersten Ton
+      this.setSens('normal');                       // Empfindlichkeit der Klangerkennung
       this.det = new Detect(sr);                    // Klangerkennung
       this.dx = 0;                                  // nächste Zeitachsen-Position für die Klangerkennung
       this.LA = Math.round(0.04 * sr);              // Vorausschau der Wiedergabe-Hüllkurve
@@ -1266,6 +1268,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
           if (m.echo != null) this.echoOn = !!m.echo;
           if (m.dubEnd != null) this.dubEnd = m.dubEnd === 'replace' ? 'replace' : 'stop';
           if (m.autoStart != null) this.autoStart = !!m.autoStart;
+          if (m.sens != null) this.setSens(m.sens);
           if (m.aligned != null) this.calOk = !!m.aligned;
           if (m.echoReset) { this.eT = null; this.cFir = -1; }   // anderes Mikrofon: neu lernen
           break;
@@ -1328,7 +1331,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       return {
         k, t, x0: x, x1: Infinity, nx: x, rtl: this.rtl, org: this.origin, tape: null, first: false, buf: null, layer: null, tail: null, fill: null,
         ref: null, refTape: null, echoOk: true, ig: this.igT,
-        arm: false, xa: x, scan: x, ba: 0, bi: 0, hits: 0,                            // Warten auf den ersten Ton
+        arm: false, xa: x, xon: x, scan: x, ba: 0, bi: 0, hits: 0,                    // Warten auf den ersten Ton
         mode: '', end: Infinity, bak: null, bakR: null, rv: null, rk: 0, rvDone: 0,    // Rundenende
       };
     }
@@ -1337,7 +1340,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       if (this.L > 0 && x < this.origin) x = this.origin;
       const op = this.newOp('rec', t, x);
       op.first = this.L === 0;
-      if (!op.first && this.autoStart) this.arm(op, x); else this.begin(op, x);
+      if (this.autoStart) this.arm(op, x); else this.begin(op, x);
       this.ops.push(op); this.open = op;
     }
 
@@ -1366,7 +1369,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     /** Die Aufnahme beginnt an Zeitachsen-Position x (beim Tippen oder beim erkannten Einsatz). */
     begin(op, x) {
       const t = op.t;
-      op.arm = false; op.x0 = op.nx = x; op.rtl = this.rtl; op.ig = this.igT;
+      op.arm = false; op.x0 = op.nx = op.xon = x; op.rtl = this.rtl; op.ig = this.igT;
       if (op.k === 'dub') {
         t.redo.length = 0;
         t.state = 'dub';
@@ -1399,6 +1402,24 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     /** „Neu aufnehmen“: Stopp so kurz nach Rundenbeginn behält die vorige, vollständige Runde. */
     revertN(t) { return Math.min(Math.round(1.0 * this.sr), Math.round(0.25 * t.len)); }
 
+    /**
+     * Empfindlichkeit: Abstand zum Rauschboden und Mindestpegel, ab dem ein Ton zählt.
+     * hoch: auch sanftes Spiel (−60 dBFS) · mittel: normales Spiel (−50 dBFS) · niedrig: nur kräftig (−40 dBFS)
+     */
+    setSens(v) {
+      const S = { high: [8, 1e-6], normal: [16, 1e-5], low: [40, 1e-4] }[v] || [16, 1e-5];
+      this.sens = v in { high: 1, normal: 1, low: 1 } ? v : 'normal';
+      this.kNoise = S[0]; this.eMin = S[1];
+    }
+
+    /** Schwelle für neuen Klang in einem Block. */
+    thr(c, R, N) {
+      let p = K_ECHO * c * R;
+      const q = this.kNoise * N;
+      if (q > p) p = q;
+      return p > this.eMin ? p : this.eMin;
+    }
+
     /** Gelernte Kopplung Lautsprecher → Mikrofon (Energieverhältnis). */
     coupling() {
       if (this.monT > 0 || this.mon > 0) return 0;      // Mithören nur mit Kopfhörern: kein Echo
@@ -1410,7 +1431,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       return c;
     }
 
-    /** Wartende Aufnahme: neue Blöcke der Klangerkennung prüfen. Zwei Blöcke in Folge über der Schwelle starten. */
+    /** Wartende Aufnahme: neue Blöcke der Klangerkennung prüfen; mehrere Blöcke in Folge über der Schwelle starten. */
     scan(op) {
       const d = this.det, M = d.NB - 1;
       if (op.bi < d.nb - M) op.bi = d.nb - M;
@@ -1418,8 +1439,10 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       for (; op.bi < d.nb; op.bi++) {
         const i = op.bi & M;
         if (d.bx[i] < op.scan) { op.hits = 0; continue; }
-        if (d.bE[i] > threshold(c, d.bR[i], d.bN[i])) {
-          if (++op.hits >= 2) { this.trigger(op, op.bi, c); return; }
+        if (d.bE[i] > this.thr(c, d.bR[i], d.bN[i])) {
+          // Erste Schicht (kein Echo, aber Hantier-Geräusche): 3 Blöcke = 12 ms; Overdubs: 2 Blöcke
+          const need = op.first ? 3 : 2;
+          if (++op.hits >= need) { this.trigger(op, op.bi - need + 2, c); return; }
         } else op.hits = 0;
       }
     }
@@ -1439,11 +1462,13 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         const i = k & M;
         if (d.bx[i] < op.xa) break;
         const E = d.bE[i];
-        if (E > 2 * c * d.bR[i] + 4 * d.bN[i] && E > E_MIN) { j = k; run = 0; } else if (++run >= gap) break;
+        if (E > 2 * c * d.bR[i] + 0.5 * this.kNoise * d.bN[i] && E > 0.5 * this.eMin) { j = k; run = 0; } else if (++run >= gap) break;
       }
-      let x0 = d.bx[j & M] - Math.round(PRE * this.sr);
+      const xon = d.bx[j & M];
+      let x0 = xon - Math.round(PRE * this.sr);
       if (x0 < op.xa) x0 = op.xa;
       this.begin(op, x0);
+      op.xon = Math.max(xon, x0);                       // Einsatz: ab hier zählt die Looplänge
       this.emitState();
     }
 
@@ -1494,9 +1519,10 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         return true;
       }
       if (op.first) {
-        // Erster Loop: definiert die Grundlänge. Der Rest der Latenz-Verzögerung wird
+        // Erster Loop: definiert die Grundlänge – gezählt ab dem Einsatz (xon), damit der Vorlauf
+        // vor dem ersten Ton den Loop nicht verlängert. Der Rest der Latenz-Verzögerung wird
         // nachträglich eingesammelt, dazu ein kurzer Nachlauf für die nahtlose Loop-Blende.
-        const L = x - op.x0;
+        const L = x - op.xon;
         if (L < this.minFirst) { this.cancel(op); this.event('short', t.i); return false; }
         this.L = L; this.origin = op.x0; this.playing = true;
         const ly = this.newLayer(L);
@@ -1506,7 +1532,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         return true;
       }
       // Weitere Spur: Länge rastet auf ein Vielfaches des ersten Loops ein.
-      const d = x - op.x0;
+      const d = x - op.xon;
       if (d < this.minNext) { this.cancel(op); this.event('short', t.i); return false; }
       const L = this.L;
       let k = Math.max(1, Math.round(d / L));
@@ -2170,20 +2196,27 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     }
 
     // ───────────────────────── Latenz-Kalibrierung ─────────────────────────
+    /**
+     * Spielt fünf Gleittöne (120 ms, 200 Hz → 10 kHz) und zeichnet auf, was das Mikrofon hört –
+     * dazu 0,2 s davor (Ruhepegel). Gleittöne sind lang genug, dass die Geräuschunterdrückung
+     * mancher Handys sie nicht wie einen Klick entfernt, und ergeben trotzdem eine scharfe
+     * Zeitmarke. Abstand 0,8 s: Auch Verzögerungen bis 0,6 s (Bluetooth) bleiben eindeutig.
+     */
     calibStart() {
       if (this.calib) return;
-      const sr = this.sr, m = Math.round(0.008 * sr);
-      const chirp = new Float32Array(m), f0 = 900, f1 = 6500, T = m / sr;
+      const sr = this.sr, m = Math.round(0.12 * sr), f0 = 200, f1 = Math.min(10000, 0.45 * sr), T = m / sr;
+      const chirp = new Float32Array(m), kl = Math.log(f1 / f0), fade = Math.round(0.005 * sr);
       for (let i = 0; i < m; i++) {
-        const tt = i / sr;
-        const ph = 2 * Math.PI * (f0 * tt + ((f1 - f0) * tt * tt) / (2 * T));
-        const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (m - 1));
-        chirp[i] = Math.sin(ph) * w * 0.7;
+        const ph = ((2 * Math.PI * f0 * T) / kl) * (Math.exp((i / m) * kl) - 1);
+        let w = 1;
+        if (i < fade) w = 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
+        else if (i >= m - fade) w = 0.5 - 0.5 * Math.cos((Math.PI * (m - 1 - i)) / fade);
+        chirp[i] = Math.sin(ph) * w * 0.6;
       }
-      const N = 5, gap = Math.round(0.62 * sr), start = this.f + Math.round(0.3 * sr);
+      const N = 5, gap = Math.round(0.8 * sr), pre = Math.round(0.2 * sr), start = this.f + Math.round(0.4 * sr);
       const emits = [];
       for (let k = 0; k < N; k++) emits.push(start + k * gap);
-      this.calib = { chirp, emits, end: emits[N - 1] + gap };
+      this.calib = { chirp, emits, from: start - pre, end: emits[N - 1] + gap };
     }
 
     runCalib(mix, f, n) {
@@ -2195,7 +2228,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         for (let x = a; x < b; x++) mix[x - f] += c.chirp[x - e];
       }
       if (fe >= c.end) {
-        const s = c.emits[0], len = c.end - s, data = new Float32Array(len), HM = this.HM;
+        const s = c.from, len = c.end - s, data = new Float32Array(len), HM = this.HM;
         for (let i = 0; i < len; i++) data[i] = this.hist[(s + i) & HM];
         this.calib = null;
         this.post({ type: 'calib', data, emits: c.emits.map((e) => e - s), chirp: c.chirp, sr: this.sr }, [data.buffer]);
@@ -2227,30 +2260,71 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 
   // ───────────────────────── Hilfsfunktionen (Hauptthread) ─────────────────────────
 
-  /** Findet die Roundtrip-Latenz (in Frames) per Kreuzkorrelation der Messsignale. */
-  function analyzeCalib(data, emits, chirp, sr) {
-    const m = chirp.length, maxLag = Math.round(0.55 * sr);
-    const lags = [];
+  /**
+   * Wertet die Latenz-Messung aus. Je Testton: verallgemeinerte Kreuzkorrelation (GCC, spektral
+   * weitgehend geglättet) zwischen gesendetem Gleitton und Aufnahme – unempfindlich gegen
+   * Klangfärbung von Lautsprecher und Mikrofon und gegen Hall. Zeitmarke ist der früheste starke
+   * Gipfel (Direktschall). Gültig, wenn mindestens drei Töne auf ±4 ms übereinstimmen.
+   * Ergebnis: { lag (Frames) | null, why: 'ok' | 'silent' | 'unclear' | 'unstable', level, noise }.
+   */
+  function calibAnalyze(data, emits, chirp, sr) {
+    const m = chirp.length, maxLag = Math.round(0.6 * sr), W = maxLag + m;
+    const NF = pow2(W + m), H = NF >> 1, p = fftPlan(NF);
+    const cr = new Float64Array(NF), ci = new Float64Array(NF);
+    for (let i = 0; i < m; i++) cr[i] = chirp[i];
+    fft(cr, ci, p, false);
+    const k1 = Math.max(1, Math.ceil((250 * NF) / sr)), k2 = Math.min(H - 1, Math.floor((Math.min(9000, 0.45 * sr) * NF) / sr));
+    // Ruhepegel vor dem ersten Ton, Spitzenpegel in den Messfenstern
+    let nE = 0;
+    const e0 = Math.min(emits[0], data.length);
+    for (let i = 0; i < e0; i++) nE += data[i] * data[i];
+    const noise = e0 ? Math.sqrt(nE / e0) : 0;
+    let level = 0;
+    const lags = [], re = new Float64Array(NF), im = new Float64Array(NF);
     for (const e of emits) {
-      let best = 0, bestL = -1, sum = 0, cnt = 0;
-      for (let l = 0; l < maxLag; l++) {
-        const o = e + l;
-        if (o + m > data.length) break;
-        let acc = 0;
-        for (let j = 0; j < m; j++) acc += chirp[j] * data[o + j];
-        const a = acc < 0 ? -acc : acc;
-        sum += a; cnt++;
-        if (a > best) { best = a; bestL = l; }
+      re.fill(0); im.fill(0);
+      for (let i = 0; i < W && e + i < data.length; i++) {
+        const v = data[e + i];
+        re[i] = v;
+        if (v > level) level = v; else if (-v > level) level = -v;
       }
-      if (cnt && bestL >= 0 && best > (sum / cnt) * 10 && best > 1e-4) lags.push(bestL);
+      fft(re, im, p, false);
+      for (let k = 0; k <= H; k++) {
+        let yr = 0, yi = 0;
+        if (k >= k1 && k <= k2) {
+          const xr = re[k], xi = im[k], sR = cr[k], sI = -ci[k];
+          yr = xr * sR - xi * sI; yi = xr * sI + xi * sR;
+          const a = Math.pow(yr * yr + yi * yi, 0.4);            // Betrag^0,8: fast vollständig geglättet
+          if (a > 0) { yr /= a; yi /= a; }
+        }
+        re[k] = yr; im[k] = yi;
+        if (k > 0 && k < H) { re[NF - k] = yr; im[NF - k] = -yi; }
+      }
+      fft(re, im, p, true);
+      let best = 0, e2 = 0;
+      for (let l = 0; l <= maxLag; l++) { const v = re[l] < 0 ? -re[l] : re[l]; e2 += v * v; if (v > best) best = v; }
+      if (!(best > 0) || !(best >= 8 * Math.sqrt(e2 / (maxLag + 1)))) continue;  // kein klarer Gipfel
+      // frühester starker Gipfel (Direktschall), dort das lokale Maximum innerhalb 1 ms
+      let l0 = 0;
+      while (l0 < maxLag && (re[l0] < 0 ? -re[l0] : re[l0]) < 0.5 * best) l0++;
+      let lb = l0, vb = 0;
+      for (let l = l0, le = Math.min(maxLag, l0 + Math.round(0.001 * sr)); l <= le; l++) {
+        const v = re[l] < 0 ? -re[l] : re[l];
+        if (v > vb) { vb = v; lb = l; }
+      }
+      lags.push(lb);
     }
-    if (lags.length < 3) return null;
-    lags.sort((a, b) => a - b);
-    const med = lags[lags.length >> 1];
-    const near = lags.filter((l) => Math.abs(l - med) <= 0.002 * sr);
-    if (near.length < 3) return null;
-    return near.reduce((a, b) => a + b, 0) / near.length;
+    const heard = level > 0.004 && level > 6 * noise;
+    if (!heard) return { lag: null, why: 'silent', level, noise };
+    if (lags.length < 3) return { lag: null, why: 'unclear', level, noise };
+    const sorted = lags.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1];
+    const near = lags.filter((l) => Math.abs(l - med) <= 0.004 * sr);
+    if (near.length < 3) return { lag: null, why: 'unstable', level, noise };
+    return { lag: near.reduce((a, b) => a + b, 0) / near.length, why: 'ok', level, noise };
   }
+
+  /** Findet die Roundtrip-Latenz (in Frames) oder null. */
+  function analyzeCalib(data, emits, chirp, sr) { return calibAnalyze(data, emits, chirp, sr).lag; }
 
   const gcd = (a, b) => { while (b) { const t = a % b; a = b; b = t; } return a; };
 
@@ -2420,7 +2494,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       e2 += v * v; cnt++;
       if (a > best) { best = a; lag = l; }
     }
-    if (!(best >= 7 * Math.sqrt(e2 / cnt))) return null;           // kein klares Echo (z. B. Kopfhörer)
+    const sig = best / Math.sqrt(e2 / cnt);
+    if (!(sig >= 7)) return null;                                     // kein klares Echo (z. B. Kopfhörer)
     yield;
 
     // 2) Übertragungsweg schätzen. Die Wiedergabe wird so verschoben, dass der Hauptpfad 0,5 ms
@@ -2569,7 +2644,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       if ((t & 65535) === 65535) yield;
     }
     const q = yield* echoQ(ech, RF, pos0, N, full, Math.round(0.008 * sr) - lag, sr);
-    return { buf: X, q, erle, lag };
+    return { buf: X, q, erle, lag, sig };
   }
 
   /** Kopplung des geschätzten Echos in der Messgröße der Klangerkennung (99. Perzentil). */
@@ -2600,7 +2675,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   }
 
   G.LoopCore = LoopCore;
-  G.LoopTools = { Limiter, analyzeCalib, renderMix, encodeWav, echoSteps, fft, fftPlan, BINS, NT };
+  G.LoopTools = { Limiter, analyzeCalib, calibAnalyze, renderMix, encodeWav, echoSteps, fft, fftPlan, BINS, NT };
 
   // ───────────────────────── AudioWorklet-Registrierung ─────────────────────────
   if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 'function') {
@@ -2629,10 +2704,19 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 (function () {
   'use strict';
 
-  const VERSION = '1.0.6a61682';
+  const VERSION = '1.0.0c51c41';
   const NT = 4;
   const RING_C = 2 * Math.PI * 46;
   const Tools = window.LoopTools;
+  // Android-App (APK): Die Hülle stellt Speichern, Teilen und „Bildschirm anlassen“ bereit. Diese
+  // Schnittstelle ist nur für die mitgelieferte Seite erreichbar; die App hat keinen Netzzugang.
+  const NATIVE = window.LoopstationAndroid || null;
+  const fileB64 = (blob) => new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => { const v = String(r.result); res(v.slice(v.indexOf(',') + 1)); };
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -2644,11 +2728,12 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   // ───────────── Einstellungen: nur lokal, niemals Audio ─────────────
   const KEY = 'loopstation.v1';
   const S = (() => {
-    const d = { rtlMs: null, calibrated: false, inGainDb: 0, aec: false, deviceId: '', nudgeOff: false, view: 'simple', echoFix: true, autoStart: true, dubEnd: 'stop' };
+    const d = { rtlMs: null, calibrated: false, calSrc: '', inGainDb: 0, aec: false, deviceId: '', nudgeOff: false, view: 'simple', echoFix: true, autoStart: true, dubEnd: 'stop', sens: 'normal' };
     let v = {};
     try { v = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { v = {}; }
-    if (typeof v.rtlMs === 'number' && v.rtlMs >= 0 && v.rtlMs <= 400) d.rtlMs = Math.round(v.rtlMs);
+    if (typeof v.rtlMs === 'number' && v.rtlMs >= 0 && v.rtlMs <= 600) d.rtlMs = Math.round(v.rtlMs);
     d.calibrated = v.calibrated === true && d.rtlMs !== null;
+    d.calSrc = d.calibrated ? (v.calSrc === 'auto' ? 'auto' : 'mess') : '';
     if (typeof v.inGainDb === 'number' && v.inGainDb >= -12 && v.inGainDb <= 24) d.inGainDb = Math.round(v.inGainDb);
     d.aec = v.aec === true;
     if (typeof v.deviceId === 'string' && v.deviceId.length <= 256) d.deviceId = v.deviceId;
@@ -2657,6 +2742,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     d.echoFix = v.echoFix !== false;
     d.autoStart = v.autoStart !== false;
     d.dubEnd = v.dubEnd === 'replace' ? 'replace' : 'stop';
+    d.sens = v.sens === 'high' || v.sens === 'low' ? v.sens : 'normal';
     return d;
   })();
   const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* privater Modus */ } };
@@ -2666,7 +2752,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   const E = {
     ctx: null, node: null, input: null, port: null, mode: '', sr: 48000, D: 96,
     stream: null, src: null, micOn: false, micWanted: false, deviceId: '', inLat: 0,
-    ready: false, calibrating: false, calibTimer: 0, probe: null, wake: null, wakeBusy: false, exportFile: null,
+    ready: false, calibrating: false, calibTimer: 0, calibRaw: false, probe: null, wake: null, wakeBusy: false, exportFile: null,
     micGen: 0, micPending: null, hideTimer: 0,
   };
   const emptyTrack = () => ({ s: 'empty', len: 0, mult: 1, muted: false, vol: 1, layers: [], undo: 0, redo: 0 });
@@ -2736,8 +2822,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
    * (neuerer Aufruf oder closeMic dazwischen) beendet seinen Stream sofort wieder.
    * So bleibt nie ein Mikrofon unbemerkt offen.
    */
-  async function openMic() {
-    const base = { echoCancellation: S.aec, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 } };
+  async function openMic(raw) {
+    const base = { echoCancellation: raw ? false : S.aec, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 } };
     const req = (c) => navigator.mediaDevices.getUserMedia({ audio: c, video: false });
     closeMic();
     const gen = ++E.micGen;
@@ -2817,7 +2903,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     if (!(out > 0)) s += 0.03;
     if (!(E.inLat > 0)) s += 0.012;
     if (E.mode === 'script') s += 2048 / E.sr;
-    return Math.round(clamp(s * 1000, 5, 400));
+    return Math.round(clamp(s * 1000, 5, 600));
   }
   const rtlMs = () => (S.rtlMs !== null ? S.rtlMs : estimateRtlMs());
   function applyLatency() {
@@ -2826,7 +2912,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   }
   /** Aufnahme-Einstellungen an den Audio-Kern: Echo herausrechnen, Start beim ersten Ton, Rundenende. */
   function applyRec() {
-    post({ type: 'config', echo: S.echoFix, autoStart: S.autoStart, dubEnd: S.dubEnd, aligned: S.calibrated });
+    post({ type: 'config', echo: S.echoFix, autoStart: S.autoStart, dubEnd: S.dubEnd, sens: S.sens, aligned: S.calibrated });
   }
   /** Klangweg Lautsprecher → Mikrofon hat sich womöglich geändert: Echo-Modell neu lernen. */
   const resetEcho = () => post({ type: 'config', echoReset: true });
@@ -2898,12 +2984,46 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   }
   function doneEcho(m, res) {
     if (res && res.buf && S.echoFix && E.port) {
-      if (res.q >= 0) post({ type: 'echoInfo', q: res.q, ig: m.ig, lag: res.lag, rtl: m.rtl });
+      const sr = m.sr || E.sr, lag = Math.round(res.lag || 0);
+      let tuned = 0;
+      // Das Echo zeigt, wann der Lautsprecher wirklich im Mikrofon ankommt. Weicht das von der
+      // eingestellten Latenz ab, wird die Schicht passend verschoben und die Latenz übernommen.
+      if ((res.sig || 0) >= 12 && Math.abs(lag) >= Math.round(0.002 * sr)) {
+        rotate(res.buf, lag);
+        tuned = autoLatency(m, lag, sr);
+      }
+      if (res.q >= 0) post({ type: 'echoInfo', q: res.q, ig: m.ig, lag, rtl: m.rtl });
       post({ type: 'echoFix', t: m.t, id: m.id, ver: m.ver, buf: res.buf }, [res.buf.buffer]);
-      // Einmal pro Sitzung bestätigen – aber nie eine andere Meldung (z. B. „Rückgängig“) verdrängen
-      if (!EQ.told && res.erle >= 1 && $('#toast').hidden) { EQ.told = true; showToast('Lautsprecher-Echo aus der neuen Schicht herausgerechnet.'); }
+      // Bestätigen – aber nie eine andere Meldung (z. B. „Rückgängig“) verdrängen
+      if ($('#toast').hidden) {
+        if (tuned) showToast('Timing automatisch eingemessen: ' + tuned + ' ms. Die neue Schicht sitzt jetzt im Takt.');
+        else if (!EQ.told && res.erle >= 1) { EQ.told = true; showToast('Lautsprecher-Echo aus der neuen Schicht herausgerechnet.'); }
+      }
     }
     setTimeout(nextEcho, 0);
+  }
+
+  /** Puffer zyklisch verschieben: neu[p] = alt[p + k]. */
+  function rotate(b, k) {
+    const n = b.length;
+    k = ((k % n) + n) % n;
+    if (!k) return;
+    const head = b.slice(0, k);
+    b.copyWithin(0, k);
+    b.set(head, n - k);
+  }
+
+  /** Latenz aus dem Echo übernehmen (nicht, wenn eine Messung schon stimmig ist). Liefert die neuen ms oder 0. */
+  function autoLatency(m, lag, sr) {
+    if (S.calSrc === 'mess' && Math.abs(lag) < 0.008 * sr) return 0;
+    const ms = clamp(Math.round(((m.rtl + lag) / sr) * 1000), 0, 600);
+    if (S.calibrated && S.rtlMs === ms) return 0;
+    S.rtlMs = ms; S.calibrated = true; S.calSrc = 'auto';
+    saveSettings();
+    applyLatency();
+    applyRec();
+    if ($('#dlg-settings').open) renderLatency();
+    return ms;
   }
 
   function onEvent(name, t) {
@@ -3120,7 +3240,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     pb.setAttribute('aria-label', active ? 'Alles stoppen' : 'Alle Spuren von vorne starten');
     $('#btn-clear-all').disabled = !any && !ST.open;
     $('#btn-export').disabled = !any;
-    $('#loopinfo').textContent = ST.L ? 'Loop ' + fmtSec(ST.L / E.sr) : ST.open && ST.open.first ? 'Erster Loop …' : 'Noch kein Loop';
+    $('#loopinfo').textContent = ST.L ? 'Loop ' + fmtSec(ST.L / E.sr) : ST.open && ST.open.first ? (ST.open.arm ? 'Wartet auf deinen Ton …' : 'Erster Loop …') : 'Noch kein Loop';
   }
 
   function coachText() {
@@ -3131,7 +3251,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     if (o && o.k === 'rec' && o.first) return 'Aufnahme läuft. Tippe nochmal, um den Loop zu schließen.';
     if (o && o.k === 'rec') return `Spur ${o.t + 1} nimmt auf. Tippe zum Beenden, die Länge rastet auf den Loop ein.`;
     if (o && o.k === 'dub') return o.mode === 'replace' ? `Overdub auf Spur ${o.t + 1}: Jede Runde ersetzt die vorige. Tippe, sobald eine Runde passt.` : `Overdub auf Spur ${o.t + 1}. Er endet nach einer Runde von selbst.`;
-    if (!ST.L) return 'Tippe auf eine Spur und spiel los. Nochmal tippen schließt den Loop.';
+    if (!ST.L) return S.autoStart ? 'Tippe auf eine Spur und spiel los: Die Aufnahme startet mit deinem ersten Ton. Nochmal tippen schließt den Loop.' : 'Tippe auf eine Spur und spiel los. Nochmal tippen schließt den Loop.';
     if (!ST.playing) return `Gestoppt. ${PLAY_GLYPH} startet alle Spuren von vorne.`;
     if (ST.tracks.some((t) => !t.len)) return 'Tippe eine laufende Spur für einen Overdub oder eine leere für eine neue Spur.';
     return 'Tippe eine Spur für einen Overdub. Der Pfeil zurück entfernt die letzte Schicht.';
@@ -3292,7 +3412,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     if (o && o.arm && o.t === 0) return waitLong() ? WAIT_LONG : 'Spiel los: Die Aufnahme startet mit deinem ersten Ton. Antippen bricht ab.';
     if (o && o.k === 'rec' && o.t === 0) return 'Aufnahme läuft. Spiel deine Phrase und tippe am Ende auf den großen Knopf.';
     if (o && o.k === 'dub' && o.t === 0) return o.mode === 'replace' ? 'Jede Runde ersetzt die vorige. Tippe auf den großen Knopf, sobald eine Runde gepasst hat.' : 'Neue Schicht wird aufgenommen. Sie endet nach einer Runde von selbst.';
-    if (!ST.L) return 'Tippe auf den großen Knopf und spiel los.';
+    if (!ST.L) return S.autoStart ? 'Tippe auf den großen Knopf und spiel los. Die Aufnahme startet mit deinem ersten Ton.' : 'Tippe auf den großen Knopf und spiel los.';
     if (!ST.playing) return 'Gestoppt. Der große Knopf spielt alles von vorne ab.';
     return 'Dein Loop läuft. Tippe eine Schicht an, um sie aus- oder wieder einzuschalten.';
   }
@@ -3303,7 +3423,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     if (o && o.arm) return { k: 'wait', ico: 'i-mic', title: 'Spiel los', sub: 'Startet mit deinem ersten Ton · Tippen bricht ab' };
     if (o && o.k === 'rec') return { k: 'rec', ico: 'i-stop', title: o.first ? 'Loop fertig' : 'Aufnahme fertig', sub: 'Tippe am Ende deiner Phrase' };
     if (o && o.k === 'dub') return { k: 'dub', ico: 'i-stop', title: 'Schicht fertig', sub: o.mode === 'replace' ? 'Tippe, sobald eine Runde gepasst hat' : 'Endet nach einer Runde von selbst' };
-    if (!t.len) return { k: 'idle', ico: 'i-rec', title: 'Aufnehmen', sub: ST.L ? 'Neue Aufnahme passend zum Loop' : 'Tippe und spiel los' };
+    if (!t.len) return { k: 'idle', ico: 'i-rec', title: 'Aufnehmen', sub: ST.L ? 'Neue Aufnahme passend zum Loop' : S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel los' };
     if (!ST.playing) return { k: 'play', ico: 'i-play', title: 'Abspielen', sub: 'Dein Loop startet von vorne' };
     if (t.muted) return { k: 'play', ico: 'i-speaker', title: 'Einschalten', sub: 'Die Aufnahme ist stumm geschaltet' };
     return { k: 'add', ico: 'i-plus', title: 'Neue Schicht', sub: S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel etwas dazu' };
@@ -3426,6 +3546,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     const o = ST.open, bar = $('#s-bar');
     let st, l = '', r = '', ph = 0;
     if (o && o.k === 'rec' && !o.arm && (o.first || !ST.L)) { st = 'rec'; l = '● Aufnahme'; r = fmtSec(Math.floor((Math.max(0, H - o.x0) / E.sr) * 10) / 10); }
+    else if (o && o.arm && !ST.L) { st = 'wait'; l = 'Wartet auf deinen Ton …'; }
     else if (!ST.L) { st = 'empty'; r = 'Noch kein Loop'; }
     else if (!ST.playing) { st = 'stop'; l = 'Gestoppt'; r = fmtSec(ST.L / E.sr); }
     else {
@@ -3562,11 +3683,21 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     $('#echofix').checked = S.echoFix;
     $('#autostart').checked = S.autoStart;
     $$('input[name="dubend"]').forEach((r) => { r.checked = r.value === S.dubEnd; });
+    $$('input[name="sens"]').forEach((r) => { r.checked = r.value === S.sens; });
     renderDubHint();
+    renderSensHint();
     $('#engine-info').textContent = E.mode ? (E.mode === 'worklet' ? 'AudioWorklet' : 'Kompatibilitätsmodus') + ' · ' + fmt1.format(E.sr / 1000) + ' kHz' : '–';
     openDialog($('#dlg-settings'));
     listDevices();
     if (focusTiming) $('#g-timing').scrollIntoView({ block: 'start' });
+  }
+
+  function renderSensHint() {
+    $('#sens-hint').textContent = {
+      high: 'Startet schon bei leisem Spiel – aber auch eher bei Nebengeräuschen.',
+      normal: 'Startet bei normal lautem Spiel. Kurze Geräusche wie Tippen oder Anstoßen zählen nicht.',
+      low: 'Startet nur bei kräftigem Spiel. Gut, wenn es im Raum Nebengeräusche gibt.',
+    }[S.sens];
   }
 
   function renderDubHint() {
@@ -3579,12 +3710,13 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     const ms = rtlMs();
     $('#lat').value = ms;
     setFill($('#lat'));
-    $('#lat-out').textContent = ms + ' ms · ' + (S.calibrated ? 'gemessen' : S.rtlMs === null ? 'geschätzt' : 'manuell');
+    $('#lat-out').textContent = ms + ' ms · ' + (S.calibrated ? (S.calSrc === 'auto' ? 'aus Aufnahme' : 'gemessen') : S.rtlMs === null ? 'geschätzt' : 'manuell');
   }
 
   function setLatencyManual(ms) {
-    S.rtlMs = clamp(Math.round(ms), 0, 400);
+    S.rtlMs = clamp(Math.round(ms), 0, 600);
     S.calibrated = false;
+    S.calSrc = '';
     saveSettings();
     applyLatency();
     applyRec();
@@ -3647,32 +3779,47 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     btn.disabled = true;
     $('span', btn).textContent = 'Misst … bitte still sein';
     msg.className = 'hint';
-    msg.textContent = 'Fünf kurze Klicks werden abgespielt und wieder aufgenommen.';
+    msg.textContent = 'Fünf kurze Gleittöne werden abgespielt und wieder aufgenommen.';
     render();
+    // Die Echo-Unterdrückung des Browsers würde die Testtöne aus dem Mikrofon entfernen
+    if (S.aec) {
+      E.calibRaw = true;
+      try { await openMic(true); } catch (e) { await reopenMic(); }
+    }
+    if (!E.calibrating) return;
     post({ type: 'calib' });
-    E.calibTimer = setTimeout(() => finishCalib(null, E.sr), 9000);
+    E.calibTimer = setTimeout(() => finishCalib(null, E.sr), 12000);
   }
 
   function onCalib(m) {
     clearTimeout(E.calibTimer);
-    setTimeout(() => finishCalib(Tools.analyzeCalib(m.data, m.emits, m.chirp, m.sr), m.sr), 30);
+    setTimeout(() => finishCalib(Tools.calibAnalyze(m.data, m.emits, m.chirp, m.sr), m.sr), 30);
   }
 
-  function finishCalib(lag, sr) {
+  const CALIB_WHY = {
+    silent: 'Das Mikrofon hat die Testtöne nicht gehört. Stell die Medien-Lautstärke höher, nimm Kopfhörer ab und miss erneut.',
+    unclear: 'Die Testtöne kamen zu leise oder zu verhallt an. Etwas lauter stellen, das Handy frei hinlegen, kurz still sein und erneut messen.',
+    unstable: 'Die Messwerte schwanken zu stark. Bitte erneut messen.',
+  };
+
+  function finishCalib(res, sr) {
     if (!E.calibrating) return;
     clearTimeout(E.calibTimer);
     E.calibrating = false;
+    if (E.calibRaw) { E.calibRaw = false; restartMic(); }
     if (monitorOn) post({ type: 'config', monitor: true });
     const btn = $('#btn-calib'), msg = $('#calib-msg');
     btn.disabled = false;
     $('span', btn).textContent = 'Automatisch messen';
-    if (lag == null) {
-      msg.textContent = 'Kein klares Signal erkannt. Lautsprecher lauter stellen, Kopfhörer trennen' + (S.aec ? ', Echo-Unterdrückung ausschalten' : '') + ' und erneut messen.';
+    if (!res || res.lag == null) {
+      msg.textContent = (res ? CALIB_WHY[res.why] || CALIB_WHY.unclear : 'Die Messung wurde unterbrochen. Bitte erneut messen.') +
+        ' Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Schicht dazu spielst.';
       msg.className = 'hint warn';
     } else {
-      const ms = Math.round((lag / sr) * 1000);
-      S.rtlMs = clamp(ms, 0, 400);
+      const ms = Math.round((res.lag / sr) * 1000);
+      S.rtlMs = clamp(ms, 0, 600);
       S.calibrated = true;
+      S.calSrc = 'mess';
       saveSettings();
       applyLatency();
       applyRec();
@@ -3685,6 +3832,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 
   // ───────────── Export ─────────────
   function canShareFiles() {
+    if (NATIVE) return true;
     try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(4)], 'x.wav', { type: 'audio/wav' })] })); } catch (e) { return false; }
   }
 
@@ -3720,6 +3868,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   function downloadExport() {
     const f = E.exportFile;
     if (!f) return;
+    if (NATIVE) { fileB64(f).then((b) => NATIVE.saveWav(b, f.name), () => showToast('Speichern ist fehlgeschlagen.')); return; }
     const url = URL.createObjectURL(f);
     const a = document.createElement('a');
     a.href = url;
@@ -3735,6 +3884,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   async function shareExport() {
     const f = E.exportFile;
     if (!f) return;
+    if (NATIVE) { fileB64(f).then((b) => NATIVE.shareWav(b, f.name), () => showToast('Teilen ist fehlgeschlagen.')); return; }
     try { await navigator.share({ files: [f], title: 'Loopstation-Mix' }); } catch (e) {
       if (!e || e.name !== 'AbortError') showToast('Teilen ist hier nicht möglich. Nutze „Herunterladen“.');
     }
@@ -3743,6 +3893,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   // ───────────── System: Bildschirm, Hintergrund, Unterbrechungen ─────────────
   async function updateWakeLock() {
     const want = E.ready && !document.hidden && (ST.playing || !!ST.open);
+    if (NATIVE) { if (E.wakeNative !== want) { E.wakeNative = want; try { NATIVE.keepScreenOn(want); } catch (e) { /* egal */ } } return; }
     if (want && !E.wake && !E.wakeBusy && 'wakeLock' in navigator) {
       E.wakeBusy = true;
       try {
@@ -3796,6 +3947,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       case 'noaudio':
         return 'Dein Browser unterstützt kein Web Audio. Bitte nutze einen aktuellen Chrome, Safari, Firefox oder Edge.';
       case 'NotAllowedError': case 'PermissionDeniedError': case 'SecurityError':
+        if (NATIVE) return 'Die Loopstation darf das Mikrofon nicht benutzen. Tippe erneut auf Starten und erlaube es, oder erlaube es in den Android-Einstellungen unter Apps › Loopstation › Berechtigungen.';
         // Android öffnet heruntergeladene Dateien als content://… – dafür gibt Chrome das Mikrofon
         // grundsätzlich nicht frei, und es gibt keine Website-Einstellungen, in denen man das ändern könnte.
         if (location.protocol === 'content:') {
@@ -3935,6 +4087,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     });
     $('#btn-export').addEventListener('click', openExport);
     $('#btn-dl').addEventListener('click', downloadExport);
+    if (NATIVE) $('#btn-dl span').textContent = 'Speichern';
     $('#btn-share').addEventListener('click', shareExport);
     $('#btn-settings').addEventListener('click', () => openSettings(false));
     $('#btn-help').addEventListener('click', () => openDialog($('#dlg-help')));
@@ -3953,6 +4106,11 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     $('#monitor').addEventListener('change', () => { monitorOn = $('#monitor').checked; post({ type: 'config', monitor: monitorOn }); });
     $('#echofix').addEventListener('change', () => { S.echoFix = $('#echofix').checked; saveSettings(); applyRec(); });
     $('#autostart').addEventListener('change', () => { S.autoStart = $('#autostart').checked; saveSettings(); applyRec(); render(); });
+    $$('input[name="sens"]').forEach((r) => r.addEventListener('change', () => {
+      if (!r.checked) return;
+      S.sens = r.value === 'high' || r.value === 'low' ? r.value : 'normal';
+      saveSettings(); applyRec(); renderSensHint();
+    }));
     $$('input[name="dubend"]').forEach((r) => r.addEventListener('change', () => {
       if (!r.checked) return;
       S.dubEnd = r.value === 'replace' ? 'replace' : 'stop';
@@ -3965,7 +4123,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     $('#lat-minus').addEventListener('click', () => setLatencyManual(rtlMs() - 1));
     $('#lat-plus').addEventListener('click', () => setLatencyManual(rtlMs() + 1));
     $('#btn-lat-auto').addEventListener('click', () => {
-      S.rtlMs = null; S.calibrated = false; saveSettings(); applyLatency(); applyRec(); resetEcho(); render();
+      S.rtlMs = null; S.calibrated = false; S.calSrc = ''; saveSettings(); applyLatency(); applyRec(); resetEcho(); render();
       const msg = $('#calib-msg');
       msg.className = 'hint';
       msg.textContent = 'Schätzwert aus den Angaben deines Browsers. Genauer wird es mit „Automatisch messen“.';

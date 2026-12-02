@@ -7,7 +7,7 @@
 'use strict';
 const SCOPE = new URL(self.registration.scope).pathname;
 const PREFIX = 'loopstation@' + SCOPE + '@';
-const CACHE = PREFIX + '1.0.6a61682';
+const CACHE = PREFIX + '1.0.0c51c41';
 const FILES = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
