@@ -1375,12 +1375,13 @@
       lags.push(lb);
     }
     const heard = level > 0.004 && level > 6 * noise;
-    if (!heard) return { lag: null, why: 'silent', level, noise };
-    if (lags.length < 3) return { lag: null, why: 'unclear', level, noise };
+    const found = lags.length;
+    if (!heard) return { lag: null, why: 'silent', level, noise, found };
+    if (found < 3) return { lag: null, why: 'unclear', level, noise, found };
     const sorted = lags.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1];
     const near = lags.filter((l) => Math.abs(l - med) <= 0.004 * sr);
-    if (near.length < 3) return { lag: null, why: 'unstable', level, noise };
-    return { lag: near.reduce((a, b) => a + b, 0) / near.length, why: 'ok', level, noise };
+    if (near.length < 3) return { lag: null, why: 'unstable', level, noise, found };
+    return { lag: near.reduce((a, b) => a + b, 0) / near.length, why: 'ok', level, noise, found };
   }
 
   /** Findet die Roundtrip-Latenz (in Frames) oder null. */

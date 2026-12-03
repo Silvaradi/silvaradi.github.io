@@ -3,11 +3,15 @@
  * Macht die App offline-fähig. Speichert ausschließlich die App-Dateien, niemals Aufnahmen.
  * Der Speicher ist nach Adresse (Scope) getrennt, damit mehrere Installationen derselben
  * Domain – etwa /loopstation/ und eine ältere unter / – sich nicht gegenseitig löschen.
+ *
+ * Aktualität: Die Seite selbst kommt online immer frisch aus dem Netz (höchstens 4 s warten),
+ * nur ohne Netz aus dem Speicher. So ist eine neue Version beim nächsten Öffnen sofort da.
  */
 'use strict';
+const VERSION = '1.0.eec095c';
 const SCOPE = new URL(self.registration.scope).pathname;
 const PREFIX = 'loopstation@' + SCOPE + '@';
-const CACHE = PREFIX + '1.0.0c51c41';
+const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -24,18 +28,43 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Die geöffnete Seite fragt nach der Version, um gegebenenfalls „Neu laden“ anzubieten
+self.addEventListener('message', (e) => {
+  if (e.data === 'version' && e.source) e.source.postMessage({ type: 'version', version: VERSION });
+});
+
+const offline = () => new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+
+/** Aus dem Netz (mit Prüfung auf Änderungen), aber höchstens ms Millisekunden warten. */
+function fresh(req, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  return fetch(req, { cache: 'no-cache', signal: ctl.signal }).finally(() => clearTimeout(timer));
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      try {
+        const res = await fresh(req, 4000);
+        if (res.ok) return res;
+      } catch (err) { /* offline oder zu langsam: gespeicherte Fassung */ }
+      const c = await caches.open(CACHE);
+      return (await c.match(req, { ignoreSearch: true })) || (await c.match('index.html')) || offline();
+    })());
+    return;
+  }
   e.respondWith(caches.open(CACHE).then(async (c) => {
-    const hit = (await c.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? await c.match('index.html') : undefined);
+    const hit = await c.match(req, { ignoreSearch: true });
     if (hit) return hit;
     try {
       return await fetch(req);
     } catch (err) {
-      return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      return offline();
     }
   }));
 });

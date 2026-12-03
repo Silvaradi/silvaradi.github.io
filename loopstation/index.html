@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0+yDdzD9kLNtUwGkyttF6/tOXDV2a+qY3+VzeOJPfLU=' 'sha256-MdhMOst7CUIiGW1zGhS9+FpIIY37vEYbqfeMEvjbVmc=' 'self' blob:; style-src 'sha256-Sha0bPkfYkWTQh4+0SS1nBEk1TsBEXO7idzgjgsGeSs='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bKpvxMN1n5Mg/EPJsPbA0lc83egQ5p0KqCphwiMaHVc=' 'sha256-88KZOWVqVVnUdu4yqrTC+UsbOyTxgy8pQhhwV9DCKBU=' 'self' blob:; style-src 'sha256-Sha0bPkfYkWTQh4+0SS1nBEk1TsBEXO7idzgjgsGeSs='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -811,7 +811,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         <button class="btn" type="button" id="btn-autolevel">Automatisch einpegeln</button>
         <p class="hint" id="autolevel-msg">Spiel oder sing 4 Sekunden so laut wie später beim Aufnehmen. Der Pegel wird so gesetzt, dass nichts übersteuert.</p>
         <div class="field select-field" id="dev-row" hidden><label for="dev">Mikrofon</label><select id="dev"></select></div>
-        <label class="switch"><input type="checkbox" id="aec"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Echo-Unterdrückung des Browsers</b><small>Für Telefonate gedacht und verändert Musik oft hörbar. Meist besser aus lassen: „Lautsprecher-Echo herausrechnen“ unter Aufnahme ist für Musik gemacht.</small></span></label>
+        <label class="switch"><input type="checkbox" id="aec"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Echo-Unterdrückung des Browsers</b><small>Für Telefonate gedacht und verändert Musik oft hörbar. Meist besser aus lassen: „Lautsprecher-Echo herausrechnen“ unter Aufnahme ist für Musik gemacht. Für die Latenz-Messung wird sie automatisch kurz ausgeschaltet.</small></span></label>
         <label class="switch"><input type="checkbox" id="monitor"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Mithören</b><small>Du hörst dein Mikrofon live. Nur mit Kopfhörern, sonst koppelt es zurück.</small></span></label>
       </section>
 
@@ -2315,12 +2315,13 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       lags.push(lb);
     }
     const heard = level > 0.004 && level > 6 * noise;
-    if (!heard) return { lag: null, why: 'silent', level, noise };
-    if (lags.length < 3) return { lag: null, why: 'unclear', level, noise };
+    const found = lags.length;
+    if (!heard) return { lag: null, why: 'silent', level, noise, found };
+    if (found < 3) return { lag: null, why: 'unclear', level, noise, found };
     const sorted = lags.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1];
     const near = lags.filter((l) => Math.abs(l - med) <= 0.004 * sr);
-    if (near.length < 3) return { lag: null, why: 'unstable', level, noise };
-    return { lag: near.reduce((a, b) => a + b, 0) / near.length, why: 'ok', level, noise };
+    if (near.length < 3) return { lag: null, why: 'unstable', level, noise, found };
+    return { lag: near.reduce((a, b) => a + b, 0) / near.length, why: 'ok', level, noise, found };
   }
 
   /** Findet die Roundtrip-Latenz (in Frames) oder null. */
@@ -2704,7 +2705,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 (function () {
   'use strict';
 
-  const VERSION = '1.0.0c51c41';
+  const VERSION = '1.0.eec095c';
   const NT = 4;
   const RING_C = 2 * Math.PI * 46;
   const Tools = window.LoopTools;
@@ -2728,14 +2729,16 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   // ───────────── Einstellungen: nur lokal, niemals Audio ─────────────
   const KEY = 'loopstation.v1';
   const S = (() => {
-    const d = { rtlMs: null, calibrated: false, calSrc: '', inGainDb: 0, aec: false, deviceId: '', nudgeOff: false, view: 'simple', echoFix: true, autoStart: true, dubEnd: 'stop', sens: 'normal' };
+    const d = { rtlMs: null, calibrated: false, calSrc: '', inGainDb: 0, aec: false, deviceId: '', nudgeOff: false, view: 'simple', echoFix: true, autoStart: true, dubEnd: 'stop', sens: 'normal', sv: 2 };
     let v = {};
     try { v = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { v = {}; }
     if (typeof v.rtlMs === 'number' && v.rtlMs >= 0 && v.rtlMs <= 600) d.rtlMs = Math.round(v.rtlMs);
     d.calibrated = v.calibrated === true && d.rtlMs !== null;
     d.calSrc = d.calibrated ? (v.calSrc === 'auto' ? 'auto' : 'mess') : '';
     if (typeof v.inGainDb === 'number' && v.inGainDb >= -12 && v.inGainDb <= 24) d.inGainDb = Math.round(v.inGainDb);
-    d.aec = v.aec === true;
+    // Ältere Fassungen empfahlen die Browser-Echo-Unterdrückung für Lautsprecher. Sie stört aber Messung
+    // und Musik; das Echo rechnet die App inzwischen selbst heraus. Deshalb einmalig ausschalten.
+    d.aec = v.aec === true && v.sv >= 2;
     if (typeof v.deviceId === 'string' && v.deviceId.length <= 256) d.deviceId = v.deviceId;
     d.nudgeOff = v.nudgeOff === true;
     d.view = v.view === 'tracks' ? 'tracks' : 'simple';
@@ -2753,7 +2756,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     ctx: null, node: null, input: null, port: null, mode: '', sr: 48000, D: 96,
     stream: null, src: null, micOn: false, micWanted: false, deviceId: '', inLat: 0,
     ready: false, calibrating: false, calibTimer: 0, calibRaw: false, probe: null, wake: null, wakeBusy: false, exportFile: null,
-    micGen: 0, micPending: null, hideTimer: 0,
+    micGen: 0, micPending: null, hideTimer: 0, swReg: null, updateOffered: false,
   };
   const emptyTrack = () => ({ s: 'empty', len: 0, mult: 1, muted: false, vol: 1, layers: [], undo: 0, redo: 0 });
   let ST = { L: 0, origin: 0, playing: false, open: null, tracks: Array.from({ length: NT }, emptyTrack) };
@@ -3812,8 +3815,10 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     btn.disabled = false;
     $('span', btn).textContent = 'Automatisch messen';
     if (!res || res.lag == null) {
+      const db = (v) => (v > 1e-6 ? Math.round(20 * Math.log10(v)) : -120) + '\u202fdB';
       msg.textContent = (res ? CALIB_WHY[res.why] || CALIB_WHY.unclear : 'Die Messung wurde unterbrochen. Bitte erneut messen.') +
-        ' Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Schicht dazu spielst.';
+        ' Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Schicht dazu spielst.' +
+        (res ? ` (Messwerte: Töne ${db(res.level)}, Ruhe ${db(res.noise)}, erkannt ${res.found || 0} von 5)` : '');
       msg.className = 'hint warn';
     } else {
       const ms = Math.round((res.lag / sr) * 1000);
@@ -3931,6 +3936,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   }
 
   function onVisible() {
+    if (E.swReg) E.swReg.update().catch(() => { /* offline */ }); // neue Version? (siehe init)
     if (!E.ready) return;
     clearTimeout(E.hideTimer);
     resumeAudio();
@@ -4183,7 +4189,18 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       link.href = 'manifest.webmanifest';
       document.head.appendChild(link);
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* optional */ }); });
+        // Online lädt die Seite immer die neueste Version (Service Worker: Seite zuerst aus dem Netz).
+        // Übernimmt während der Nutzung eine neuere Version, wird das Neuladen angeboten.
+        const sw = navigator.serviceWorker;
+        sw.addEventListener('message', (e) => {
+          const d = e.data;
+          if (!d || d.type !== 'version' || d.version === VERSION || E.updateOffered) return;
+          E.updateOffered = true;
+          if (!E.ready) { location.reload(); return; }   // Startbildschirm: es gibt nichts zu verlieren
+          showToast('Eine neue Version der Loopstation ist da.', 'Neu laden', () => location.reload());
+        });
+        sw.addEventListener('controllerchange', () => { if (sw.controller) sw.controller.postMessage('version'); });
+        window.addEventListener('load', () => { sw.register('sw.js').then((r) => { E.swReg = r; }, () => { /* optional */ }); });
       }
     }
 
