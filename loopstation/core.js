@@ -285,7 +285,9 @@
       this.Xr = []; this.Xi = [];
       for (let k = 0; k < K; k++) { this.Xr.push(new Float64Array(HN + 1)); this.Xi.push(new Float64Array(HN + 1)); }
       this.K = K; this.w = 0; this.cnt = 0;
-      this.next = Math.floor(f / PB) * PB - K * PB;
+      // Die erste vollständige Vorhersage gilt ab Mikrofon-Frame (Start + (K−1)·PB + delta): so weit zurück beginnen,
+      // dass sie spätestens am aktuellen Frame ankommt
+      this.next = Math.floor(f / PB) * PB - (K + 1 + Math.ceil(P.delta / PB)) * PB;
       this.ready = -Infinity;
       this.on = true;
     }
@@ -392,7 +394,10 @@
       this.pg = 1; this.pgS = 0; this.pgP = 0; this.pgW = 0; // nachgeführte Echo-Lautstärke (z. B. Lautstärketasten)
       this.pgL = Math.exp(-this.det.B / (0.5 * sr));
       this.detKey = -1;                             // Grundlage der gelernten Kopplung (Fenster, Vorausschau)
-      this.snap = null; this.snapNext = 0;          // Schnappschuss der Wiedergabe für eine Echo-Schätzung (maybeSnap)
+      this.esnap = null; this.snapNext = 0;         // Schnappschuss der Wiedergabe für eine Echo-Schätzung (maybeSnap)
+      this.gen = 0;                                 // Generation des Klangwegs: steigt bei anderem Mikrofon/Lautsprecher
+      this.resetAt = -Infinity;                     // ab hier gilt der neue Klangweg (Frame)
+      this.igAt = -Infinity;                        // letzte Änderung der Eingangsverstärkung (Frame)
       this.mixSig = 0; this.mixAt = 0;              // Zusammensetzung der Wiedergabe und wann sie sich zuletzt änderte
       this.snapMix = -1;                            // Stand der Wiedergabe, aus dem das aktuelle Filter geschätzt ist
       this.post({ type: 'ready', D: this.lim.D, sr });
@@ -438,21 +443,34 @@
           break;
         case 'config':
           if (m.rtl != null) this.rtl = Math.max(0, Math.min(Math.round(this.sr * 0.6), Math.round(+m.rtl) || 0));
-          if (m.inGain != null) this.igT = Math.max(0, Math.min(16, +m.inGain || 0));
+          if (m.inGain != null) {
+            const v = Math.max(0, Math.min(16, +m.inGain || 0));
+            if (v !== this.igT) this.igAt = this.f;    // Daten davor haben eine andere Verstärkung
+            this.igT = v;
+          }
           if (m.monitor != null) this.monT = m.monitor ? 1 : 0;
           if (m.echo != null) this.echoOn = !!m.echo;
           if (m.dubEnd != null) this.dubEnd = m.dubEnd === 'replace' ? 'replace' : 'stop';
           if (m.autoStart != null) this.autoStart = !!m.autoStart;
           if (m.sens != null) this.setSens(m.sens);
           if (m.aligned != null) this.calOk = !!m.aligned;
-          if (m.echoReset) { this.eT = null; this.cFir = -1; this.pred.off(); this.snapNext = 0; } // anderes Mikrofon: neu lernen
+          if (m.echoReset) {
+            this.eT = null; this.cFir = -1;
+            if (m.path) {
+              // Anderer Klangweg (Mikrofon, Lautsprecher, Kopfhörer): Filter und alles davor Gemessene verwerfen
+              this.gen++; this.pred.off(); this.esnap = null; this.cRprior = Infinity;
+              this.resetAt = this.f + Math.round(0.3 * this.sr);  // Mikrofon braucht einen Moment für den Wechsel
+            }
+          }
           break;
         case 'efir':
+          if (m.gen != null && +m.gen !== this.gen) break;   // stammt noch vom vorigen Klangweg
           if (m.h) this.setFir(m);
           else if (m.mix != null) this.snapNext = this.f + Math.round(20 * this.sr); // nichts Brauchbares: später wieder
           break;
         case 'echoFix': this.echoFix(ti, m); break;
         case 'echoInfo':
+          if (m.gen != null && +m.gen !== this.gen) break;
           if (m.q >= 0 && m.q < 1e6 && m.ig > 0) this.cFir = m.q / (m.ig * m.ig);
           if (Number.isFinite(+m.lag) && Number.isFinite(+m.rtl)) this.eT = Math.round(+m.lag + +m.rtl - this.lim.D);
           break;
@@ -677,7 +695,13 @@
       d.win = known ? d.winShort : d.winLong;
       // Andere Vergleichsgrundlage (Fenster, Vorausschau): Die gelernte Kopplung passt nicht mehr
       const key = 2 * la + (known ? 1 : 0);
-      if (key !== this.detKey) { this.detKey = key; d.forget(); dR.forget(); }
+      if (key !== this.detKey) {
+        // Neu lernen; bis dahin gilt der bisherige Wert – nach einem Wechsel des Haltefensters (±40 → ±8 ms ist die
+        // Hüllkurve kleiner, der Quotient also größer) vorsichtshalber 6 dB höher. Nie zurück auf den Standardwert.
+        const flip = (this.detKey & 1) !== (key & 1) && this.detKey >= 0, k = flip ? 4 : 1;
+        this.detKey = key;
+        d.forget(d.cLo() * k); dR.forget(dR.cLo() * k);
+      }
       const b0 = d.b0, b1 = d.b1, a1 = d.a1, a2 = d.a2, B = d.B, ep = pr.ep;
       let g = useP ? (this.pg * this.ig) / pr.ig : 0;
       let s1 = d.s1, s2 = d.s2, u1 = d.u1, u2 = d.u2, ei = d.ei, er = d.er, k = d.k;
@@ -741,7 +765,8 @@
       // Rest neu lernen. Bis dahin gilt der bisherige Wert (ein Nachfolger ist mindestens so gut wie sein Vorgänger),
       // beim ersten Filter eine vorsichtige Schätzung aus der gemessenen Unterdrückung (erle) mit 6 dB Reserve.
       const cR = this.pred.on ? this.detR.cLo() : Infinity;
-      const est = +m.erle > 0 ? (4 * this.coupling()) / Math.pow(10, Math.min(40, +m.erle) / 10) : Infinity;
+      const cd = this.det.cLo(), c0 = cd < Infinity ? cd : C_DEF;
+      const est = +m.erle > 0 && c0 > 0 ? (4 * c0) / Math.pow(10, Math.min(40, +m.erle) / 10) : Infinity;
       this.cRprior = cR < Infinity ? cR : est;
       this.detR.forget(this.cRprior);
       this.pred.set(h, delta, +m.ig);
@@ -772,7 +797,7 @@
      * gesichert (Job 'snap' → Nachricht 'esnap', Antwort 'efir'). Auch die erste Schätzung vor dem ersten Overdub.
      */
     maybeSnap() {
-      if (this.snap || !this.echoOn || !this.playing || this.f < this.snapNext) return;
+      if (this.esnap || !this.echoOn || !this.playing || this.f < this.snapNext) return;
       const sr = this.sr, f = this.f, rtl = this.rtl;
       // Eine ganze Runde (alle Klangfarben des Loops), höchstens 10 s; ganz ohne Filter reichen erst einmal 2,5 s
       const full = Math.min(Math.round(10 * sr), Math.max(Math.round(2.5 * sr), this.L + Math.round(0.25 * sr)));
@@ -783,18 +808,19 @@
       const xe = Math.min(f - rtl, f - this.lim.D);
       // Erst ab der letzten Änderung des Mixes (davor lief womöglich eine Aufnahme mit eigenem Spiel – das wäre mit
       // der Wiedergabe musikalisch verwandt und verfälschte die Schätzung). Zuerst rasch (2,5 s), dann eine ganze Runde.
-      const xs = Math.max(xe - full, f - this.H + Math.round(0.5 * sr), this.playX, this.monLast, this.micLast, this.mixAt);
+      const xs = Math.max(xe - full, f - this.H + Math.round(0.5 * sr), this.playX, this.monLast, this.micLast, this.mixAt,
+        this.resetAt, this.igAt + Math.round(0.03 * sr));
       const fresh = xe - xs;
       if (fresh < (known ? full : Math.round(2.5 * sr))) return;
       const n = xe - xs;
-      this.snap = { mic: new Float32Array(n), ref: new Float32Array(n), n, done: 0, xs, rtl, ig: this.igT, mix: this.mixAt, fresh };
-      this.jobs.push({ kind: 'snap', snap: this.snap });
+      this.esnap = { mic: new Float32Array(n), ref: new Float32Array(n), n, done: 0, xs, rtl, ig: this.igT, mix: this.mixAt, fresh, gen: this.gen };
+      this.jobs.push({ kind: 'snap', snap: this.esnap });
       this.snapNext = f + Math.round(3 * sr);
     }
 
     snapStep(j, budget) {
       const p = j.snap, H = this.H, HM = this.HM, rtl = p.rtl, D = this.lim.D;
-      if (this.snap !== p) return true;
+      if (this.esnap !== p) return true;
       while (budget > 0 && p.done < p.n) {
         const x = p.xs + p.done, a = (x + rtl) & HM, b = (x + D) & HM;
         const m = Math.min(budget, p.n - p.done, H - a, H - b);
@@ -803,8 +829,8 @@
         p.done += m; budget -= m;
       }
       if (p.done < p.n) return false;
-      this.snap = null;
-      this.post({ type: 'esnap', pm: p.mic, pr: p.ref, sr: this.sr, rtl, ig: p.ig, mix: p.mix, len: p.fresh }, [p.mic.buffer, p.ref.buffer]);
+      this.esnap = null;
+      this.post({ type: 'esnap', pm: p.mic, pr: p.ref, sr: this.sr, rtl, ig: p.ig, mix: p.mix, len: p.fresh, gen: p.gen }, [p.mic.buffer, p.ref.buffer]);
       return true;
     }
 
@@ -886,7 +912,8 @@
     startPre(op) {
       const D = this.lim.D, rtl = op.rtl, f = this.f;
       const xe = Math.min(op.x0, f - rtl, f - D);                  // jüngste Position mit Mikrofon und Wiedergabe
-      const xs = Math.max(xe - this.preN, f - this.H + Math.round(0.5 * this.sr), this.playX, this.monLast, this.micLast);
+      const xs = Math.max(xe - this.preN, f - this.H + Math.round(0.5 * this.sr), this.playX, this.monLast, this.micLast,
+        this.resetAt, this.igAt + Math.round(0.03 * this.sr));
       const n = xe - xs;
       op.pre = null;
       if (!(n >= this.sr)) return;
@@ -1021,7 +1048,7 @@
         if (op.ref && op.echoOk && this.echoOn && !op.first) {
           const len = ly.buf.length, la = Math.max(0, Math.min(this.LA, op.rtl - this.lim.D));
           const pre = op.pre && op.pre.done >= op.pre.n ? op.pre : null;
-          this.jobs.push({ kind: 'echo', t, ly, src: ly.buf, dst: new Float32Array(len), ref: op.ref, pos0: mod(op.x0 - op.org, len), n: op.nx - op.x0, ver: ly.ver, ig: op.ig, la, rtl: op.rtl, xf: this.XF, pre, done: 0 });
+          this.jobs.push({ kind: 'echo', t, ly, src: ly.buf, dst: new Float32Array(len), ref: op.ref, pos0: mod(op.x0 - op.org, len), n: op.nx - op.x0, ver: ly.ver, ig: op.ig, la, rtl: op.rtl, xf: this.XF, pre, gen: this.gen, done: 0 });
         }
       }
       op.ref = null; op.bak = null; op.bakR = null; op.pre = null;
@@ -1152,6 +1179,7 @@
       const any = this.tracks.some((t) => t.layers.length);
       this.ops.length = 0; this.open = null;
       this.jobs = this.jobs.filter((j) => j.kind === 'export');
+      this.esnap = null;
       if (any) this.trash = { d: this.tracks.map((t) => (t.layers.length ? this.snap(t) : null)), L: this.L, playing: this.playing };
       for (const t of this.tracks) { for (const ly of t.layers) t.fading.push(ly); t.reset(); }
       this.L = 0; this.playing = false;
@@ -1326,7 +1354,7 @@
       if (j.done < len) return false;
       const pre = j.pre, tr = [j.dst.buffer, j.ref.buffer];
       if (pre) tr.push(pre.mic.buffer, pre.ref.buffer);
-      this.post({ type: 'echo', t: j.t.i, id: j.ly.id, ver: j.ver, buf: j.dst, ref: j.ref, pos0: j.pos0, n: j.n, sr: this.sr, ig: j.ig, la: j.la, rtl: j.rtl, xf: j.xf, pm: pre ? pre.mic : null, pr: pre ? pre.ref : null, pc: pre ? pre.pc : false }, tr);
+      this.post({ type: 'echo', t: j.t.i, id: j.ly.id, ver: j.ver, buf: j.dst, ref: j.ref, pos0: j.pos0, n: j.n, sr: this.sr, ig: j.ig, la: j.la, rtl: j.rtl, xf: j.xf, pm: pre ? pre.mic : null, pr: pre ? pre.ref : null, pc: pre ? pre.pc : false, gen: j.gen }, tr);
       return true;
     }
 
@@ -1462,7 +1490,7 @@
       for (let k = 0; k < this.ops.length; k++) if (!this.ops[k].arm) { rec = true; break; }
       const learn = !rec && live > 0 && this.monT === 0 && this.mon === 0;      // ohne Mikrofon-Signal nichts lernen
       this.det.setLearn(learn); this.detR.setLearn(learn);
-      this.pred.run(this.ohist, fEnd, 2);                // höchstens zwei Vorhersage-Blöcke je Audio-Block
+      this.pred.run(this.ohist, fEnd, 2 + Math.ceil(n / this.pred.PB)); // Nachholen: höchstens zwei Blöcke extra
       this.trackMix();
       this.feedDetect(fEnd);
       this.maybeSnap();
@@ -1988,7 +2016,7 @@
    * phasengleich oder gegenphasig – dann sinkt die Energie beim Abzug nicht, obwohl er stimmt.
    * Ergebnis: null (nichts Nennenswertes entfernt oder die Schätzung taugt nicht) oder { erle }.
    */
-  function* subtractSteps(X, pos0, N, ech, sr) {
+  function* subtractSteps(X, pos0, N, ech, sr, full) {
     const len = X.length, F = pow2(0.02 * sr), Hs = F >> 1, p = fftPlan(F);
     const win = new Float64Array(F);
     for (let i = 0; i < F; i++) win[i] = Math.sqrt(0.5 - 0.5 * Math.cos((2 * Math.PI * i) / F));
@@ -2059,6 +2087,17 @@
           if (f2 && t2 >= 0 && t2 < N) out[t2] += im[i] * w;
         }
         if ((f & 31) === 30) yield;
+      }
+      if (full) {
+        // Ganze Runde: Ende und Anfang liegen im Loop nebeneinander. Die Abschnitte dort sind getrennt geprüft
+        // worden – damit der Abzug an der Naht nicht springt (Knacks in jeder Runde), läuft er auf beiden Seiten
+        // über 10 ms in das volle (stetige) Echo über.
+        const R = Math.min(N >> 1, Math.round(0.01 * sr));
+        for (let t = 0; t < R; t++) {
+          const w = t / R, u = N - 1 - t;
+          out[t] = ech[t] + (out[t] - ech[t]) * w;
+          out[u] = ech[u] + (out[u] - ech[u]) * w;
+        }
       }
       ech = out;
     }
@@ -2266,7 +2305,7 @@
     }
 
     // 4) Abziehen (je Band und Abschnitt geprüft); sonst bleibt die Schicht unverändert
-    const sub = yield* subtractSteps(X, pos0, N, ech, sr);
+    const sub = yield* subtractSteps(X, pos0, N, ech, sr, full);
     if (!sub) return null;
     const q = yield* echoQ(ech, RF, pos0, N, full, Math.round(0.008 * sr) - lag, sr);
     return { buf: X, q, erle: sub.erle, lag, sig, h: Float32Array.from(h), d };
