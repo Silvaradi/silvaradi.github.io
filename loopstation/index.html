@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QuPbGeLQRV/NyG4jPgL7Nugs2C7xWEG/a5XMffSvX6c=' 'sha256-dvSVQwX2syHKWu58tlFV0BkyD00shYizGq2vIDTko4I=' 'self' blob:; style-src 'sha256-kM9G9ugw8UxvfZ9ahMpvRsaj0lhOqeQ1cBtXhw0U5Gg='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6To1+vGTDFW+Cg4QkNK7qmbNHS5fxUUlvJSPgFj3pPc=' 'sha256-Ap4ov4ibCLItamKQ3ZIlMSqEW4dK7HG0stAunVxlWx0=' 'self' blob:; style-src 'sha256-kM9G9ugw8UxvfZ9ahMpvRsaj0lhOqeQ1cBtXhw0U5Gg='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -753,7 +753,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
           <span class="meter-status">Eingang</span>
         </div>
         <div class="field"><label for="gain">Eingangspegel</label><output id="gain-out" for="gain">0 dB</output></div>
-        <input type="range" id="gain" min="-12" max="24" step="1" value="0">
+        <input type="range" id="gain" min="-24" max="24" step="1" value="0">
         <button class="btn" type="button" id="btn-autolevel">Automatisch einpegeln</button>
         <p class="hint" id="autolevel-msg">Spiel oder sing 4 Sekunden so laut wie später beim Aufnehmen. Der Pegel wird so gesetzt, dass nichts übersteuert.</p>
         <div class="field select-field" id="dev-row" hidden><label for="dev">Mikrofon</label><select id="dev"></select></div>
@@ -930,10 +930,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   const PRE = 0.03;                   // s: Vorlauf vor dem erkannten Einsatz (Anschlag bleibt erhalten)
   const K_ECHO = 4;                   // neuer Klang: 6 dB über dem erwarteten Echo (Rauschabstand
                                       // und Mindestpegel je nach Empfindlichkeit, siehe setSens)
+  const K_RES = 32;                   // dasselbe für den Rest nach der Echo-Vorhersage: 15 dB Abstand – der Rest
+                                      // schwankt mit dem Inhalt des Loops stärker als das Echo selbst
   const C_DEF = 0.25;                 // Kopplung Lautsprecher → Mikrofon, solange nichts gelernt ist
   const R_MIN = 1e-5;                 // Wiedergabe-Energie, ab der sich die Kopplung lernen lässt
 
   const mod = (a, n) => { const r = a % n; return r < 0 ? r + n : r; };
+  const TRAIN_S = 12;                 // s: Trainingsfenster der Echo-Schätzung je Abschnitt (die jüngsten)
 
   /** Weiche Begrenzung oberhalb von −1 dBFS (nur für den Eingang). */
   function softClip(s) {
@@ -1046,6 +1049,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       this.q = new Float32Array(this.SQ); this.qn = 0; this.qk = 0;
       this.pq = new Float32Array(8).fill(Infinity); this.pi = 0;
       this.learn = true;
+      this.prior = Infinity;
     }
 
     setLearn(v) {
@@ -1065,9 +1069,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       return (this.renv = f > sl ? f : sl);
     }
 
-    /** Block fertig: E = Eingangs-, R = Wiedergabe-Energie (nach Hochpass), xs = Startposition. */
-    close(xs, E, R) {
-      const renv = this.envelope(R);
+    /** Block fertig: E = Eingangs-, R = Wiedergabe-Energie (nach Hochpass), xs = Startposition. Ergebnis: Hüllkurve. */
+    close(xs, E, R) { return this.add(xs, E, this.envelope(R)); }
+
+    /** Block mit fertiger Hüllkurve eintragen (der Rest-Kanal nutzt die Hüllkurve des Haupt-Kanals). */
+    add(xs, E, renv) {
       if (this.learn) {
         if (E < this.ncur) this.ncur = E;
         if (++this.nk >= this.SN) {
@@ -1092,13 +1098,105 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const i = this.nb & (this.NB - 1);
       this.bx[i] = xs; this.bE[i] = E; this.bR[i] = renv; this.bN[i] = this.nf;
       this.nb++;
+      return renv;
+    }
+
+    /**
+     * Gelernte Kopplung verwerfen: Die Vergleichsgrundlage hat sich geändert (Fenster, Latenz, Filter, Mix).
+     * prior: Bis neue Werte vorliegen (0,5 s), gilt der bisherige Wert weiter (Zahl: dieser Wert).
+     */
+    forget(prior) {
+      this.prior = typeof prior === 'number' ? prior : prior ? this.cLo() : Infinity;
+      this.pq.fill(Infinity); this.qn = 0; this.qk = 0;
     }
 
     /** Gelernte Kopplung (Infinity = noch unbekannt). */
     cLo() {
       let m = Infinity;
       for (let i = 0; i < 8; i++) if (this.pq[i] < m) m = this.pq[i];
-      return m;
+      return m < Infinity ? m : this.prior;
+    }
+  }
+
+  /**
+   * Echo-Vorhersage für die Klangerkennung: Wiedergabe ⊛ Filter des Wegs Lautsprecher → Mikrofon (geschätzt im
+   * Hauptthread, siehe echoSteps/firSteps), in Echtzeit per FFT – gleichmäßig partitioniert, Überlappen-Sichern,
+   * Blöcke von PB Samples (~10 ms). ep[P & HM] = erwartetes Echo im Mikrofon-Frame P (Eingangseinheit bei der
+   * Verstärkung ig der Messung), gültig für P < ready. delta: Frames von der Ausgabe bis zum Mikrofon für Tap 0.
+   */
+  class EchoPred {
+    constructor(H, sr) {
+      this.HM = H - 1;
+      this.PB = pow2(0.01 * sr);
+      this.NF = this.PB << 1;
+      this.p = fftPlan(this.NF);
+      this.ep = new Float32Array(H);
+      this.xr = new Float64Array(this.NF); this.xi = new Float64Array(this.NF);
+      this.on = false; this.ready = -Infinity; this.pend = null;
+    }
+
+    /**
+     * Neues Filter. Die Teilspektren entstehen schrittweise in run (eine FFT je Audio-Block); bis dahin rechnet das
+     * bisherige Filter weiter. Ohne bisheriges Filter beginnt die Vorhersage K Blöcke in der Vergangenheit und holt
+     * in wenigen Audio-Blöcken auf.
+     */
+    set(h, delta, ig) {
+      const K = Math.ceil(h.length / this.PB);
+      this.pend = { h, delta, ig, K, q: 0, Hr: [], Hi: [] };
+    }
+
+    /** Eine Teil-FFT des wartenden Filters; ist es vollständig, wird es übernommen. */
+    stepPend(f) {
+      const P = this.pend, PB = this.PB, NF = this.NF, HN = NF >> 1, q = P.q, h = P.h;
+      const re = this.xr, im = this.xi;
+      re.fill(0); im.fill(0);
+      for (let i = 0; i < PB && q * PB + i < h.length; i++) re[i] = h[q * PB + i];
+      fft(re, im, this.p, false);
+      P.Hr.push(re.slice(0, HN + 1)); P.Hi.push(im.slice(0, HN + 1));
+      if (++P.q < P.K) return;
+      this.pend = null;
+      const keep = this.on && this.K === P.K && this.ready > -Infinity;   // Verlauf (Eingangsspektren) gilt weiter
+      this.Hr = P.Hr; this.Hi = P.Hi; this.delta = P.delta; this.ig = P.ig;
+      if (keep) return;
+      const K = P.K;
+      this.Xr = []; this.Xi = [];
+      for (let k = 0; k < K; k++) { this.Xr.push(new Float64Array(HN + 1)); this.Xi.push(new Float64Array(HN + 1)); }
+      this.K = K; this.w = 0; this.cnt = 0;
+      this.next = Math.floor(f / PB) * PB - K * PB;
+      this.ready = -Infinity;
+      this.on = true;
+    }
+
+    off() { this.on = false; this.ready = -Infinity; this.pend = null; }
+
+    /** Fertige Ausgabe-Blöcke (ohist bis fEnd) verarbeiten – höchstens max je Aufruf. */
+    run(oh, fEnd, max) {
+      if (this.pend) this.stepPend(fEnd);
+      if (!this.on) return;
+      const PB = this.PB, NF = this.NF, HN = NF >> 1, HM = this.HM, K = this.K, xr = this.xr, xi = this.xi, p = this.p, ep = this.ep;
+      while (max-- > 0 && this.next + PB <= fEnd) {
+        const s = this.next;
+        for (let i = 0; i < NF; i++) xr[i] = oh[(s - PB + i) & HM];
+        xi.fill(0);
+        fft(xr, xi, p, false);
+        const w = this.w = this.w + 1 === K ? 0 : this.w + 1;
+        this.Xr[w].set(xr.subarray(0, HN + 1)); this.Xi[w].set(xi.subarray(0, HN + 1));
+        // Y = Σ H_q · X_{j−q} (halbes Spektrum; das Signal ist reell)
+        xr.fill(0); xi.fill(0);
+        for (let q = 0, ix = w; q < K; q++, ix = ix === 0 ? K - 1 : ix - 1) {
+          const Ar = this.Xr[ix], Ai = this.Xi[ix], Br = this.Hr[q], Bi = this.Hi[q];
+          for (let k = 0; k <= HN; k++) {
+            const a = Ar[k], b = Ai[k], c = Br[k], d = Bi[k];
+            xr[k] += a * c - b * d; xi[k] += a * d + b * c;
+          }
+        }
+        for (let k = HN + 1; k < NF; k++) { xr[k] = xr[NF - k]; xi[k] = -xi[NF - k]; }
+        fft(xr, xi, p, true);
+        const o = s + this.delta;
+        for (let i = 0; i < PB; i++) ep[(o + i) & HM] = xr[PB + i] / NF;
+        this.next = s + PB;
+        if (++this.cnt >= K) this.ready = o + PB;
+      }
     }
   }
 
@@ -1154,6 +1252,26 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       this.pEvery = Math.round(sr * 0.12); this.pCount = 0;
       this.ipk = 0; this.rpk = 0; this.clips = 0; this.opk = 0;
       this.calib = null; this.trash = null;
+      this.preN = Math.round(8 * sr);               // Vorlauf für die Echo-Schätzung (s. startPre)
+      this.playX = 0;                               // Zeitachsen-Position, ab der die Wiedergabe läuft
+      this.monLast = -Infinity;                     // bis hierher war Mithören an (Frame)
+      this.micLast = -Infinity;                     // bis hierher fehlte das Mikrofon-Signal (Frame)
+      // Klangerkennung mit Echo-Vorhersage: Das Filter aus der Echo-Analyse läuft in Echtzeit über die
+      // Wiedergabe (EchoPred); ein zweiter Kanal (detR) vergleicht den Rest Eingang − Vorhersage.
+      this.pred = new EchoPred(H, sr);
+      this.detR = new Detect(sr);
+      this.useP = false;                            // Rest-Kanal wird gerade gespeist
+      this.pFrom = 0;                               // erster Block des Rest-Kanals mit echtem Rest
+      this.cRprior = Infinity;                      // Rest-Kopplung, bis der Rest-Kanal selbst gelernt hat
+      this.snapLen = 0;                             // Länge des Schnappschusses hinter dem aktuellen Filter
+      this.pv1 = 0; this.pv2 = 0;                   // Hochpass der Vorhersage
+      this.peR = 0; this.pcx = 0; this.ppp = 0;     // Blocksummen: Rest², Eingang·Vorhersage, Vorhersage²
+      this.pg = 1; this.pgS = 0; this.pgP = 0; this.pgW = 0; // nachgeführte Echo-Lautstärke (z. B. Lautstärketasten)
+      this.pgL = Math.exp(-this.det.B / (0.5 * sr));
+      this.detKey = -1;                             // Grundlage der gelernten Kopplung (Fenster, Vorausschau)
+      this.snap = null; this.snapNext = 0;          // Schnappschuss der Wiedergabe für eine Echo-Schätzung (maybeSnap)
+      this.mixSig = 0; this.mixAt = 0;              // Zusammensetzung der Wiedergabe und wann sie sich zuletzt änderte
+      this.snapMix = -1;                            // Stand der Wiedergabe, aus dem das aktuelle Filter geschätzt ist
       this.post({ type: 'ready', D: this.lim.D, sr });
     }
 
@@ -1204,7 +1322,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
           if (m.autoStart != null) this.autoStart = !!m.autoStart;
           if (m.sens != null) this.setSens(m.sens);
           if (m.aligned != null) this.calOk = !!m.aligned;
-          if (m.echoReset) { this.eT = null; this.cFir = -1; }   // anderes Mikrofon: neu lernen
+          if (m.echoReset) { this.eT = null; this.cFir = -1; this.pred.off(); this.snapNext = 0; } // anderes Mikrofon: neu lernen
+          break;
+        case 'efir':
+          if (m.h) this.setFir(m);
+          else if (m.mix != null) this.snapNext = this.f + Math.round(20 * this.sr); // nichts Brauchbares: später wieder
           break;
         case 'echoFix': this.echoFix(ti, m); break;
         case 'echoInfo':
@@ -1248,7 +1370,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       this.emitState();
     }
 
-    startTransport() { this.playing = true; this.origin = this.f; }
+    startTransport() { this.playing = true; this.origin = this.f; this.playX = this.f; }
 
     newLayer(len) {
       return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0 };
@@ -1258,7 +1380,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     newOp(k, t, x) {
       return {
         k, t, x0: x, x1: Infinity, nx: x, rtl: this.rtl, org: this.origin, tape: null, first: false, buf: null, layer: null, tail: null, fill: null,
-        ref: null, refTape: null, echoOk: true, ig: this.igT,
+        ref: null, refTape: null, echoOk: true, ig: this.igT, pre: null,
         arm: false, xa: x, xon: x, scan: x, ba: 0, bi: 0, hits: 0,                    // Warten auf den ersten Ton
         mode: '', end: Infinity, bak: null, bakR: null, rv: null, rk: 0, rvDone: 0,    // Rundenende
       };
@@ -1276,7 +1398,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     startDub(t, x) {
       if (x < this.origin) x = this.origin;
       this.flush(t);
-      if (!this.ensureRoom(t.len * (this.echoOn ? 2 : 1))) { this.event('full', t.i); return; }
+      if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event('full', t.i); return; }
       const ly = this.newLayer(t.len);
       t.layers.push(ly);
       const op = this.newOp('dub', t, x);
@@ -1301,6 +1423,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (op.k === 'dub') {
         t.redo.length = 0;
         t.state = 'dub';
+        if (op.ref) this.startPre(op);
         op.end = op.mode === 'stop' ? x + t.len : Infinity;
         if (op.mode === 'replace') {
           const G = this.revertN(t) + Math.round(0.5 * this.sr);
@@ -1340,9 +1463,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       this.kNoise = S[0]; this.eMin = S[1];
     }
 
-    /** Schwelle für neuen Klang in einem Block. */
-    thr(c, R, N) {
-      let p = K_ECHO * c * R;
+    /** Schwelle für neuen Klang in einem Block (K: Abstand zum erwarteten Echo bzw. Rest). */
+    thr(c, R, N, K = K_ECHO) {
+      let p = K * c * R;
       const q = this.kNoise * N;
       if (q > p) p = q;
       return p > this.eMin ? p : this.eMin;
@@ -1359,18 +1482,27 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       return c;
     }
 
+    /**
+     * Kanal der Klangerkennung: der Rest nach der Echo-Vorhersage, sobald seine Kopplung gelernt ist und seine
+     * Schwelle unter der des Eingangs liegt – sonst der Eingang selbst.
+     */
+    chan() {
+      if (this.useP && K_RES * this.detR.cLo() < K_ECHO * this.coupling()) return this.detR;
+      return this.det;
+    }
+
     /** Wartende Aufnahme: neue Blöcke der Klangerkennung prüfen; mehrere Blöcke in Folge über der Schwelle starten. */
     scan(op) {
-      const d = this.det, M = d.NB - 1;
+      const d = this.chan(), M = d.NB - 1, res = d === this.detR;
       if (op.bi < d.nb - M) op.bi = d.nb - M;
-      const c = this.coupling();
+      const c = res ? d.cLo() : this.coupling(), K = res ? K_RES : K_ECHO, from = res ? this.pFrom : 0;
       for (; op.bi < d.nb; op.bi++) {
         const i = op.bi & M;
-        if (d.bx[i] < op.scan) { op.hits = 0; continue; }
-        if (d.bE[i] > this.thr(c, d.bR[i], d.bN[i])) {
+        if (d.bx[i] < op.scan || op.bi < from) { op.hits = 0; continue; }
+        if (d.bE[i] > this.thr(c, d.bR[i], d.bN[i], K)) {
           // Erste Schicht (kein Echo, aber Hantier-Geräusche): 3 Blöcke = 12 ms; Overdubs: 2 Blöcke
           const need = op.first ? 3 : 2;
-          if (++op.hits >= need) { this.trigger(op, op.bi - need + 2, c); return; }
+          if (++op.hits >= need) { this.trigger(op, op.bi - need + 2, c, d); return; }
         } else op.hits = 0;
       }
     }
@@ -1379,18 +1511,20 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
      * Einsatz erkannt. Der echte Beginn kann früher liegen – leiser Anschlag oder eigenes Spiel,
      * das anfangs von lauten Stellen des Loops verdeckt war. Deshalb rückwärts suchen, solange
      * eigener Klang erkennbar über Echo und Rauschen liegt (Lücken < 50 ms zählen nicht als
-     * Pause), höchstens 1 s. Gestartet wird mit kurzem Vorlauf.
+     * Pause), höchstens 1 s (mit Echo-Vorhersage 150 ms). Gestartet wird mit kurzem Vorlauf.
      */
-    trigger(op, b, c) {
-      const d = this.det, M = d.NB - 1;
-      const lo = Math.max(op.ba, d.nb - M, b - Math.ceil(this.sr / d.B));
+    trigger(op, b, c, d = this.det) {
+      const M = d.NB - 1, res = d === this.detR, K = res ? K_RES : K_ECHO;
+      // Rest-Kanal: Das Echo verdeckt den Anfang kaum noch – höchstens 150 ms zurück (sonst bis 1 s)
+      const back = Math.ceil(((res ? 0.15 : 1) * this.sr) / d.B);
+      const lo = Math.max(op.ba, d.nb - M, b - back, res ? this.pFrom : 0);
       const gap = Math.max(4, Math.round((0.05 * this.sr) / d.B));
       let j = b - 1, run = 0;
       for (let k = b - 2; k >= lo; k--) {
         const i = k & M;
         if (d.bx[i] < op.xa) break;
         const E = d.bE[i];
-        if (E > 2 * c * d.bR[i] + 0.5 * this.kNoise * d.bN[i] && E > 0.5 * this.eMin) { j = k; run = 0; } else if (++run >= gap) break;
+        if (E > 0.5 * (K * c * d.bR[i] + this.kNoise * d.bN[i]) && E > 0.5 * this.eMin) { j = k; run = 0; } else if (++run >= gap) break;
       }
       const xon = d.bx[j & M];
       let x0 = xon - Math.round(PRE * this.sr);
@@ -1400,30 +1534,155 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       this.emitState();
     }
 
-    /** Eingang und Wiedergabe derselben Zeitachsen-Position an die Klangerkennung geben. */
+    /**
+     * Eingang und Wiedergabe derselben Zeitachsen-Position an die Klangerkennung geben. Mit Echo-Vorhersage
+     * bekommt der Rest-Kanal (detR) zusätzlich Eingang − Vorhersage – nicht beim Mithören (dann steckt der
+     * Eingang selbst in der Wiedergabe) und nur, solange die Vorhersage mit der Zeit Schritt hält.
+     */
     feedDetect(fEnd) {
-      const d = this.det, rtl = this.rtl, D = this.lim.D, HM = this.HM, hist = this.hist, oh = this.ohist;
-      const avail = fEnd - rtl;
+      const d = this.det, dR = this.detR, pr = this.pred, rtl = this.rtl, D = this.lim.D, HM = this.HM, hist = this.hist, oh = this.ohist;
+      const top = fEnd - rtl;
       let x = this.dx;
-      if (x > avail || x < avail - 65536) x = avail;     // nach Sprüngen (z. B. neue Latenz) neu ansetzen
+      if (x > top || x < top - 65536) x = top;           // nach Sprüngen (z. B. neue Latenz) neu ansetzen
+      const useP = pr.on && this.monT === 0 && this.mon === 0 && fEnd - this.monLast > (this.sr >> 2) && pr.ready >= fEnd - (this.sr >> 4);
+      if (useP !== this.useP) { this.useP = useP; dR.forget(useP ? this.cRprior : Infinity); this.pg = 1; this.pgS = this.pgP = this.pgW = 0; this.pFrom = d.nb + 1; }
+      const avail = useP && pr.ready - rtl < top ? pr.ready - rtl : top;
       // Ist die Verzögerung bekannt (Messung oder Echo-Analyse), liegt die Schwelle eng am Echo
       const known = this.eT !== null || this.calOk;
       const lag = this.eT !== null ? D + this.eT - rtl : 0;
       const la = known ? this.LA2 - lag : Math.max(0, Math.min(this.LA, rtl - D));
       d.win = known ? d.winShort : d.winLong;
-      const b0 = d.b0, b1 = d.b1, a1 = d.a1, a2 = d.a2, B = d.B;
+      // Andere Vergleichsgrundlage (Fenster, Vorausschau): Die gelernte Kopplung passt nicht mehr
+      const key = 2 * la + (known ? 1 : 0);
+      if (key !== this.detKey) { this.detKey = key; d.forget(); dR.forget(); }
+      const b0 = d.b0, b1 = d.b1, a1 = d.a1, a2 = d.a2, B = d.B, ep = pr.ep;
+      let g = useP ? (this.pg * this.ig) / pr.ig : 0;
       let s1 = d.s1, s2 = d.s2, u1 = d.u1, u2 = d.u2, ei = d.ei, er = d.er, k = d.k;
+      let v1 = this.pv1, v2 = this.pv2, eR = this.peR, cx = this.pcx, pp = this.ppp;
       for (; x < avail; x++) {
-        const s = hist[(x + rtl) & HM] + 1e-20;          // winziger Gleichanteil: keine Denormals im Filter
+        const P = x + rtl;
+        const s = hist[P & HM] + 1e-20;                  // winziger Gleichanteil: keine Denormals im Filter
+        const y = b0 * s + s1; s1 = b1 * s - a1 * y + s2; s2 = b0 * s - a2 * y;
+        if (useP) {
+          const e = ep[P & HM] + 1e-20;
+          const q = b0 * e + v1; v1 = b1 * e - a1 * q + v2; v2 = b0 * e - a2 * q;
+          const t = y - g * q;
+          eR += t * t; cx += y * q; pp += q * q;
+        }
         const ri = x + D + la;
         const r = (ri < fEnd ? oh[ri & HM] : 0) + 1e-20;
-        const y = b0 * s + s1; s1 = b1 * s - a1 * y + s2; s2 = b0 * s - a2 * y;
         const z = b0 * r + u1; u1 = b1 * r - a1 * z + u2; u2 = b0 * r - a2 * z;
         ei += y * y; er += z * z;
-        if (++k === B) { d.close(x + 1 - B, ei / B, er / B); ei = 0; er = 0; k = 0; }
+        if (++k === B) {
+          const xs = x + 1 - B, renv = d.close(xs, ei / B, er / B);
+          if (useP) {
+            // Rest ohne den Anteil, den schon eine andere Lautstärke des Echos erklärt (Projektion auf die Vorhersage,
+            // Faktor 0…4): Springt die Lautstärke (Tasten am Handy), bleibt der Rest klein – neuer Klang dagegen
+            // hängt kaum mit der Vorhersage zusammen und bleibt fast ganz erhalten.
+            let G = pp > 1e-20 ? cx / pp : 0;
+            G = G < 0 ? 0 : G > 4 ? 4 : G;
+            const eo = ei - G * (2 * cx - G * pp);
+            dR.add(xs, (eo > 0 ? eo : 0) / B, renv);
+            this.trackGain(cx, pp, eR);
+            g = (this.pg * this.ig) / pr.ig;
+          } else dR.add(xs, ei / B, renv);
+          ei = 0; er = 0; k = 0; eR = 0; cx = 0; pp = 0;
+        }
       }
       d.s1 = s1; d.s2 = s2; d.u1 = u1; d.u2 = u2; d.ei = ei; d.er = er; d.k = k;
+      this.pv1 = v1; this.pv2 = v2; this.peR = eR; this.pcx = cx; this.ppp = pp;
       this.dx = x;
+    }
+
+    /**
+     * Lautstärke des vorhergesagten Echos nachführen (Lautstärketasten, Filter etwas zu laut/leise):
+     * Verhältnis Eingang·Vorhersage / Vorhersage², über ~0,5 s geglättet. Blöcke, in denen der Rest die
+     * Vorhersage übertrifft (eigenes Spiel), zählen kaum.
+     */
+    trackGain(cx, pp, eR) {
+      if (!(pp > 1e-14)) return;                         // kaum Wiedergabe: nichts zu lernen
+      const ge = this.pg * this.pg * pp, w = ge / (ge + eR), L = this.pgL;
+      this.pgS = L * this.pgS + w * cx; this.pgP = L * this.pgP + w * pp; this.pgW = L * this.pgW + w;
+      if (this.pgW >= 10 && this.pgP > 0) {
+        const v = this.pgS / this.pgP;
+        this.pg = v < 0.25 ? 0.25 : v > 4 ? 4 : v;
+      }
+    }
+
+    /** Filter des Wegs Lautsprecher → Mikrofon für die Klangerkennung übernehmen (Antwort auf 'echo'/'esnap'). */
+    setFir(m) {
+      const h = m.h, delta = Math.round(+m.rtl - this.lim.D + +m.d);
+      if (!(h instanceof Float32Array) || h.length < 64 || h.length > 32768 || !(+m.ig > 0)) return;
+      if (!(delta >= 0 && delta < this.sr)) return;
+      for (let i = 0; i < h.length; i++) if (!Number.isFinite(h[i])) return;
+      // Rest neu lernen. Bis dahin gilt der bisherige Wert (ein Nachfolger ist mindestens so gut wie sein Vorgänger),
+      // beim ersten Filter eine vorsichtige Schätzung aus der gemessenen Unterdrückung (erle) mit 6 dB Reserve.
+      const cR = this.pred.on ? this.detR.cLo() : Infinity;
+      const est = +m.erle > 0 ? (4 * this.coupling()) / Math.pow(10, Math.min(40, +m.erle) / 10) : Infinity;
+      this.cRprior = cR < Infinity ? cR : est;
+      this.detR.forget(this.cRprior);
+      this.pred.set(h, delta, +m.ig);
+      if (m.mix != null) { this.snapMix = +m.mix; this.snapLen = Math.max(0, +m.len || 0); }
+      else this.snapLen = 0;
+    }
+
+    /**
+     * Zusammensetzung der Wiedergabe (Schichten, Stand, stumm, laufende Aufnahmen): Änderung → mixAt. Die leere
+     * Schicht einer wartenden Aufnahme zählt nicht – sie klingt nicht.
+     */
+    trackMix() {
+      let sig = 0;
+      for (const o of this.ops) if (!o.arm) sig += 100003 + (o.layer ? o.layer.id : 0);
+      for (const t of this.tracks) {
+        for (const ly of t.layers) {
+          if (this.open && this.open.arm && this.open.layer === ly) continue;
+          sig += 7919 + ly.id * 131 + ly.ver * 31 + (ly.muted ? 7 : 0) + (ly.hold ? 3 : 0);
+        }
+      }
+      if (sig !== this.mixSig) { this.mixSig = sig; this.mixAt = this.f; this.detR.forget(true); }
+    }
+
+    /**
+     * Filter für die Echo-Vorhersage aus dem aktuellen Mix nachlernen: Das Filter einer Echo-Analyse kennt nur die
+     * Klangfarben der Wiedergabe während jener Aufnahme – neue Schichten sagt es schlechter voraus. Läuft der Mix
+     * seit ≥ 2,5 s unverändert, werden bis zu 6 s Mikrofon und Wiedergabe für eine Schätzung im Hauptthread
+     * gesichert (Job 'snap' → Nachricht 'esnap', Antwort 'efir'). Auch die erste Schätzung vor dem ersten Overdub.
+     */
+    maybeSnap() {
+      if (this.snap || !this.echoOn || !this.playing || this.f < this.snapNext) return;
+      const sr = this.sr, f = this.f, rtl = this.rtl;
+      // Eine ganze Runde (alle Klangfarben des Loops), höchstens 10 s; ganz ohne Filter reichen erst einmal 2,5 s
+      const full = Math.min(Math.round(10 * sr), Math.max(Math.round(2.5 * sr), this.L + Math.round(0.25 * sr)));
+      const known = this.pred.on && this.snapMix >= this.mixAt;          // Filter stammt schon aus diesem Mix
+      if (known && this.snapLen >= full) return;
+      if (this.monT > 0 || this.mon > 0) return;
+      for (const o of this.ops) if (!o.arm) return;                     // nicht während einer Aufnahme
+      const xe = Math.min(f - rtl, f - this.lim.D);
+      // Erst ab der letzten Änderung des Mixes (davor lief womöglich eine Aufnahme mit eigenem Spiel – das wäre mit
+      // der Wiedergabe musikalisch verwandt und verfälschte die Schätzung). Zuerst rasch (2,5 s), dann eine ganze Runde.
+      const xs = Math.max(xe - full, f - this.H + Math.round(0.5 * sr), this.playX, this.monLast, this.micLast, this.mixAt);
+      const fresh = xe - xs;
+      if (fresh < (known ? full : Math.round(2.5 * sr))) return;
+      const n = xe - xs;
+      this.snap = { mic: new Float32Array(n), ref: new Float32Array(n), n, done: 0, xs, rtl, ig: this.igT, mix: this.mixAt, fresh };
+      this.jobs.push({ kind: 'snap', snap: this.snap });
+      this.snapNext = f + Math.round(3 * sr);
+    }
+
+    snapStep(j, budget) {
+      const p = j.snap, H = this.H, HM = this.HM, rtl = p.rtl, D = this.lim.D;
+      if (this.snap !== p) return true;
+      while (budget > 0 && p.done < p.n) {
+        const x = p.xs + p.done, a = (x + rtl) & HM, b = (x + D) & HM;
+        const m = Math.min(budget, p.n - p.done, H - a, H - b);
+        p.mic.set(this.hist.subarray(a, a + m), p.done);
+        p.ref.set(this.ohist.subarray(b, b + m), p.done);
+        p.done += m; budget -= m;
+      }
+      if (p.done < p.n) return false;
+      this.snap = null;
+      this.post({ type: 'esnap', pm: p.mic, pr: p.ref, sr: this.sr, rtl, ig: p.ig, mix: p.mix, len: p.fresh }, [p.mic.buffer, p.ref.buffer]);
+      return true;
     }
 
     /**
@@ -1452,7 +1711,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         // nachträglich eingesammelt, dazu ein kurzer Nachlauf für die nahtlose Loop-Blende.
         const L = x - op.xon;
         if (L < this.minFirst) { this.cancel(op); this.event('short', t.i); return false; }
-        this.L = L; this.origin = op.x0; this.playing = true;
+        this.L = L; this.origin = op.x0; this.playing = true; this.playX = this.f;
         const ly = this.newLayer(L);
         t.layers = [ly]; t.redo = []; t.len = L; t.state = 'play'; t.g = 0;
         op.buf = ly.buf; op.layer = ly; op.tail = new Float32Array(XF); op.org = op.x0; op.x1 = op.x0 + L + XF;
@@ -1492,6 +1751,37 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (i >= 0) this.ops.splice(i, 1);
       if (this.open === op) this.open = null;
       if (op.layer) op.layer.hold = false;
+      if (op.pre && op.pre.done < op.pre.n) op.pre = null;      // halb kopierter Vorlauf ist wertlos
+    }
+
+    /**
+     * Vorlauf sichern: Mikrofon und Wiedergabe der letzten Sekunden vor dem Aufnahmebeginn – auf
+     * derselben Zeitachse wie die Aufnahme. Darin klingt meist nur der Loop aus dem Lautsprecher:
+     * ideal, um den Weg Lautsprecher → Mikrofon zu messen. Kopiert wird portionsweise (Job 'pre'),
+     * die ältesten Daten zuerst, lange bevor die Historie sie überschreibt.
+     */
+    startPre(op) {
+      const D = this.lim.D, rtl = op.rtl, f = this.f;
+      const xe = Math.min(op.x0, f - rtl, f - D);                  // jüngste Position mit Mikrofon und Wiedergabe
+      const xs = Math.max(xe - this.preN, f - this.H + Math.round(0.5 * this.sr), this.playX, this.monLast, this.micLast);
+      const n = xe - xs;
+      op.pre = null;
+      if (!(n >= this.sr)) return;
+      op.pre = { mic: new Float32Array(n), ref: new Float32Array(n), n, done: 0, xs, pc: xe === op.x0 };
+      this.jobs.push({ kind: 'pre', op, pre: op.pre });
+    }
+
+    preStep(j, budget) {
+      const p = j.pre, H = this.H, HM = this.HM, rtl = j.op.rtl, D = this.lim.D;
+      if (j.op.pre !== p) return true;
+      while (budget > 0 && p.done < p.n) {
+        const x = p.xs + p.done, a = (x + rtl) & HM, b = (x + D) & HM;
+        const m = Math.min(budget, p.n - p.done, H - a, H - b);
+        p.mic.set(this.hist.subarray(a, a + m), p.done);
+        p.ref.set(this.ohist.subarray(b, b + m), p.done);
+        p.done += m; budget -= m;
+      }
+      return p.done >= p.n;
     }
 
     /** Ohne jeden Inhalt gibt es auch keine Grundlänge mehr. */
@@ -1607,10 +1897,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         if (op.first || op.mode === 'replace') this.queuePeaks(t, ly); else this.sendPeaks(t, ly);
         if (op.ref && op.echoOk && this.echoOn && !op.first) {
           const len = ly.buf.length, la = Math.max(0, Math.min(this.LA, op.rtl - this.lim.D));
-          this.jobs.push({ kind: 'echo', t, ly, src: ly.buf, dst: new Float32Array(len), ref: op.ref, pos0: mod(op.x0 - op.org, len), n: op.nx - op.x0, ver: ly.ver, ig: op.ig, la, rtl: op.rtl, xf: this.XF, done: 0 });
+          const pre = op.pre && op.pre.done >= op.pre.n ? op.pre : null;
+          this.jobs.push({ kind: 'echo', t, ly, src: ly.buf, dst: new Float32Array(len), ref: op.ref, pos0: mod(op.x0 - op.org, len), n: op.nx - op.x0, ver: ly.ver, ig: op.ig, la, rtl: op.rtl, xf: this.XF, pre, done: 0 });
         }
       }
-      op.ref = null; op.bak = null; op.bakR = null;
+      op.ref = null; op.bak = null; op.bakR = null; op.pre = null;
       this.emitState();
     }
 
@@ -1820,6 +2111,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (j.kind === 'peaks') return this.peaksStep(j, all ? Infinity : JOB_PEAKS);
       if (j.kind === 'export') return this.exportStep(j, all ? Infinity : JOB_COPY);
       if (j.kind === 'echo') return this.echoStep(j, all ? Infinity : JOB_COPY);
+      if (j.kind === 'pre') return this.preStep(j, all ? Infinity : JOB_COPY);
+      if (j.kind === 'snap') return this.snapStep(j, all ? Infinity : JOB_COPY >> 2);
       return true;
     }
 
@@ -1908,7 +2201,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         j.done += m; budget -= m;
       }
       if (j.done < len) return false;
-      this.post({ type: 'echo', t: j.t.i, id: j.ly.id, ver: j.ver, buf: j.dst, ref: j.ref, pos0: j.pos0, n: j.n, sr: this.sr, ig: j.ig, la: j.la, rtl: j.rtl, xf: j.xf }, [j.dst.buffer, j.ref.buffer]);
+      const pre = j.pre, tr = [j.dst.buffer, j.ref.buffer];
+      if (pre) tr.push(pre.mic.buffer, pre.ref.buffer);
+      this.post({ type: 'echo', t: j.t.i, id: j.ly.id, ver: j.ver, buf: j.dst, ref: j.ref, pos0: j.pos0, n: j.n, sr: this.sr, ig: j.ig, la: j.la, rtl: j.rtl, xf: j.xf, pm: pre ? pre.mic : null, pr: pre ? pre.ref : null, pc: pre ? pre.pc : false }, tr);
       return true;
     }
 
@@ -1963,6 +2258,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         for (let i = 0; i < n; i++) hist[(f + i) & HM] = 0;
         ig = igT;
       }
+      if (live === 0) this.micLast = fEnd;          // kein Mikrofon (oder digitale Stille): taugt nicht zum Echo-Messen
       this.ig = ig; this.ipk = ipk; this.rpk = rpk; this.clips = clips;
 
       // 2) Portionsweise Aufträge (laufen der Abspielposition voraus)
@@ -2021,6 +2317,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (mon > 0 || monT > 0) {
         for (let i = 0; i < n; i++) { mon += (monT - mon) * sm; mix[i] += hist[(f + i) & HM] * mon; }
         this.mon = monT === 0 && mon < 1e-4 ? 0 : mon;
+        this.monLast = fEnd;
       }
 
       // 7) Limiter → Ausgang: Der Mix kann nicht übersteuern.
@@ -2040,8 +2337,12 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       // 8) Klangerkennung: lernt nur, solange nichts aufgenommen wird und niemand mithört
       let rec = false;
       for (let k = 0; k < this.ops.length; k++) if (!this.ops[k].arm) { rec = true; break; }
-      this.det.setLearn(!rec && live > 0 && this.monT === 0 && this.mon === 0); // ohne Mikrofon-Signal nichts lernen
+      const learn = !rec && live > 0 && this.monT === 0 && this.mon === 0;      // ohne Mikrofon-Signal nichts lernen
+      this.det.setLearn(learn); this.detR.setLearn(learn);
+      this.pred.run(this.ohist, fEnd, 2);                // höchstens zwei Vorhersage-Blöcke je Audio-Block
+      this.trackMix();
       this.feedDetect(fEnd);
+      this.maybeSnap();
 
       // 9) Pegel und Wellenformen an die Oberfläche
       this.mCount += n;
@@ -2333,44 +2634,205 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     return out;
   }
 
-  /**
-   * Echo der Wiedergabe aus einer neuen Schicht herausrechnen – als Generator, der in kleinen
-   * Portionen im Hauptthread läuft. m: { buf, ref, pos0, n, sr, la }: Kopien der Schicht und der
-   * während der Aufnahme mitgeschriebenen Wiedergabe (gleiche Positionen, gleiche Blenden).
-   *   1. Verzögerung Wiedergabe → Mikrofon per GCC-PHAT. Ohne klares Echo bleibt alles unverändert.
-   *   2. Übertragungsweg als FIR (~43 ms) im Frequenzbereich schätzen. Ein zweiter Durchgang
-   *      gewichtet Blöcke und Bänder, in denen eigenes Spiel leise ist, stärker; unsichere
-   *      Anteile schrumpfen.
-   *   3. Echo = Wiedergabe ⊛ FIR abziehen – nur in Abschnitten, in denen das die Energie senkt.
-   * Ergebnis: null oder { buf, q, erle }. buf ist die bereinigte Schicht (m.buf, in place),
-   * q die Echo-Kopplung in der Messgröße der Klangerkennung (−1 = unbekannt).
-   */
-  function* echoSteps(m) {
-    const sr = +m.sr, X = m.buf, RF = m.ref;
-    if (!(X instanceof Float32Array) || !(RF instanceof Float32Array) || RF.length !== X.length || !(sr >= 8000)) return null;
-    const len = X.length, N = Math.min(len, Math.max(0, Math.floor(+m.n) || 0));
-    if (N < Math.round(0.75 * sr)) return null;                   // zu kurz für eine verlässliche Schätzung
-    const full = N >= len, pos0 = mod(Math.floor(+m.pos0) || 0, len);
+  /** Kopiert k Werte aus dem Ringpuffer src ab Index s (zyklisch) nach dst[o …]. */
+  function cpy(dst, o, src, s, k) {
+    const L = src.length;
+    s = mod(s, L);
+    while (k > 0) {
+      const c = Math.min(k, L - s);
+      dst.set(src.subarray(s, s + c), o);
+      o += c; k -= c; s = 0;
+    }
+  }
 
-    // 1) Verzögerung per GCC-PHAT (Zeit t = 0 ist der Aufnahmebeginn)
-    const NG = pow2(0.34 * sr), HG = NG >> 1, pg = fftPlan(NG), wg = hann(NG);
-    let re = new Float64Array(NG), im = new Float64Array(NG);
-    const cr = new Float64Array(HG + 1), ci = new Float64Array(HG + 1), cq = new Float64Array(HG + 1);
-    for (const s0 of frameStarts(N, NG, HG, full, 120)) {
-      for (let i = 0; i < NG; i++) {
-        let t = s0 + i; if (t >= N) t -= N;
-        let p = pos0 + t; if (p >= len) p -= len;
-        const w = wg[i];
-        re[i] = X[p] * w; im[i] = RF[p] * w;
+  /**
+   * Analyseabschnitt (Vorlauf, Aufnahme) aus Teilen { s, n, src, off }: Wert(t) = src[off + t − s] für
+   * t ∈ [s, s + n), sonst 0. Ein zyklischer Abschnitt (circ) ist eine ganze Loop-Runde aus einem Teil;
+   * seine Werte wiederholen sich mit der Periode n.
+   *   sg.cx(dst, o, t0, k): Mikrofon x(t0 … t0+k) → dst[o …];  sg.cr(…): Wiedergabe r(u) ebenso
+   */
+  function segment(n, circ, xp, rp) {
+    const fill = (parts) => (dst, o, t0, k) => {
+      if (circ) { const q = parts[0]; cpy(dst, o, q.src, q.off + t0 - q.s, k); return; }
+      dst.fill(0, o, o + k);
+      for (const q of parts) {
+        const s = Math.max(t0, q.s), e = Math.min(t0 + k, q.s + q.n);
+        if (e > s) cpy(dst, o + s - t0, q.src, q.off + s - q.s, e - s);
       }
-      fft(re, im, pg, false);
-      for (let k = 0; k <= HG; k++) {
-        const nk = (NG - k) & (NG - 1);
-        const xr = 0.5 * (re[k] + re[nk]), xi = 0.5 * (im[k] - im[nk]);
-        const rr = 0.5 * (im[k] + im[nk]), ri = 0.5 * (re[nk] - re[k]);
-        cr[k] += xr * rr + xi * ri; ci[k] += xi * rr - xr * ri; cq[k] += rr * rr + ri * ri;
+    };
+    return { n, circ, cx: fill(xp), cr: fill(rp) };
+  }
+
+  /** Gewicht bei t: je Block von W Samples, linear interpoliert (zyklische Abschnitte: periodisch). */
+  function wAt(sg, t) {
+    const w = sg.w, nb = w.length;
+    if (sg.circ) t = mod(t, sg.n);
+    const u = t / sg.W - 0.5, b = Math.floor(u), f = u - b;
+    let i0 = b, i1 = b + 1;
+    if (sg.circ) { i0 = mod(i0, nb); i1 = mod(i1, nb); } else { i0 = i0 < 0 ? 0 : i0 >= nb ? nb - 1 : i0; i1 = i1 < 0 ? 0 : i1 >= nb ? nb - 1 : i1; }
+    return w[i0] + (w[i1] - w[i0]) * f;
+  }
+
+  /** √Gewicht je Sample im Trainingsfenster: out[i] = √wAt(sg, a + i), i < b − a (stückweise linear, ohne Modulo je Sample). */
+  function* sqrtWSteps(sg, out) {
+    const a = sg.a, b = sg.b, W = sg.W, w = sg.w, nb = w.length, circ = sg.circ;
+    const at = (k) => (circ ? w[mod(k, nb)] : w[k < 0 ? 0 : k >= nb ? nb - 1 : k]);
+    let work = 0;
+    for (let k = Math.floor(a / W - 0.5); ; k++) {
+      const c = (k + 0.5) * W, t0 = Math.max(a, Math.ceil(c)), t1 = Math.min(b, Math.ceil(c + W));
+      if (t0 >= b) break;
+      if (t0 >= t1) continue;
+      const w0 = at(k), dw = (at(k + 1) - w0) / W;
+      if (dw === 0) out.fill(w0 > 0 ? Math.sqrt(w0) : 0, t0 - a, t1 - a);
+      else for (let t = t0; t < t1; t++) { const v = w0 + dw * (t - c); out[t - a] = v > 0 ? Math.sqrt(v) : 0; }
+      work += t1 - t0;
+      if (work >= 65536) { work = 0; yield; }
+    }
+  }
+
+  /**
+   * Gewichtete Korrelationen nach der Autokorrelationsmethode (die Toeplitz-Matrix bleibt so
+   * positiv semidefinit): q(t) = √w(t)·r(t−d), y(t) = √w(t)·x(t) im Trainingsfenster [a, b), sonst 0
+   * (ganze Runde: periodisch).  C[k] = Σ y(t)·q(t−k),  R[k] = Σ q(t)·q(t−k),  k < Lh.
+   * Blockweise per FFT; je zwei Blöcke teilen sich drei FFTs. Daten: sg.xw = x(a …), sg.rw = r(a − M − d …).
+   */
+  function* corrSteps(segs, Lh) {
+    const NF = Lh << 2, Bk = NF - Lh, HN = NF >> 1, p = fftPlan(NF);
+    const ar = new Float64Array(NF), ai = new Float64Array(NF), br = new Float64Array(NF), bi = new Float64Array(NF);
+    const sr = new Float64Array(NF), si = new Float64Array(NF);
+    const CAr = new Float64Array(HN + 1), CAi = new Float64Array(HN + 1), CQr = new Float64Array(HN + 1), CQi = new Float64Array(HN + 1);
+    for (const sg of segs) {
+      const a = sg.a, b = sg.b, n = sg.n, per = sg.per, xw = sg.xw, rw = sg.rw, M = sg.M, sw = new Float32Array(b - a);
+      yield* sqrtWSteps(sg, sw);
+      // Blöcke ohne Gewicht (q-Verlauf eingeschlossen) tragen nichts bei
+      const used = (tb) => {
+        const i0 = tb - Lh - a, i1 = Math.min(b, tb + Bk) - a;
+        if (i0 < 0 && per) return true;
+        for (let i = Math.max(0, i0); i < i1; i++) if (sw[i] > 0) return true;
+        return false;
+      };
+      // Block ab tb: y und q (Position Lh …) sowie der q-Verlauf ab t = tb − Lh (Position 0 …)
+      const fill = (tb, yr, qb, sq) => {
+        const nb = Math.min(Bk, b - tb), o = tb - a;
+        yr.fill(0); qb.fill(0);
+        for (let i = 0; i < nb; i++) {
+          const s = sw[o + i], q = s * rw[o + i + M];
+          yr[Lh + i] = s * xw[o + i]; qb[Lh + i] = q; sq[Lh + i] = q;
+        }
+        for (let j = 0; j < Lh; j++) {
+          const t = tb - Lh + j;
+          sq[j] = t >= a ? sw[t - a] * rw[t - a + M] : per ? sw[t + n] * rw[t - a + M] : 0;
+        }
+        sq.fill(0, Lh + nb);
+      };
+      const starts = [];
+      for (let tb = a; tb < b; tb += Bk) if (used(tb)) starts.push(tb);
+      for (let s = 0; s < starts.length; s += 2) {
+        const tb = starts[s], two = s + 1 < starts.length;
+        fill(tb, ar, ai, sr);
+        fft(ar, ai, p, false);
+        yield;
+        if (two) { fill(starts[s + 1], br, bi, si); fft(br, bi, p, false); yield; } else si.fill(0);
+        fft(sr, si, p, false);
+        for (let k = 0; k <= HN; k++) {
+          const nk = (NF - k) & (NF - 1);
+          const s1r = 0.5 * (sr[k] + sr[nk]), s1i = 0.5 * (si[k] - si[nk]);
+          let yr = 0.5 * (ar[k] + ar[nk]), yi = 0.5 * (ai[k] - ai[nk]);
+          let qr = 0.5 * (ai[k] + ai[nk]), qi = 0.5 * (ar[nk] - ar[k]);
+          CAr[k] += yr * s1r + yi * s1i; CAi[k] += yi * s1r - yr * s1i;
+          CQr[k] += qr * s1r + qi * s1i; CQi[k] += qi * s1r - qr * s1i;
+          if (two) {
+            const s2r = 0.5 * (si[k] + si[nk]), s2i = 0.5 * (sr[nk] - sr[k]);
+            yr = 0.5 * (br[k] + br[nk]); yi = 0.5 * (bi[k] - bi[nk]);
+            qr = 0.5 * (bi[k] + bi[nk]); qi = 0.5 * (br[nk] - br[k]);
+            CAr[k] += yr * s2r + yi * s2i; CAi[k] += yi * s2r - yr * s2i;
+            CQr[k] += qr * s2r + qi * s2i; CQi[k] += qi * s2r - qr * s2i;
+          }
+        }
+        yield;
       }
+    }
+    // C und R (beide reell) aus einer inversen FFT von CA + j·CQ
+    for (let k = 0; k <= HN; k++) { ar[k] = CAr[k] - CQi[k]; ai[k] = CAi[k] + CQr[k]; }
+    for (let k = HN + 1; k < NF; k++) { const kk = NF - k; ar[k] = CAr[kk] + CQi[kk]; ai[k] = CQr[kk] - CAi[kk]; }
+    fft(ar, ai, p, true);
+    const C = new Float64Array(Lh), R = new Float64Array(Lh);
+    for (let k = 0; k < Lh; k++) { C[k] = ar[k] / NF; R[k] = ai[k] / NF; }
+    return { C, R };
+  }
+
+  /** Löst R·h = C für symmetrisches Toeplitz-R (Levinson), mit leichter Regularisierung. null = instabil. */
+  function* levinsonSteps(r, b, lam) {
+    const n = r.length, x = new Float64Array(n), a = new Float64Array(n);
+    const r0 = r[0] * (1 + lam);
+    if (!(r0 > 0)) return null;
+    let e = r0, work = 0;
+    a[0] = 1; x[0] = b[0] / r0;
+    for (let i = 1; i < n; i++) {
+      let acc = 0, acc2 = 0;
+      for (let j = 0; j < i; j++) { const rv = r[i - j]; acc += a[j] * rv; acc2 += x[j] * rv; }
+      const k = -acc / e;
+      for (let j = 1, l = i - 1; j <= l; j++, l--) {            // a ← a + k·(a rückwärts), in place
+        const aj = a[j], al = a[l];
+        a[j] = aj + k * al;
+        if (j !== l) a[l] = al + k * aj;
+      }
+      a[i] = k;
+      e *= 1 - k * k;
+      if (!(e > 1e-12 * r0)) return null;
+      const mu = (b[i] - acc2) / e;
+      for (let j = 0; j <= i; j++) x[j] += mu * a[i - j];
+      work += i;
+      if (work > 100000) { work = 0; yield; }
+    }
+    return x;
+  }
+
+  /** Faltung e(t) = Σ h[k]·v(t−k) für t ∈ [t0, t1) → out[t − t0]; get(dst, o, u, k) liefert v(u … u+k). Zwei Blöcke je FFT. */
+  function* convSteps(get, h, t0, t1, out) {
+    const Lh = h.length, NF = pow2(Lh) << 2, Bc = NF - Lh, p = fftPlan(NF);
+    const Hr = new Float64Array(NF), Hi = new Float64Array(NF);
+    for (let i = 0; i < Lh; i++) Hr[i] = h[i];
+    fft(Hr, Hi, p, false);
+    const re = new Float64Array(NF), im = new Float64Array(NF);
+    for (let tb = t0; tb < t1; tb += 2 * Bc) {
+      const tc = tb + Bc, n1 = Math.min(Bc, t1 - tb), n2 = tc < t1 ? Math.min(Bc, t1 - tc) : 0;
+      get(re, 0, tb - Lh, n1 + Lh); re.fill(0, n1 + Lh);
+      if (n2) { get(im, 0, tc - Lh, n2 + Lh); im.fill(0, n2 + Lh); } else im.fill(0);
+      fft(re, im, p, false);
+      if (NF > 8192) yield;
+      for (let k = 0; k < NF; k++) {
+        const u = re[k], v = im[k], hr = Hr[k], hi = Hi[k];
+        re[k] = u * hr - v * hi; im[k] = u * hi + v * hr;
+      }
+      fft(re, im, p, true);
+      for (let i = 0; i < n1; i++) out[tb - t0 + i] = re[Lh + i] / NF;
+      for (let i = 0; i < n2; i++) out[tc - t0 + i] = im[Lh + i] / NF;
       yield;
+    }
+  }
+
+  /** Verzögerung Wiedergabe → Mikrofon per GCC-PHAT über alle Abschnitte. Ergebnis: { lag, sig } oder null. */
+  function* gccSteps(segs, sr) {
+    const NG = pow2(0.34 * sr), HG = NG >> 1, pg = fftPlan(NG), wg = hann(NG);
+    const re = new Float64Array(NG), im = new Float64Array(NG);
+    const cr = new Float64Array(HG + 1), ci = new Float64Array(HG + 1), cq = new Float64Array(HG + 1);
+    let tot = 0;
+    for (const sg of segs) tot += sg.n;
+    for (const sg of segs) {
+      const max = Math.max(4, Math.round((120 * sg.n) / tot));
+      for (const s0 of frameStarts(sg.n, NG, HG, sg.circ, max)) {
+        sg.cx(re, 0, s0, NG); sg.cr(im, 0, s0, NG);
+        for (let i = 0; i < NG; i++) { const w = wg[i]; re[i] *= w; im[i] *= w; }
+        fft(re, im, pg, false);
+        for (let k = 0; k <= HG; k++) {
+          const nk = (NG - k) & (NG - 1);
+          const xr = 0.5 * (re[k] + re[nk]), xi = 0.5 * (im[k] - im[nk]);
+          const rr = 0.5 * (im[k] + im[nk]), ri = 0.5 * (re[nk] - re[k]);
+          cr[k] += xr * rr + xi * ri; ci[k] += xi * rr - xr * ri; cq[k] += rr * rr + ri * ri;
+        }
+        yield;
+      }
     }
     let mq = 0;
     for (let k = 0; k <= HG; k++) if (cq[k] > mq) mq = cq[k];
@@ -2392,120 +2854,287 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       e2 += v * v; cnt++;
       if (a > best) { best = a; lag = l; }
     }
-    const sig = best / Math.sqrt(e2 / cnt);
-    if (!(sig >= 7)) return null;                                     // kein klares Echo (z. B. Kopfhörer)
-    yield;
+    return { lag, sig: best / Math.sqrt(e2 / cnt) };
+  }
 
-    // 2) Übertragungsweg schätzen. Die Wiedergabe wird so verschoben, dass der Hauptpfad 0,5 ms
-    //    nach Filterbeginn liegt (kleiner Versatz = geringer Fehler durch die Fensterung).
-    //    Kurze, stark überlappende Blöcke: Im Mittel über viele Testsignale am genauesten.
-    const Lh = pow2(0.04 * sr), NF = 2 * Lh, HB = NF >> 1, pf = fftPlan(NF), wf = hann(NF);
-    const d0 = lag - Math.round(0.0005 * sr);
-    const rs = (t) => {
-      let u = t - d0;
-      if (full) { u %= N; if (u < 0) u += N; } else if (u < 0 || u >= N) return 0;
-      let p = pos0 + u; if (p >= len) p -= len;
-      return RF[p];
+  /**
+   * Echo abziehen – je Frequenzband (Oktaven) und Abschnitt (0,25 s) geprüft. Abgelehnt wird nur, wo das
+   * geschätzte Echo dominiert (|E|² ≥ |X−E|²) und der Abzug trotzdem Energie hinzufügt (|X−E|² > |X|²):
+   * Dort ist die Schätzung nachweislich falsch (z. B. Handy bewegt). Ein Energietest in Bereichen mit
+   * eigenem Spiel wäre dagegen unzuverlässig: Spiel und Echo sind musikalisch verwandt und laufen oft
+   * phasengleich oder gegenphasig – dann sinkt die Energie beim Abzug nicht, obwohl er stimmt.
+   * Ergebnis: null (nichts Nennenswertes entfernt oder die Schätzung taugt nicht) oder { erle }.
+   */
+  function* subtractSteps(X, pos0, N, ech, sr) {
+    const len = X.length, F = pow2(0.02 * sr), Hs = F >> 1, p = fftPlan(F);
+    const win = new Float64Array(F);
+    for (let i = 0; i < F; i++) win[i] = Math.sqrt(0.5 - 0.5 * Math.cos((2 * Math.PI * i) / F));
+    const EDGES = [300, 600, 1200, 2400, 4800, 9600], NB = EDGES.length + 1, band = new Uint8Array(Hs + 1);
+    for (let k = 0; k <= Hs; k++) { const fq = (k * sr) / F; let b = 0; while (b < EDGES.length && fq >= EDGES[b]) b++; band[k] = b; }
+    const nf = Math.ceil(N / Hs) + 1, BF = Math.max(1, Math.round((0.25 * sr) / Hs)), NC = Math.ceil(nf / BF) * NB;
+    const A = new Float64Array(NC), B = new Float64Array(NC), C = new Float64Array(NC);
+    const re = new Float64Array(F), im = new Float64Array(F);
+    // Fenster f umfasst t = (f−1)·Hs … +F (außerhalb der Aufnahme 0)
+    const frame = (f, xr, er) => {
+      const s = (f - 1) * Hs;
+      for (let i = 0; i < F; i++) {
+        const t = s + i;
+        if (t >= 0 && t < N) {
+          const w = win[i];
+          if (xr) { let q = pos0 + t; if (q >= len) q -= len; xr[i] = X[q] * w; }
+          er[i] = ech[t] * w;
+        } else { if (xr) xr[i] = 0; er[i] = 0; }
+      }
     };
-    const frames = frameStarts(N, NF, NF >> 2, full, 600), nf = frames.length;
-    if (nf < 2) return null;
-    re = new Float64Array(NF); im = new Float64Array(NF);
-    const NBND = 8, band = new Uint8Array(HB + 1);
-    for (let k = 0; k <= HB; k++) {
-      const f = Math.max(100, (k * sr) / NF);
-      band[k] = Math.min(NBND - 1, Math.floor((Math.log(f / 100) / Math.log(sr / 200)) * NBND));
-    }
-    const load = (s0) => {
-      for (let i = 0; i < NF; i++) {
-        let t = s0 + i; while (t >= N) t -= N;
-        let p = pos0 + t; if (p >= len) p -= len;
-        const w = wf[i];
-        re[i] = X[p] * w; im[i] = rs(t) * w;
+    for (let f = 0; f < nf; f++) {
+      frame(f, re, im);
+      fft(re, im, p, false);
+      const o = ((f / BF) | 0) * NB;
+      for (let k = 1; k < Hs; k++) {
+        const nk = F - k;
+        const xr = 0.5 * (re[k] + re[nk]), xi = 0.5 * (im[k] - im[nk]);
+        const er = 0.5 * (im[k] + im[nk]), ei = 0.5 * (re[nk] - re[k]);
+        const yr = xr - er, yi = xi - ei, ay = yr * yr + yi * yi, ae = er * er + ei * ei, j = o + band[k];
+        A[j] += xr * xr + xi * xi; B[j] += ay; C[j] += ae;
       }
-      fft(re, im, pf, false);
-    };
-    let sxx, srr, sxr, sxi, wgt = null;
-    for (let pass = 0; pass < 2; pass++) {
-      if (pass === 1) {
-        // Rest je Block und Band mit der ersten Schätzung → Gewicht = Kehrwert (eigenes Spiel leise = verlässlich)
-        let mn = 0;
-        for (let k = 0; k <= HB; k++) mn += srr[k];
-        mn = 1e-3 * (mn / (HB + 1)) + 1e-30;
-        const hr = new Float64Array(HB + 1), hq = new Float64Array(HB + 1);
-        for (let k = 1; k < HB; k++) { hr[k] = sxr[k] / (srr[k] + mn); hq[k] = sxi[k] / (srr[k] + mn); }
-        const E = new Float64Array(nf * NBND);
-        for (let fi = 0; fi < nf; fi++) {
-          load(frames[fi]);
-          for (let k = 1; k < HB; k++) {
-            const nk = NF - k;
-            const xr = 0.5 * (re[k] + re[nk]), xi = 0.5 * (im[k] - im[nk]);
-            const rr = 0.5 * (im[k] + im[nk]), ri = 0.5 * (re[nk] - re[k]);
-            const er = xr - (hr[k] * rr - hq[k] * ri), ei = xi - (hr[k] * ri + hq[k] * rr);
-            E[fi * NBND + band[k]] += er * er + ei * ei;
-          }
-          if ((fi & 7) === 7) yield;
-        }
-        wgt = new Float64Array(nf * NBND);
-        const col = new Float64Array(nf);
-        for (let b = 0; b < NBND; b++) {
-          for (let fi = 0; fi < nf; fi++) col[fi] = E[fi * NBND + b];
-          col.sort();
-          const fl = 0.05 * col[nf >> 1] + 1e-30;
-          for (let fi = 0; fi < nf; fi++) wgt[fi * NBND + b] = 1 / (E[fi * NBND + b] + fl);
-        }
-      }
-      sxx = new Float64Array(HB + 1); srr = new Float64Array(HB + 1); sxr = new Float64Array(HB + 1); sxi = new Float64Array(HB + 1);
-      for (let fi = 0; fi < nf; fi++) {
-        load(frames[fi]);
-        for (let k = 0; k <= HB; k++) {
-          const nk = (NF - k) & (NF - 1);
-          const xr = 0.5 * (re[k] + re[nk]), xi = 0.5 * (im[k] - im[nk]);
-          const rr = 0.5 * (im[k] + im[nk]), ri = 0.5 * (re[nk] - re[k]);
-          const g = wgt ? wgt[fi * NBND + band[k]] : 1;
-          sxx[k] += g * (xr * xr + xi * xi); srr[k] += g * (rr * rr + ri * ri);
-          sxr[k] += g * (xr * rr + xi * ri); sxi[k] += g * (xi * rr - xr * ri);
-        }
-        if ((fi & 7) === 7) yield;
-      }
+      if ((f & 31) === 31) yield;
     }
-    let mean = 0;
-    for (let k = 0; k <= HB; k++) mean += srr[k];
-    mean /= HB + 1;
-    const eps = 1e-3 * mean + 1e-30, Keff = Math.max(1, nf);   // Schrumpfung: im Test über viele Signale am ausgewogensten
-    re.fill(0); im.fill(0);
-    for (let k = 1; k < HB; k++) {
-      // Kleinste-Quadrate-Schätzung je Frequenz, geschrumpft um ihre geschätzte Unsicherheit
-      const den = srr[k] + eps, hr = sxr[k] / den, hi = sxi[k] / den, h2 = hr * hr + hi * hi;
-      const res = Math.max(0, sxx[k] - (sxr[k] * sxr[k] + sxi[k] * sxi[k]) / den);
-      const w = h2 > 0 ? Math.max(0, 1 - res / (Keff * den * h2)) : 0;
-      re[k] = hr * w; im[k] = hi * w;
-      re[NF - k] = re[k]; im[NF - k] = -im[k];
+    const g = new Uint8Array(NC);
+    let ex = 0, ey = 0, dA = 0, dB = 0, all = 1;
+    for (let j = 0; j < NC; j++) {
+      g[j] = B[j] > A[j] && C[j] >= B[j] ? 0 : 1;
+      all &= g[j];
+      ex += A[j]; ey += g[j] ? B[j] : A[j];
+      if (C[j] >= 0.25 * A[j]) { dA += A[j]; dB += B[j]; }      // hier dominiert das (geschätzte) Echo
     }
-    fft(re, im, pf, true);
-    const NC = 2 * Lh, pc = fftPlan(NC), tp = Math.floor(0.75 * Lh);
-    const Hr = new Float64Array(NC), Hi = new Float64Array(NC);
-    for (let i = 0; i < Lh; i++) Hr[i] = (re[i] / NF) * (i < tp ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * (i - tp)) / (Lh - tp)));
-    fft(Hr, Hi, pc, false);
+    const erle = ey > 0 ? 10 * Math.log10(ex / ey) : 60;
+    if (!(erle >= 0.05)) return null;                              // nichts Nennenswertes zu entfernen
+    if (dA > 0 && !(dB < 0.8 * dA)) return null;                   // wo das Echo dominiert, hilft die Schätzung nicht
     yield;
+    if (!all) {
+      // Nur die angenommenen Bänder abziehen: E' = ISTFT(g·STFT(E)); je FFT zwei Fenster
+      const out = new Float32Array(N);
+      for (let f = 0; f < nf; f += 2) {
+        const f2 = f + 1 < nf;
+        frame(f, null, re);
+        if (f2) frame(f + 1, null, im); else im.fill(0);
+        fft(re, im, p, false);
+        const o1 = ((f / BF) | 0) * NB, o2 = (((f + 1) / BF) | 0) * NB;
+        for (let k = 0; k <= Hs; k++) {
+          const b = band[k], g1 = g[o1 + b], g2 = f2 ? g[o2 + b] : 0;
+          if (g1 === 1 && g2 === 1) continue;
+          const nk = (F - k) & (F - 1), zr = re[k], zi = im[k], wr = re[nk], wi = im[nk];
+          const e1r = 0.5 * (zr + wr), e1i = 0.5 * (zi - wi), e2r = 0.5 * (zi + wi), e2i = 0.5 * (wr - zr);
+          re[k] = g1 * e1r - g2 * e2i; im[k] = g1 * e1i + g2 * e2r;
+          if (nk !== k) { re[nk] = g1 * e1r + g2 * e2i; im[nk] = g2 * e2r - g1 * e1i; }
+        }
+        fft(re, im, p, true);
+        const s1 = (f - 1) * Hs, s2 = f * Hs;
+        for (let i = 0; i < F; i++) {
+          const w = win[i] / F, t1 = s1 + i, t2 = s2 + i;
+          if (t1 >= 0 && t1 < N) out[t1] += re[i] * w;
+          if (f2 && t2 >= 0 && t2 < N) out[t2] += im[i] * w;
+        }
+        if ((f & 31) === 30) yield;
+      }
+      ech = out;
+    }
+    for (let t = 0; t < N; t++) {
+      let q = pos0 + t; if (q >= len) q -= len;
+      X[q] -= ech[t];
+      if ((t & 65535) === 65535) yield;
+    }
+    return { erle };
+  }
 
-    // 3) Echo berechnen (Overlap-Save, zwei Blöcke je FFT)
-    re = new Float64Array(NC); im = new Float64Array(NC);
+  /** Je Block von W Samples: Rest² und Echo² summieren (Samples i0 … i1 des Fensters ab a). */
+  function blockSums(xw, e, a, W, i0, i1, s2, e2, cnt) {
+    for (let i = i0; i < i1; i++) {
+      const ev = e[i], v = xw[i] - ev, k = ((a + i) / W) | 0;
+      s2[k] += v * v; e2[k] += ev * ev; cnt[k]++;
+    }
+  }
+
+  /** Energie von Mikrofon und Wiedergabe je Block (Samples i0 … i1 des Fensters ab a; rw ab Versatz M). */
+  function blockEnergy(xw, rw, M, a, W, i0, i1, ex, er) {
+    for (let i = i0; i < i1; i++) {
+      const k = ((a + i) / W) | 0, x = xw[i], r = rw[i + M];
+      ex[k] += x * x; er[k] += r * r;
+    }
+  }
+
+  /** Summen x² und (x − e)² über Samples mit Blockgewicht ≥ 0,5 → out[0], out[1]. */
+  function scoreSums(xw, e, w, a, W, i0, i1, out) {
+    let ex = 0, ey = 0;
+    for (let i = i0; i < i1; i++) {
+      if (!(w[((a + i) / W) | 0] >= 0.5)) continue;
+      const v = xw[i], r = v - e[i];
+      ex += v * v; ey += r * r;
+    }
+    out[0] += ex; out[1] += ey;
+  }
+
+  /**
+   * Verzögerung (GCC-PHAT) und Weg Lautsprecher → Mikrofon (FIR, kleinste Quadrate, iterativ neu gewichtet)
+   * aus den Abschnitten segs schätzen. hasPre: Der erste Durchgang nutzt nur den Vorlauf (Abschnitte außer rec
+   * und rec vor rt0). score: zusätzlich die Unterdrückung in Blöcken ohne eigenes Spiel messen (erle, dB).
+   * Ergebnis: null oder { h, d, lag, sig, erle }; h beginnt bei Verzögerung d (Samples der Zeitachse).
+   */
+  function* fitSteps(segs, rec, rt0, hasPre, sr, score) {
+    // 1) Verzögerung
+    const g = yield* gccSteps(segs, sr);
+    if (!g || !(g.sig >= 7)) return null;                          // kein klares Echo (z. B. Kopfhörer)
+    const lag = g.lag, sig = g.sig;
+
+    // 2) Weg schätzen. Das Filter beginnt 1,5 ms vor dem Direktschall.
+    const Lh = Math.min(8192, pow2(0.17 * sr)), Lh0 = Math.min(Lh, pow2(0.04 * sr));
+    const d = lag - Math.round(0.0015 * sr);
+    const W = Math.max(256, Math.round(0.1 * sr));
+    const maxT = Math.round(TRAIN_S * sr);                         // Trainingsfenster je Abschnitt: die jüngsten 12 s
+    for (const sg of segs) {
+      sg.W = W;
+      sg.per = sg.circ && sg.n <= maxT;
+      sg.b = sg.n; sg.a = sg.per ? 0 : Math.max(0, sg.n - maxT);
+      const nb = Math.ceil(sg.n / W);
+      sg.w = new Float64Array(nb);
+      // Erster Durchgang: nur der Vorlauf (dort spielt man meist nicht); ohne Vorlauf alles
+      for (let k = 0; k < nb; k++) sg.w[k] = !hasPre || sg !== rec || (rt0 > 0 && (k + 1) * W <= rt0) ? 1 : 0;
+      let any = false;
+      for (let k = Math.floor(sg.a / W); k < nb; k++) if (sg.w[k] > 0) { any = true; break; }
+      sg.any = any;
+      const n = sg.b - sg.a;
+      sg.M = Lh;
+      sg.xw = new Float32Array(n); sg.cx(sg.xw, 0, sg.a, n);
+      sg.rw = new Float32Array(n + Lh); sg.cr(sg.rw, 0, sg.a - Lh - d, n + Lh);
+      // Blöcke mit (fast) stummem Mikrofon, während die Wiedergabe läuft (Mikrofon aus, Unterbrechung):
+      // zählen nie – sie würden das Filter Richtung null ziehen
+      const ex = new Float64Array(nb), er = new Float64Array(nb);
+      for (let i0 = 0; i0 < n; i0 += 65536) { blockEnergy(sg.xw, sg.rw, Lh, sg.a, W, i0, Math.min(n, i0 + 65536), ex, er); yield; }
+      sg.dead = new Uint8Array(nb);
+      for (let k = 0; k < nb; k++) if (er[k] > 0 && ex[k] < 1e-9 * er[k]) { sg.dead[k] = 1; sg.w[k] = 0; }
+      yield;
+    }
+    const uniform = () => { for (const sg of segs) for (let k = 0; k < sg.w.length; k++) sg.w[k] = sg.dead[k] ? 0 : 1; };
+    if (!segs.some((sg) => sg.any)) uniform();                    // Vorlauf liegt außerhalb des Fensters
+    let h = null;
+    const passes = [Lh0, Lh0, Lh];
+    for (let it = 0; it < passes.length; it++) {
+      const last = it === passes.length - 1;
+      const cr = yield* corrSteps(segs, passes[it]);
+      const hh = yield* levinsonSteps(cr.R, cr.C, 1e-4);
+      if (!hh) {
+        if (h) break;
+        if (it === 0 && hasPre && !segs.retried) { segs.retried = true; uniform(); it--; continue; } // Vorlauf ohne Wiedergabe
+        return null;
+      }
+      h = hh;
+      if (last) break;
+      // Rest je Block → Gewicht
+      const s2all = [], rall = [];
+      for (const sg of segs) {
+        const a = sg.a, n = sg.b - a, e = sg.e || (sg.e = new Float32Array(n)), xw = sg.xw, rw = sg.rw, M = sg.M;
+        yield* convSteps((dst, o, u, k) => dst.set(rw.subarray(u - a + M, u - a + M + k), o), h, a, sg.b, e);
+        const nb = sg.w.length, s2 = new Float64Array(nb), e2 = new Float64Array(nb), cnt = new Float64Array(nb);
+        for (let i0 = 0; i0 < n; i0 += 65536) { blockSums(xw, e, a, W, i0, Math.min(n, i0 + 65536), s2, e2, cnt); yield; }
+        for (let k = 0; k < nb; k++) {
+          if (cnt[k] > 0 && !sg.dead[k]) { s2[k] /= cnt[k]; e2[k] /= cnt[k]; s2all.push(s2[k]); } else { s2[k] = -1; e2[k] = 0; }
+        }
+        sg.s2 = s2; sg.e2 = e2;
+        yield;
+      }
+      if (!s2all.length) break;
+      // Ausreißer (eigenes Spiel): Rest weit über dem, was die Schätzung in reinen Echo-Blöcken übrig
+      // lässt (τ: 20. Perzentil von Rest/Echo). Solche Blöcke zählen kaum; alle anderen voll – also
+      // nicht nach Lautstärke gewichten, sonst passt das Filter vor allem auf leise Stellen.
+      let emx = 0;
+      for (const sg of segs) for (let k = 0; k < sg.w.length; k++) if (sg.s2[k] >= 0 && sg.e2[k] > emx) emx = sg.e2[k];
+      for (const sg of segs) for (let k = 0; k < sg.w.length; k++) if (sg.s2[k] >= 0 && sg.e2[k] > 1e-3 * emx) rall.push(sg.s2[k] / sg.e2[k]);
+      s2all.sort((u, v) => u - v);
+      rall.sort((u, v) => u - v);
+      const nfl = s2all[Math.floor(0.1 * (s2all.length - 1))] + 1e-20;
+      const tau = rall.length ? rall[Math.floor(0.2 * (rall.length - 1))] : 0;
+      for (const sg of segs) for (let k = 0; k < sg.w.length; k++) {
+        const v = sg.s2[k];
+        sg.w[k] = v >= 0 ? 1 / (1 + v / (4 * (tau * sg.e2[k] + nfl))) : 0;
+      }
+    }
+    let erle = null;
+    if (score) {
+      // Güte: Unterdrückung in den Blöcken, die die Schätzung als „ohne eigenes Spiel“ gewichtet hat
+      const sum = [0, 0];
+      for (const sg of segs) {
+        const a = sg.a, n = sg.b - a, e = sg.e || (sg.e = new Float32Array(n)), xw = sg.xw, rw = sg.rw, M = sg.M;
+        yield* convSteps((dst, o, u, k) => dst.set(rw.subarray(u - a + M, u - a + M + k), o), h, a, sg.b, e);
+        for (let i0 = 0; i0 < n; i0 += 65536) { scoreSums(xw, e, sg.w, a, W, i0, Math.min(n, i0 + 65536), sum); yield; }
+      }
+      const ex = sum[0], ey = sum[1];
+      erle = ey > 0 ? 10 * Math.log10(ex / ey) : ex > 0 ? 60 : 0;
+    }
+    for (const sg of segs) { sg.xw = null; sg.rw = null; sg.e = null; }
+    return { h, d, lag, sig, erle };
+  }
+
+  /**
+   * Echo der Wiedergabe aus einer neuen Schicht herausrechnen – als Generator, der in kleinen
+   * Portionen im Hauptthread läuft. m: { buf, ref, pos0, n, sr, xf, pm, pr, pc }: Kopien der Schicht
+   * und der während der Aufnahme mitgeschriebenen Wiedergabe (gleiche Positionen, gleiche Blenden),
+   * dazu der Vorlauf (pm, pr): Mikrofon und Wiedergabe der Sekunden vor der Aufnahme – darin klingt
+   * meist nur der Loop aus dem Lautsprecher. pc: Der Vorlauf endet genau am Aufnahmebeginn.
+   *   1. Verzögerung Wiedergabe → Mikrofon per GCC-PHAT. Ohne klares Echo bleibt alles unverändert.
+   *   2. Weg Lautsprecher → Raum → Mikrofon als FIR (bis ~170 ms, erfasst auch Nachhall) nach der
+   *      Methode der kleinsten Quadrate (Toeplitz, Levinson). Den Anfang macht der Vorlauf; danach
+   *      werden Abschnitte mit eigenem Spiel schrittweise herausgewichtet (iterativ neu gewichtet).
+   *   3. Echo = Wiedergabe ⊛ FIR, je Frequenzband und Abschnitt abziehen (subtractSteps).
+   * Ergebnis: null oder { buf, q, erle, lag, sig, h, d }. buf ist die bereinigte Schicht (m.buf,
+   * in place), q die Echo-Kopplung in der Messgröße der Klangerkennung (−1 = unbekannt), h/d der
+   * geschätzte Weg (Filter ab Verzögerung d, in Samples relativ zur Zeitachse der Aufnahme).
+   */
+  function* echoSteps(m) {
+    const sr = +m.sr, X = m.buf, RF = m.ref;
+    if (!(X instanceof Float32Array) || !(RF instanceof Float32Array) || RF.length !== X.length || !(sr >= 8000)) return null;
+    const len = X.length, N = Math.min(len, Math.max(0, Math.floor(+m.n) || 0));
+    if (N < Math.round(0.75 * sr)) return null;                   // zu kurz für eine verlässliche Schätzung
+    const full = N >= len, pos0 = mod(Math.floor(+m.pos0) || 0, len);
+    const PM = m.pm instanceof Float32Array && m.pr instanceof Float32Array && m.pm.length === m.pr.length && m.pm.length >= sr ? m.pm : null;
+    const PR = PM ? m.pr : null, P = PM ? PM.length : 0;
+
+    // Abschnitte: Vorlauf (linear) und Aufnahme (zyklisch, wenn eine ganze Runde aufgenommen wurde).
+    // Schließt der Vorlauf nahtlos an eine kürzere Aufnahme an, bilden beide einen Abschnitt.
+    const segs = [];
+    let rec, rt0 = 0;                                              // Aufnahme beginnt im Abschnitt rec bei t = rt0
+    let cs = null, c0 = 0;                                         // Abschnitt für die Echo-Berechnung, falls nicht rec
+    const preSeg = () => segment(P, false, [{ s: 0, n: P, src: PM, off: 0 }], [{ s: 0, n: P, src: PR, off: 0 }]);
+    if (full) {
+      rec = segment(len, true, [{ s: 0, n: len, src: X, off: pos0 }], [{ s: 0, n: len, src: RF, off: pos0 }]);
+      if (PM) segs.push(preSeg());
+      segs.push(rec);
+    } else if (PM && m.pc === true) {
+      const both = segment(P + N, false, [{ s: 0, n: P, src: PM, off: 0 }, { s: P, n: N, src: X, off: pos0 }],
+        [{ s: 0, n: P, src: PR, off: 0 }, { s: P, n: N, src: RF, off: pos0 }]);
+      if (P + N <= Math.round(TRAIN_S * sr)) { rt0 = P; rec = both; segs.push(rec); }
+      else {
+        // Lange Aufnahme: Im gemeinsamen Abschnitt fiele der Vorlauf aus dem Trainingsfenster – also getrennt
+        // schätzen, das Echo aber über den gemeinsamen Abschnitt berechnen (der Anfang braucht die Wiedergabe davor)
+        segs.push(preSeg());
+        rec = segment(N, false, [{ s: 0, n: N, src: X, off: pos0 }], [{ s: 0, n: N, src: RF, off: pos0 }]);
+        segs.push(rec);
+        cs = both; c0 = P;
+      }
+    } else {
+      if (PM) segs.push(preSeg());
+      rec = segment(N, false, [{ s: 0, n: N, src: X, off: pos0 }], [{ s: 0, n: N, src: RF, off: pos0 }]);
+      segs.push(rec);
+    }
+
+    // 1) + 2) Verzögerung und Weg
+    const fit = yield* fitSteps(segs, rec, rt0, P >= sr, sr, false);
+    if (!fit) return null;
+    const h = fit.h, d = fit.d, lag = fit.lag, sig = fit.sig;
+
+    // 3) Echo der Aufnahme berechnen
     const ech = new Float32Array(N);
-    for (let t0 = 0, nb = 0; t0 < N; t0 += 2 * Lh, nb++) {
-      for (let i = 0; i < NC; i++) { re[i] = rs(t0 - Lh + i); im[i] = rs(t0 + i); }
-      fft(re, im, pc, false);
-      for (let k = 0; k < NC; k++) {
-        const a = re[k], b = im[k];
-        re[k] = a * Hr[k] - b * Hi[k]; im[k] = a * Hi[k] + b * Hr[k];
-      }
-      fft(re, im, pc, true);
-      for (let i = 0; i < Lh; i++) {
-        const ta = t0 + i, tb = t0 + Lh + i;
-        if (ta < N) ech[ta] = re[Lh + i] / NC;
-        if (tb < N) ech[tb] = im[Lh + i] / NC;
-      }
-      if ((nb & 7) === 7) yield;
-    }
+    if (!cs) { cs = rec; c0 = rt0; }
+    yield* convSteps((dst, o, u, k) => cs.cr(dst, o, u - d, k), h, c0, c0 + N, ech);
     if (!full) {
       // Die Aufnahme ist an ihren Rändern ein- und ausgeblendet – das Echo darin ebenso. Ohne diese
       // Blende würde bei ungenauer Latenz am Rand ungeblendetes Echo abgezogen (Knacks).
@@ -2513,36 +3142,25 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       for (let t = 0; t < XF && t < N; t++) { ech[t] *= t / XF; ech[N - 1 - t] *= (t + 1) / XF; }
     }
 
-    // 4) Nur abziehen, wo es hilft (Abschnitte à 0,25 s); sonst bleibt die Schicht unverändert
-    const S = Math.max(256, Math.round(0.25 * sr)), ns = Math.ceil(N / S), keep = new Uint8Array(ns);
-    let ex = 0, ey = 0;
-    for (let g = 0; g < ns; g++) {
-      let a = 0, b = 0;
-      const e = Math.min(N, (g + 1) * S);
-      for (let t = g * S; t < e; t++) {
-        let p = pos0 + t; if (p >= len) p -= len;
-        const v = X[p], y = v - ech[t];
-        a += v * v; b += y * y;
-      }
-      ex += a;
-      if (b <= a) { keep[g] = 1; ey += b; } else ey += a;
-      if ((g & 3) === 3) yield;
-    }
-    const erle = ey > 0 ? 10 * Math.log10(ex / ey) : 60;
-    if (!(erle >= 0.05)) return null;                              // nichts Nennenswertes zu entfernen
-    yield;
-    const RM = Math.max(1, Math.round(0.005 * sr));
-    const kAt = (g) => (g < 0 ? keep[full ? ns - 1 : 0] : g >= ns ? keep[full ? 0 : ns - 1] : keep[g]);
-    for (let t = 0; t < N; t++) {
-      const g = (t / S) | 0, off = t - g * S, k = keep[g];
-      let w = k;
-      if (off < RM) { const kp = kAt(g - 1); if (kp !== k) w = kp + (k - kp) * (0.5 + off / (2 * RM)); }
-      else { const to = Math.min(N, (g + 1) * S) - t; if (to <= RM) { const kn = kAt(g + 1); if (kn !== k) w = k + (kn - k) * (0.5 - to / (2 * RM)); } }
-      if (w > 0) { let p = pos0 + t; if (p >= len) p -= len; X[p] -= w * ech[t]; }
-      if ((t & 65535) === 65535) yield;
-    }
+    // 4) Abziehen (je Band und Abschnitt geprüft); sonst bleibt die Schicht unverändert
+    const sub = yield* subtractSteps(X, pos0, N, ech, sr);
+    if (!sub) return null;
     const q = yield* echoQ(ech, RF, pos0, N, full, Math.round(0.008 * sr) - lag, sr);
-    return { buf: X, q, erle, lag, sig };
+    return { buf: X, q, erle: sub.erle, lag, sig, h: Float32Array.from(h), d };
+  }
+
+  /**
+   * Weg Lautsprecher → Mikrofon nur aus einem Schnappschuss der Wiedergabe schätzen – für die Klangerkennung,
+   * solange es noch keine Echo-Analyse einer Schicht gibt. m: { pm, pr, sr }: Mikrofon und Wiedergabe auf
+   * derselben Zeitachse. Ergebnis: null oder { h, d, lag, sig, erle } (erle: Unterdrückung ohne eigenes Spiel).
+   */
+  function* firSteps(m) {
+    const sr = +m.sr, PM = m.pm, PR = m.pr;
+    if (!(PM instanceof Float32Array) || !(PR instanceof Float32Array) || PM.length !== PR.length || !(sr >= 8000) || PM.length < 2 * sr) return null;
+    const P = PM.length, sg = segment(P, false, [{ s: 0, n: P, src: PM, off: 0 }], [{ s: 0, n: P, src: PR, off: 0 }]);
+    const fit = yield* fitSteps([sg], sg, 0, false, sr, true);
+    if (!fit || !(fit.erle >= 6)) return null;                     // taugt nicht als Vorhersage
+    return { h: Float32Array.from(fit.h), d: fit.d, lag: fit.lag, sig: fit.sig, erle: fit.erle };
   }
 
   /** Kopplung des geschätzten Echos in der Messgröße der Klangerkennung (99. Perzentil). */
@@ -2573,7 +3191,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   }
 
   G.LoopCore = LoopCore;
-  G.LoopTools = { Limiter, analyzeCalib, calibAnalyze, renderMix, encodeWav, echoSteps, fft, fftPlan, BINS, VMAX };
+  G.LoopTools = { Limiter, analyzeCalib, calibAnalyze, renderMix, encodeWav, echoSteps, firSteps, fft, fftPlan, BINS, VMAX };
 
   // ───────────────────────── AudioWorklet-Registrierung ─────────────────────────
   if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 'function') {
@@ -2602,7 +3220,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.e0d1c79';
+  const VERSION = '1.0.64593b7';
   const Tools = window.LoopTools;
   // Android-App (APK): Die Hülle stellt Speichern, Teilen und „Bildschirm anlassen“ bereit. Diese
   // Schnittstelle ist nur für die mitgelieferte Seite erreichbar; die App hat keinen Netzzugang.
@@ -2629,7 +3247,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (typeof v.rtlMs === 'number' && v.rtlMs >= 0 && v.rtlMs <= 600) d.rtlMs = Math.round(v.rtlMs);
     d.calibrated = v.calibrated === true && d.rtlMs !== null;
     d.calSrc = d.calibrated ? (v.calSrc === 'auto' ? 'auto' : 'mess') : '';
-    if (typeof v.inGainDb === 'number' && v.inGainDb >= -12 && v.inGainDb <= 24) d.inGainDb = Math.round(v.inGainDb);
+    if (typeof v.inGainDb === 'number' && v.inGainDb >= -24 && v.inGainDb <= 24) d.inGainDb = Math.round(v.inGainDb);
     // Ältere Fassungen empfahlen die Browser-Echo-Unterdrückung für Lautsprecher. Sie stört aber Messung
     // und Musik; das Echo rechnet die App inzwischen selbst heraus. Deshalb einmalig ausschalten.
     d.aec = v.aec === true && v.sv >= 2;
@@ -2852,14 +3470,18 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       case 'calibP': onCalibProgress(m); break;
       case 'export': onExport(m); break;
       case 'echo': onEcho(m); break;
+      case 'esnap': onEcho(m); break;
     }
   }
 
   // ───────────── Lautsprecher-Echo herausrechnen ─────────────
   // Läuft nach jeder Aufnahme in kleinen Portionen (≤ 8 ms), damit die Oberfläche flüssig bleibt.
+  // Dazu Schnappschüsse der Wiedergabe ('esnap'): Daraus lernt die Klangerkennung den Weg Lautsprecher →
+  // Mikrofon, um das Echo vorherzusagen und nur auf neuen Klang zu starten.
   const EQ = { list: [], busy: false, told: false };
   function onEcho(m) {
     if (!S.echoFix) return;
+    if (m.type === 'esnap') EQ.list = EQ.list.filter((x) => x.type !== 'esnap');   // nur der jüngste zählt
     EQ.list.push(m);
     if (!EQ.busy) nextEcho();
   }
@@ -2867,20 +3489,29 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const m = EQ.list.shift();
     EQ.busy = !!m;
     if (!m) return;
+    const snap = m.type === 'esnap';
     let it;
-    try { it = Tools.echoSteps(m); } catch (e) { setTimeout(nextEcho, 0); return; }
+    try { it = snap ? Tools.firSteps(m) : Tools.echoSteps(m); } catch (e) { setTimeout(nextEcho, 0); return; }
     const step = () => {
       const t0 = performance.now();
       try {
         for (;;) {
           const r = it.next();
-          if (r.done) { doneEcho(m, r.value); return; }
+          if (r.done) { if (snap) doneSnap(m, r.value); else doneEcho(m, r.value); return; }
           if (performance.now() - t0 > 8) break;
         }
       } catch (e) { setTimeout(nextEcho, 0); return; }
       setTimeout(step, 0);
     };
     setTimeout(step, 0);
+  }
+  /** Filter aus einem Schnappschuss an die Klangerkennung (ohne Ergebnis: h = null, später neuer Versuch). */
+  function doneSnap(m, res) {
+    if (E.port) {
+      if (res && res.h) post({ type: 'efir', h: res.h, d: res.d, rtl: m.rtl, ig: m.ig, mix: m.mix, len: m.len, erle: res.erle }, [res.h.buffer]);
+      else post({ type: 'efir', h: null, mix: m.mix });
+    }
+    setTimeout(nextEcho, 0);
   }
   function doneEcho(m, res) {
     if (res && res.buf && S.echoFix && E.port) {
@@ -2894,6 +3525,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       }
       if (res.q >= 0) post({ type: 'echoInfo', q: res.q, ig: m.ig, lag, rtl: m.rtl });
       post({ type: 'echoFix', t: m.t, id: m.id, ver: m.ver, buf: res.buf }, [res.buf.buffer]);
+      if (res.h) post({ type: 'efir', h: res.h, d: res.d, rtl: m.rtl, ig: m.ig }, [res.h.buffer]);  // für die Klangerkennung
       // Bestätigen – aber nie eine andere Meldung (z. B. „Rückgängig“) verdrängen
       if ($('#toast').hidden) {
         if (tuned) showToast('Timing automatisch eingemessen: ' + tuned + ' ms. Die neue Schicht sitzt jetzt im Takt.');
@@ -3318,9 +3950,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (m.c > 0 && E.micOn) {
       MT.clipT = now;
       const recording = ST.open && ST.open.k;
-      if (recording && now - MT.warnT > 15000 && S.inGainDb > -12) {
+      if (recording && now - MT.warnT > 15000 && S.inGainDb > -24) {
         MT.warnT = now;
-        showToast('Eingang übersteuert.', 'Leiser stellen', () => { S.inGainDb = clamp(S.inGainDb - 6, -12, 24); applyGain(); saveSettings(); });
+        showToast('Eingang übersteuert.', 'Leiser stellen', () => { S.inGainDb = clamp(S.inGainDb - 6, -24, 24); applyGain(); saveSettings(); });
       }
     }
     if (E.probe) { E.probe.beats++; if (m.r > E.probe.max) E.probe.max = m.r; if (m.r >= 0.98) E.probe.clip = true; } // Rohpegel vor der Verstärkung
@@ -3491,7 +4123,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (p.cancel) { ui.say('Abgebrochen. Der bisherige Pegel bleibt: ' + dbText(S.inGainDb) + '.'); return { ok: false, why: 'cancel' }; }
     if (p.beats < 10) { ui.say('Der Ton war pausiert, deshalb ließ sich nichts messen. Bitte erneut versuchen.', 'warn'); return { ok: false, why: 'paused' }; }
     if (p.max < 0.003) { ui.say('Kein Signal erkannt. Ist das Mikrofon frei und nah genug an der Klangquelle?', 'warn'); return { ok: false, why: 'silent' }; }
-    S.inGainDb = clamp(Math.round(20 * Math.log10(0.5 / p.max)), -12, 24);
+    S.inGainDb = clamp(Math.round(20 * Math.log10(0.5 / p.max)), -24, 24);
     saveSettings();
     applyGain();
     if (p.clip) {
