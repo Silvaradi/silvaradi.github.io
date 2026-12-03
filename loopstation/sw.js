@@ -6,16 +6,20 @@
  *
  * Aktualität: Die Seite selbst kommt online immer frisch aus dem Netz (höchstens 4 s warten),
  * nur ohne Netz aus dem Speicher. So ist eine neue Version beim nächsten Öffnen sofort da.
+ * Seiten ab Version 1.0.eec095c melden sich bei einem Wechsel des Service Workers und bieten
+ * dann selbst „Neu laden“ an. Ältere Seiten können das nicht: Sind sie gerade sichtbar, werden
+ * sie nach der Übernahme einmal neu geladen.
  */
 'use strict';
-const VERSION = '1.0.eec095c';
+const VERSION = '1.0.4833146';
 const SCOPE = new URL(self.registration.scope).pathname;
 const PREFIX = 'loopstation@' + SCOPE + '@';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' – am Browser-Zwischenspeicher vorbei, damit keine alte Datei unter der neuen Version landet
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -25,12 +29,28 @@ self.addEventListener('activate', (e) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter(stale).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then((list) => { const ids = list.map((c) => c.id); setTimeout(() => refreshOld(ids), 2500); })
   );
 });
 
+// Seiten, die sich gemeldet haben, entscheiden selbst über das Neuladen (nie mitten in einer Aufnahme)
+const known = new Set();
+
+/** Übernommene, sichtbare Seiten ohne Meldung sind ältere Fassungen: einmal neu laden. */
+async function refreshOld(ids) {
+  const list = await self.clients.matchAll({ type: 'window' });
+  for (const c of list) {
+    if (!ids.includes(c.id) || known.has(c.id) || c.visibilityState !== 'visible' || typeof c.navigate !== 'function') continue;
+    c.navigate(c.url).catch(() => { /* nicht möglich: dann beim nächsten Öffnen */ });
+  }
+}
+
 // Die geöffnete Seite fragt nach der Version, um gegebenenfalls „Neu laden“ anzubieten
 self.addEventListener('message', (e) => {
-  if (e.data === 'version' && e.source) e.source.postMessage({ type: 'version', version: VERSION });
+  if (!e.source) return;
+  if (e.source.id) known.add(e.source.id);
+  if (e.data === 'version') e.source.postMessage({ type: 'version', version: VERSION });
 });
 
 const offline = () => new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

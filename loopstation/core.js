@@ -337,7 +337,8 @@
           if (m.q >= 0 && m.q < 1e6 && m.ig > 0) this.cFir = m.q / (m.ig * m.ig);
           if (Number.isFinite(+m.lag) && Number.isFinite(+m.rtl)) this.eT = Math.round(+m.lag + +m.rtl - this.lim.D);
           break;
-        case 'calib': this.calibStart(); break;
+        case 'calib': this.calibStart(m.id); break;
+        case 'calibStop': this.calibStop(m.id); break;
         case 'export': this.exportData(); break;
         case 'state': this.emitState(); break;
       }
@@ -1262,8 +1263,7 @@
      * mancher Handys sie nicht wie einen Klick entfernt, und ergeben trotzdem eine scharfe
      * Zeitmarke. Abstand 0,8 s: Auch Verzögerungen bis 0,6 s (Bluetooth) bleiben eindeutig.
      */
-    calibStart() {
-      if (this.calib) return;
+    calibStart(id) {
       const sr = this.sr, m = Math.round(0.12 * sr), f0 = 200, f1 = Math.min(10000, 0.45 * sr), T = m / sr;
       const chirp = new Float32Array(m), kl = Math.log(f1 / f0), fade = Math.round(0.005 * sr);
       for (let i = 0; i < m; i++) {
@@ -1276,7 +1276,18 @@
       const N = 5, gap = Math.round(0.8 * sr), pre = Math.round(0.2 * sr), start = this.f + Math.round(0.4 * sr);
       const emits = [];
       for (let k = 0; k < N; k++) emits.push(start + k * gap);
-      this.calib = { chirp, emits, from: start - pre, end: emits[N - 1] + gap };
+      // Eine neue Messung ersetzt eine ältere: Ergebnisse tragen die Kennung ihrer Anfrage.
+      this.calib = { id: id == null ? 0 : id, chirp, emits, from: start - pre, end: emits[N - 1] + gap, stop: false };
+    }
+
+    /** Messung abbrechen: Ein gerade klingender Gleitton läuft aus (kein Knacken), die übrigen entfallen. */
+    calibStop(id) {
+      const c = this.calib;
+      if (!c || (id != null && c.id !== id)) return;
+      const m = c.chirp.length, f = this.f;
+      c.emits = c.emits.filter((e) => e < f && e + m > f);
+      c.end = c.emits.length ? c.emits[0] + m : f;
+      c.stop = true;
     }
 
     runCalib(mix, f, n) {
@@ -1284,14 +1295,16 @@
       for (let k = 0; k < c.emits.length; k++) {
         const e = c.emits[k];
         if (e >= fe || e + m <= f) continue;
+        if (!c.stop && e >= f) this.post({ type: 'calibP', id: c.id, k: k + 1, n: c.emits.length }); // Fortschritt
         const a = Math.max(f, e), b = Math.min(fe, e + m);
         for (let x = a; x < b; x++) mix[x - f] += c.chirp[x - e];
       }
       if (fe >= c.end) {
+        this.calib = null;
+        if (c.stop) return;
         const s = c.from, len = c.end - s, data = new Float32Array(len), HM = this.HM;
         for (let i = 0; i < len; i++) data[i] = this.hist[(s + i) & HM];
-        this.calib = null;
-        this.post({ type: 'calib', data, emits: c.emits.map((e) => e - s), chirp: c.chirp, sr: this.sr }, [data.buffer]);
+        this.post({ type: 'calib', id: c.id, data, emits: c.emits.map((e) => e - s), chirp: c.chirp, sr: this.sr }, [data.buffer]);
       }
     }
 

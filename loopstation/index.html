@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bKpvxMN1n5Mg/EPJsPbA0lc83egQ5p0KqCphwiMaHVc=' 'sha256-88KZOWVqVVnUdu4yqrTC+UsbOyTxgy8pQhhwV9DCKBU=' 'self' blob:; style-src 'sha256-Sha0bPkfYkWTQh4+0SS1nBEk1TsBEXO7idzgjgsGeSs='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rm/wUXOPW3FYtIkFZvSGnaZ5/LT0MdDKoj5f8uguxeg=' 'sha256-r8PpFQrvwyRLZVTFTMVHdhsbzRoPV9e5/vnh17kJmHI=' 'self' blob:; style-src 'sha256-IpsYYuVMGZoA0prdTWe7pMtV72apjzVgfs6lg1++Rgw='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -371,12 +371,16 @@ input[type="range"]:disabled { opacity: .35; }
 .intro-tip { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: var(--ink-3); }
 .intro-tip svg { width: 18px; height: 18px; flex: none; }
 
-.resume {
-  position: fixed; inset: 0; z-index: 35;
-  display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+/* Ton pausiert: Dialog in der obersten Ebene – liegt auch über offenen Einstellungen */
+dialog.resume {
+  position: fixed; inset: 0; z-index: 50;
+  width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0;
+  padding: 24px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--bg) 94%, transparent); color: var(--ink);
 }
-.resume p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+dialog.resume[open] { display: grid; place-content: center; justify-items: center; gap: 12px; }
+dialog.resume::backdrop { background: transparent; }
+.resume p { margin: 0; max-width: 34ch; text-align: center; color: var(--ink-2); font-size: 14.5px; }
 
 /* ───────────── Buttons ───────────── */
 .btn {
@@ -787,10 +791,10 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   </div>
 </section>
 
-<div class="resume" id="resume" hidden>
+<dialog class="resume" id="dlg-resume" aria-describedby="resume-msg">
   <button class="btn primary big" id="btn-resume" type="button"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Tippen zum Fortsetzen</span></button>
-  <p>Der Browser hat den Ton pausiert.</p>
-</div>
+  <p id="resume-msg">Der Browser hat den Ton pausiert.</p>
+</dialog>
 
 <dialog class="sheet" id="dlg-settings" aria-labelledby="set-title">
   <div class="sheet-in">
@@ -1277,7 +1281,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
           if (m.q >= 0 && m.q < 1e6 && m.ig > 0) this.cFir = m.q / (m.ig * m.ig);
           if (Number.isFinite(+m.lag) && Number.isFinite(+m.rtl)) this.eT = Math.round(+m.lag + +m.rtl - this.lim.D);
           break;
-        case 'calib': this.calibStart(); break;
+        case 'calib': this.calibStart(m.id); break;
+        case 'calibStop': this.calibStop(m.id); break;
         case 'export': this.exportData(); break;
         case 'state': this.emitState(); break;
       }
@@ -2202,8 +2207,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
      * mancher Handys sie nicht wie einen Klick entfernt, und ergeben trotzdem eine scharfe
      * Zeitmarke. Abstand 0,8 s: Auch Verzögerungen bis 0,6 s (Bluetooth) bleiben eindeutig.
      */
-    calibStart() {
-      if (this.calib) return;
+    calibStart(id) {
       const sr = this.sr, m = Math.round(0.12 * sr), f0 = 200, f1 = Math.min(10000, 0.45 * sr), T = m / sr;
       const chirp = new Float32Array(m), kl = Math.log(f1 / f0), fade = Math.round(0.005 * sr);
       for (let i = 0; i < m; i++) {
@@ -2216,7 +2220,18 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       const N = 5, gap = Math.round(0.8 * sr), pre = Math.round(0.2 * sr), start = this.f + Math.round(0.4 * sr);
       const emits = [];
       for (let k = 0; k < N; k++) emits.push(start + k * gap);
-      this.calib = { chirp, emits, from: start - pre, end: emits[N - 1] + gap };
+      // Eine neue Messung ersetzt eine ältere: Ergebnisse tragen die Kennung ihrer Anfrage.
+      this.calib = { id: id == null ? 0 : id, chirp, emits, from: start - pre, end: emits[N - 1] + gap, stop: false };
+    }
+
+    /** Messung abbrechen: Ein gerade klingender Gleitton läuft aus (kein Knacken), die übrigen entfallen. */
+    calibStop(id) {
+      const c = this.calib;
+      if (!c || (id != null && c.id !== id)) return;
+      const m = c.chirp.length, f = this.f;
+      c.emits = c.emits.filter((e) => e < f && e + m > f);
+      c.end = c.emits.length ? c.emits[0] + m : f;
+      c.stop = true;
     }
 
     runCalib(mix, f, n) {
@@ -2224,14 +2239,16 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       for (let k = 0; k < c.emits.length; k++) {
         const e = c.emits[k];
         if (e >= fe || e + m <= f) continue;
+        if (!c.stop && e >= f) this.post({ type: 'calibP', id: c.id, k: k + 1, n: c.emits.length }); // Fortschritt
         const a = Math.max(f, e), b = Math.min(fe, e + m);
         for (let x = a; x < b; x++) mix[x - f] += c.chirp[x - e];
       }
       if (fe >= c.end) {
+        this.calib = null;
+        if (c.stop) return;
         const s = c.from, len = c.end - s, data = new Float32Array(len), HM = this.HM;
         for (let i = 0; i < len; i++) data[i] = this.hist[(s + i) & HM];
-        this.calib = null;
-        this.post({ type: 'calib', data, emits: c.emits.map((e) => e - s), chirp: c.chirp, sr: this.sr }, [data.buffer]);
+        this.post({ type: 'calib', id: c.id, data, emits: c.emits.map((e) => e - s), chirp: c.chirp, sr: this.sr }, [data.buffer]);
       }
     }
 
@@ -2705,7 +2722,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 (function () {
   'use strict';
 
-  const VERSION = '1.0.eec095c';
+  const VERSION = '1.0.4833146';
   const NT = 4;
   const RING_C = 2 * Math.PI * 46;
   const Tools = window.LoopTools;
@@ -2755,7 +2772,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   const E = {
     ctx: null, node: null, input: null, port: null, mode: '', sr: 48000, D: 96,
     stream: null, src: null, micOn: false, micWanted: false, deviceId: '', inLat: 0,
-    ready: false, calibrating: false, calibTimer: 0, calibRaw: false, probe: null, wake: null, wakeBusy: false, exportFile: null,
+    ready: false, calibrating: false, calibRaw: false, probe: null, wake: null, wakeBusy: false, exportFile: null,
+    beat: 0, beatSince: 0, micT: 0,
     micGen: 0, micPending: null, hideTimer: 0, swReg: null, updateOffered: false,
   };
   const emptyTrack = () => ({ s: 'empty', len: 0, mult: 1, muted: false, vol: 1, layers: [], undo: 0, redo: 0 });
@@ -2853,6 +2871,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     E.src = E.ctx.createMediaStreamSource(stream);
     if (E.input) E.src.connect(E.input);
     E.micOn = true;
+    E.micT = performance.now();
     E.micWanted = true;
     if (E.ready && S.rtlMs === null) applyLatency();
     return true;
@@ -2953,6 +2972,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       case 'm': onMeter(m); break;
       case 'event': onEvent(m.name, m.t); break;
       case 'calib': onCalib(m); break;
+      case 'calibP': onCalibProgress(m); break;
       case 'export': onExport(m); break;
       case 'echo': onEcho(m); break;
     }
@@ -3605,6 +3625,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 
   function onMeter(m) {
     const now = performance.now();
+    if (now - E.beat > 250) E.beatSince = now; // Pegelmeldungen kommen nur, solange der Audio-Thread rechnet
+    E.beat = now;
     MT.pk = m.i;
     if (m.i >= MT.hold || now - MT.holdT > 1500) { MT.hold = m.i; MT.holdT = now; }
     if (m.c > 0 && E.micOn) {
@@ -3772,54 +3794,122 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   }
 
   // ───────────── Latenz-Messung ─────────────
-  async function calibrate() {
-    if (E.calibrating || !E.ready || !audioReady()) return;
+  // Die Gleittöne entstehen im Audio-Thread; von dort kommen auch Fortschritt und Ergebnis.
+  // Gemessen wird erst, wenn der Ton nachweislich läuft. Pausiert der Browser den Ton, stockt
+  // der Audio-Thread oder geht die App in den Hintergrund, bricht die Messung sauber ab – auch
+  // im Audio-Thread, damit keine Gleittöne verspätet nachkommen.
+  const CAL = { id: 0, run: false, t0: 0, watch: 0 };
+  const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+
+  function calibUi(label, text) {
     const btn = $('#btn-calib'), msg = $('#calib-msg');
-    if (!E.micOn && !(await reopenMic())) return;
+    btn.disabled = true;
+    $('span', btn).textContent = label;
+    msg.className = 'hint';
+    if (text) msg.textContent = text;
+  }
+
+  /** Läuft der Ton stabil (Audio-Thread rechnet, Mikrofon schon kurz offen)? Wartet höchstens ms. */
+  async function audioSettled(id, ms) {
+    const until = performance.now() + ms;
+    for (;;) {
+      if (id !== CAL.id || !E.calibrating) return false;
+      const now = performance.now();
+      if (E.ctx.state === 'running' && now - E.beat < 250 && now - E.beatSince >= 300 && now - E.micT >= 300) return true;
+      if (now >= until) return false;
+      await sleep(40);
+    }
+  }
+
+  async function calibrate() {
+    if (E.calibrating || !E.ready) return;
+    if (E.ctx.state !== 'running') E.ctx.resume().then(updateResume, updateResume); // noch innerhalb der Nutzergeste
+    const id = ++CAL.id;
+    E.calibrating = true;
+    CAL.run = false;
+    calibUi('Bereite vor …', 'Gleich kommen fünf kurze Gleittöne. Bitte dann still sein.');
+    render();
     if (ST.playing || ST.open) post({ type: 'stop', x: timelineAt(performance.now()) });
     if (monitorOn) post({ type: 'config', monitor: false });
-    E.calibrating = true;
-    btn.disabled = true;
-    $('span', btn).textContent = 'Misst … bitte still sein';
-    msg.className = 'hint';
-    msg.textContent = 'Fünf kurze Gleittöne werden abgespielt und wieder aufgenommen.';
-    render();
+    if (!E.micOn && !(await reopenMic())) { calibEnd(id, { why: 'nomic' }); return; }
     // Die Echo-Unterdrückung des Browsers würde die Testtöne aus dem Mikrofon entfernen
-    if (S.aec) {
+    if (S.aec && id === CAL.id && E.calibrating) {
       E.calibRaw = true;
       try { await openMic(true); } catch (e) { await reopenMic(); }
     }
-    if (!E.calibrating) return;
-    post({ type: 'calib' });
-    E.calibTimer = setTimeout(() => finishCalib(null, E.sr), 12000);
+    if (id !== CAL.id || !E.calibrating) return;
+    // Nach einer Pause oder einem Mikrofonwechsel braucht der Ton einen Moment, bis er stabil läuft
+    if (!(await audioSettled(id, 4000))) {
+      const st = E.ctx.state;
+      calibEnd(id, { why: !E.micOn ? 'nomic' : st === 'interrupted' ? 'interrupted' : st !== 'running' ? 'paused' : 'stalled' });
+      return;
+    }
+    const tr = E.stream && E.stream.getAudioTracks()[0];
+    if (tr && tr.muted) { calibEnd(id, { why: 'muted' }); return; }
+    CAL.run = true;
+    CAL.t0 = performance.now();
+    post({ type: 'calib', id });
+    calibUi('Misst … bitte still sein', 'Fünf kurze Gleittöne werden abgespielt und wieder aufgenommen.');
+    clearInterval(CAL.watch);
+    CAL.watch = setInterval(() => calibWatch(id), 200);
+  }
+
+  /** Wächter: Die ganze Messung dauert etwa 4,5 s; der Audio-Thread meldet sich laufend. */
+  function calibWatch(id) {
+    if (id !== CAL.id || !CAL.run) return;
+    const st = E.ctx.state, now = performance.now();
+    if (st !== 'running') calibEnd(id, { why: st === 'interrupted' ? 'interrupted' : 'paused' });
+    else if (now - E.beat > 1500 || now - CAL.t0 > 10000) calibEnd(id, { why: 'stalled' });
+  }
+
+  function onCalibProgress(m) {
+    if (m.id !== CAL.id || !CAL.run) return;
+    $('span', $('#btn-calib')).textContent = 'Misst … Ton ' + m.k + ' von ' + m.n;
   }
 
   function onCalib(m) {
-    clearTimeout(E.calibTimer);
-    setTimeout(() => finishCalib(Tools.calibAnalyze(m.data, m.emits, m.chirp, m.sr), m.sr), 30);
+    if (m.id !== CAL.id || !CAL.run) return;
+    CAL.run = false;
+    clearInterval(CAL.watch);
+    $('span', $('#btn-calib')).textContent = 'Werte aus …';
+    setTimeout(() => calibEnd(m.id, Tools.calibAnalyze(m.data, m.emits, m.chirp, m.sr), m.sr), 30);
   }
 
   const CALIB_WHY = {
     silent: 'Das Mikrofon hat die Testtöne nicht gehört. Stell die Medien-Lautstärke höher, nimm Kopfhörer ab und miss erneut.',
+    nosignal: 'Das Mikrofon liefert gar kein Signal. Ist es in den Schnelleinstellungen gesperrt oder benutzt gerade eine andere App (z.\u202fB. ein Anruf) das Mikrofon?',
     unclear: 'Die Testtöne kamen zu leise oder zu verhallt an. Etwas lauter stellen, das Handy frei hinlegen, kurz still sein und erneut messen.',
     unstable: 'Die Messwerte schwanken zu stark. Bitte erneut messen.',
+    paused: 'Der Browser hat den Ton pausiert, deshalb wurde die Messung abgebrochen. Tippe auf „Fortsetzen“ und miss dann erneut.',
+    interrupted: 'Der Ton ist gerade vom System unterbrochen, zum Beispiel durch einen Anruf oder eine andere App. Sobald er wieder frei ist, erneut messen.',
+    stalled: 'Der Ton stockt gerade, deshalb wurde die Messung abgebrochen. Bitte erneut messen. Hilft das nicht, die Seite neu laden.',
+    hidden: 'Die Messung wurde abgebrochen, weil die App in den Hintergrund ging. Bitte erneut messen.',
+    nomic: 'Das Mikrofon ist nicht verfügbar. Bitte den Mikrofonzugriff erlauben und erneut messen.',
+    muted: 'Das Mikrofon ist gerade vom System stummgeschaltet, zum Beispiel durch einen Anruf, eine andere App oder die Mikrofon-Sperre in den Schnelleinstellungen.',
   };
 
-  function finishCalib(res, sr) {
-    if (!E.calibrating) return;
-    clearTimeout(E.calibTimer);
+  /** Messung beenden – mit Ergebnis (res.lag) oder Grund (res.why). */
+  function calibEnd(id, res, sr) {
+    if (id !== CAL.id || !E.calibrating) return;
+    post({ type: 'calibStop', id }); // falls der Audio-Thread noch misst: aufhören
+    CAL.run = false;
+    clearInterval(CAL.watch);
     E.calibrating = false;
     if (E.calibRaw) { E.calibRaw = false; restartMic(); }
     if (monitorOn) post({ type: 'config', monitor: true });
     const btn = $('#btn-calib'), msg = $('#calib-msg');
     btn.disabled = false;
     $('span', btn).textContent = 'Automatisch messen';
+    let toast = '';
     if (!res || res.lag == null) {
-      const db = (v) => (v > 1e-6 ? Math.round(20 * Math.log10(v)) : -120) + '\u202fdB';
-      msg.textContent = (res ? CALIB_WHY[res.why] || CALIB_WHY.unclear : 'Die Messung wurde unterbrochen. Bitte erneut messen.') +
-        ' Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Schicht dazu spielst.' +
-        (res ? ` (Messwerte: Töne ${db(res.level)}, Ruhe ${db(res.noise)}, erkannt ${res.found || 0} von 5)` : '');
+      const measured = !!res && res.level != null;
+      const why = !res ? 'stalled' : measured && res.why === 'silent' && res.level < 3e-5 ? 'nosignal' : res.why;
+      const db = (v) => String(v > 1e-6 ? Math.round(20 * Math.log10(v)) : -120).replace('-', '\u2212') + '\u202fdB';
+      msg.textContent = (CALIB_WHY[why] || CALIB_WHY.unclear) +
+        (measured && why !== 'nosignal' ? ' Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Schicht dazu spielst.' : '') +
+        (measured ? ` (Messwerte: Töne ${db(res.level)}, Ruhe ${db(res.noise)}, erkannt ${res.found || 0} von 5)` : '');
       msg.className = 'hint warn';
+      toast = 'Latenz-Messung nicht geklappt. Details in den Einstellungen.';
     } else {
       const ms = Math.round((res.lag / sr) * 1000);
       S.rtlMs = clamp(ms, 0, 600);
@@ -3829,9 +3919,12 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       applyLatency();
       applyRec();
       resetEcho();
-      msg.textContent = 'Gemessen: ' + ms + ' ms. Overdubs landen jetzt exakt im Takt.';
+      msg.textContent = 'Gemessen: ' + ms + ' ms. Overdubs landen jetzt exakt im Takt.';
       msg.className = 'hint ok';
+      toast = 'Latenz gemessen: ' + ms + ' ms.';
     }
+    // Einstellungen inzwischen geschlossen? Dann das Ergebnis kurz einblenden.
+    if (!$('#dlg-settings').open && !document.hidden) showToast(toast);
     render();
   }
 
@@ -3915,18 +4008,32 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 
   function resumeAudio() {
     if (!E.ctx) return;
+    if (E.ctx.state === 'closed') { location.reload(); return; }
     E.ctx.resume().then(updateResume, updateResume);
     setTimeout(updateResume, 400);
   }
+  const RESUME_TXT = {
+    suspended: ['Tippen zum Fortsetzen', 'Der Browser hat den Ton pausiert.'],
+    interrupted: ['Erneut versuchen', 'Der Ton ist gerade unterbrochen, zum Beispiel durch einen Anruf oder eine andere App. Sobald er wieder frei ist, geht es von selbst weiter.'],
+    closed: ['Neu laden', 'Die Audio-Engine wurde beendet. Bitte lade die Seite neu.'],
+  };
+  /** Ton pausiert? Dann der Hinweis – als Dialog in der obersten Ebene, also auch über offenen Einstellungen. */
   function updateResume() {
     if (!E.ready) return;
-    $('#resume').hidden = E.ctx.state === 'running' || document.hidden;
+    const st = E.ctx.state, d = $('#dlg-resume');
+    if (CAL.run && st !== 'running') calibEnd(CAL.id, { why: st === 'interrupted' ? 'interrupted' : 'paused' });
+    if (st !== 'running' && !document.hidden) {
+      const t = RESUME_TXT[st] || RESUME_TXT.suspended;
+      $('span', $('#btn-resume')).textContent = t[0];
+      $('#resume-msg').textContent = t[1];
+      openDialog(d);
+    } else if (d.open) closeDialog(d);
   }
 
   function onHidden() {
     if (!E.ready) return;
     post({ type: 'commit' });
-    if (E.calibrating) finishCalib(null, E.sr);
+    if (E.calibrating) calibEnd(CAL.id, { why: 'hidden' });
     E.micWanted = E.micOn || E.micWanted;
     E.micGen++; // laufende Mikrofon-Anfragen verfallen lassen
     // Kurz offen lassen, damit eine gerade beendete Aufnahme ihr letztes Stück (Latenz + Blende) erhält.
@@ -4085,7 +4192,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       showToast('Alles gelöscht.', 'Rückgängig', () => post({ type: 'restore' }), true);
     });
     $('#s-export').addEventListener('click', openExport);
-    $('#btn-resume').addEventListener('click', resumeAudio);
+    $('#dlg-resume').addEventListener('click', resumeAudio); // überall tippen setzt fort (Nutzergeste)
     onPress($('#btn-play'), playPress);
     $('#btn-clear-all').addEventListener('click', () => {
       post({ type: 'clearAll' });
@@ -4136,7 +4243,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     });
     $('#btn-calib').addEventListener('click', calibrate);
 
-    $$('dialog').forEach((d) => {
+    $$('dialog.sheet').forEach((d) => {
       d.addEventListener('click', (e) => { if (e.target === d) closeDialog(d); });
       $$('[data-close]', d).forEach((b) => b.addEventListener('click', () => closeDialog(d)));
     });
