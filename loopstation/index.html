@@ -2,13 +2,13 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rm/wUXOPW3FYtIkFZvSGnaZ5/LT0MdDKoj5f8uguxeg=' 'sha256-r8PpFQrvwyRLZVTFTMVHdhsbzRoPV9e5/vnh17kJmHI=' 'self' blob:; style-src 'sha256-IpsYYuVMGZoA0prdTWe7pMtV72apjzVgfs6lg1++Rgw='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QuPbGeLQRV/NyG4jPgL7Nugs2C7xWEG/a5XMffSvX6c=' 'sha256-2Xy/Z8HbOoCTXW+EV6vLp3yb4mJuznEzaRkLMmlxRoE=' 'self' blob:; style-src 'sha256-EhUKQm3zYF7ejsCr3wwPhY0p8mqEJFbj/dOxftWvWr0='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#e4e5e8" media="(prefers-color-scheme: light)">
-<meta name="description" content="Loopstation: Mehrspur-Looper im Browser. Läuft lokal und offline, ohne Konto, ohne Tracking.">
+<meta name="description" content="Loopstation: Looper im Browser. Läuft lokal und offline, ohne Konto, ohne Tracking.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Loopstation">
@@ -17,11 +17,11 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Loopstation</title>
 <style>/* VOICE everyday: a musician's instrument, calm, tactile, confident
-   IDEA a hardware loop pedal: dark enclosure, LED-ring footswitches, a small level display
-   PICTURE four circular loops, each pad wraps its waveform inside an LED progress ring
+   IDEA a hardware loop pedal: dark enclosure, one big footswitch, a small level display
+   PICTURE the loop as a progress bar, every layer as a bar with its waveform and its own fader
    COLOUR graphite enclosure, warm white ink; LED red / green / amber = record / play / overdub
    TYPE system UI stack (no web fonts: offline and private), tabular figures for times
-   LAYOUT phone: header, level meter, hint, 2×2 pads, sticky transport; wide: four pads in a row */
+   LAYOUT phone: header, level meter, hint, loop bar, layer list, big button; landscape: two columns */
 
 :root {
   color-scheme: dark;
@@ -39,16 +39,12 @@
   --dub: #ffb340;
   --idle: #7d848e;
   --focus: #8fb8ff;
-  --face-hi: #2b2f35;
   --face-lo: #141619;
   --ring-base: #2c3037;
-  --pad-shadow: 0 10px 22px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .07);
   --toast-bg: #eef0f3;
   --toast-ink: #121316;
   --gutter: max(16px, env(safe-area-inset-left, 0px));
   --gutter-r: max(16px, env(safe-area-inset-right, 0px));
-  --chrome: 488px;
-  --pad: clamp(84px, min(36vw, calc((100dvh - var(--chrome)) / 2)), 168px);
 }
 
 @media (prefers-color-scheme: light) {
@@ -68,10 +64,8 @@
     --dub: #d27400;
     --idle: #8f959e;
     --focus: #2563eb;
-    --face-hi: #ffffff;
     --face-lo: #d9dce0;
     --ring-base: #d3d6db;
-    --pad-shadow: 0 8px 16px rgba(24, 28, 36, .16), inset 0 1px 0 #fff;
     --toast-bg: #17181b;
     --toast-ink: #f2f3f5;
   }
@@ -101,10 +95,10 @@ button { cursor: pointer; }
 
 /* ───────────── Grundgerüst ───────────── */
 .app {
-  max-width: 1100px;
+  max-width: 640px;
   margin: 0 auto;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   padding: env(safe-area-inset-top, 0px) var(--gutter-r) 0 var(--gutter);
@@ -182,80 +176,7 @@ button { cursor: pointer; }
   background: var(--ink); color: var(--bg); font-weight: 650; font-size: 14px;
 }
 
-/* ───────────── Spuren ───────────── */
-.tracks {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: center;
-  gap: 12px;
-  padding-bottom: 14px;
-}
-.tracks.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.track {
-  --c: var(--idle);
-  --wave: var(--idle);
-  min-width: 0;
-  display: grid; justify-items: center; align-content: start; gap: 8px;
-  padding: 14px 8px 6px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-}
-.track[data-state="empty"] { --c: var(--rec); }
-.track[data-state="rec"] { --c: var(--rec); --wave: var(--rec); }
-.track[data-state="play"] { --c: var(--play); --wave: var(--play); }
-.track[data-state="ready"] { --c: var(--play); --wave: var(--play); }
-.track[data-state="dub"] { --c: var(--dub); --wave: var(--dub); }
-.track[data-state="muted"] { --c: var(--idle); --wave: var(--idle); }
-.track[data-state="wait"] { --c: var(--dub); --wave: var(--dub); }
-
-.pad {
-  position: relative; display: block; flex: none;
-  width: var(--pad); height: var(--pad); padding: 0;
-  border: 0; border-radius: 50%; background: none; color: var(--ink);
-  touch-action: manipulation; -webkit-touch-callout: none;
-}
-.pad:focus-visible { outline-offset: 3px; }
-.ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.ring-base { fill: none; stroke: var(--ring-base); stroke-width: 4.5; }
-.track[data-state="empty"] .ring-base { stroke: var(--line-2); stroke-width: 3; stroke-dasharray: 0.01 6.02; stroke-linecap: round; }
-.ring-arc { fill: none; stroke: var(--c); stroke-width: 4.5; stroke-linecap: round; }
-.ring-head { fill: var(--c); stroke: var(--bg); stroke-width: 1.6; }
-.track[data-state="rec"] .ring-arc { animation: pulse 1.1s ease-in-out infinite; }
-.track[data-state="wait"] .ring-base { stroke: var(--dub); stroke-dasharray: 3 6; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .42; } }
-
-.face {
-  position: absolute; inset: 9.5%;
-  display: grid; place-items: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 26%, var(--face-hi), var(--face-lo) 74%);
-  box-shadow: var(--pad-shadow);
-  overflow: hidden;
-  transition: transform .07s ease-out;
-}
-.track[data-state="rec"] .face { background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--rec) 22%, var(--face-hi)), color-mix(in srgb, var(--rec) 10%, var(--face-lo)) 74%); }
-.track[data-state="dub"] .face { background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--dub) 18%, var(--face-hi)), color-mix(in srgb, var(--dub) 8%, var(--face-lo)) 74%); }
-.track[data-state="rec"] .face, .track[data-state="dub"] .face, .track[data-state="play"] .face {
-  box-shadow: var(--pad-shadow), 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent), 0 0 26px -4px color-mix(in srgb, var(--c) 45%, transparent);
-}
-.pad:active .face { transform: scale(.955); }
-.wave { position: absolute; inset: 0; width: 100%; height: 100%; }
-.face-in { position: relative; display: grid; justify-items: center; gap: 1px; pointer-events: none; }
-.pad-icon { width: clamp(20px, calc(var(--pad) * .17), 30px); height: clamp(20px, calc(var(--pad) * .17), 30px); color: var(--c); }
-.track[data-state="empty"] .pad-icon { width: clamp(16px, calc(var(--pad) * .13), 22px); height: clamp(16px, calc(var(--pad) * .13), 22px); }
-.track[data-state="muted"] .pad-icon, .track[data-state="ready"] .pad-icon { color: var(--ink-2); }
-.pad-label { font-size: clamp(11.5px, calc(var(--pad) * .085), 14px); font-weight: 650; color: var(--ink); letter-spacing: -.005em; }
-.track[data-state="empty"] .pad-label { color: var(--ink-2); }
-.pad-time { min-height: 1.2em; font-size: clamp(11px, calc(var(--pad) * .075), 13px); font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.pad-time:empty { display: none; }
-
-.trow, .vrow { width: 100%; display: flex; align-items: center; min-width: 0; }
-.trow { gap: 0; padding-left: 8px; }
-.tname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; font-weight: 650; white-space: nowrap; }
-.vrow { gap: 2px; padding-right: 8px; }
-.mute[aria-pressed="true"] { color: var(--ink); background: var(--panel-2); }
 
 /* Schieberegler */
 input[type="range"] {
@@ -278,42 +199,6 @@ input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; backgro
 input[type="range"]::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--ink-2); }
 input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
 input[type="range"]:disabled { opacity: .35; }
-
-/* ───────────── Transport ───────────── */
-.transport {
-  position: sticky; bottom: 0; z-index: 5; flex: none;
-  margin: 0 calc(-1 * var(--gutter-r)) 0 calc(-1 * var(--gutter));
-  padding: 0 var(--gutter-r) calc(10px + env(safe-area-inset-bottom, 0px)) var(--gutter);
-  background: var(--bg);
-}
-.loopline { height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.loopline span { display: block; height: 100%; background: var(--play); transform-origin: 0 50%; transform: scaleX(0); }
-.transport-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding-top: 10px; }
-.tbtn {
-  display: inline-flex; flex-direction: column; align-items: center; gap: 3px;
-  min-width: 76px; padding: 6px 8px; border: 0; border-radius: 14px;
-  background: transparent; color: var(--ink-2); font-size: 12.5px; font-weight: 600;
-  touch-action: manipulation;
-}
-.tbtn svg { width: 22px; height: 22px; }
-.tbtn:active { background: var(--panel-2); }
-.tbtn:disabled { opacity: .3; cursor: default; }
-#btn-clear-all { justify-self: start; }
-#btn-export { justify-self: end; }
-.play-wrap { display: grid; justify-items: center; gap: 4px; }
-.play {
-  display: grid; place-items: center;
-  width: 64px; height: 64px; padding: 0;
-  border: 0; border-radius: 50%;
-  background: var(--ink); color: var(--bg);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
-  touch-action: manipulation; transition: transform .07s ease-out;
-}
-.play svg { width: 28px; height: 28px; }
-.play:not(.is-stop) svg { margin-left: 3px; }
-.play:active { transform: scale(.94); }
-.play:disabled { opacity: .35; box-shadow: none; cursor: default; }
-.loopinfo { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ───────────── Meldungen ───────────── */
 .toast {
@@ -470,33 +355,24 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .exp-info { margin: 4px 0 14px; font-size: 15.5px; font-variant-numeric: tabular-nums; }
 
 /* ───────────── Größen & Ausrichtungen ───────────── */
-/* Die Pad-Größe und die Spaltenzahl (2×2 oder 4×1) berechnet app.js aus dem verfügbaren Platz. */
 @media (max-height: 760px) {
   .top { height: 50px; }
   .coach { height: 46px; padding: 2px; }
   .coach-text { font-size: 14px; }
-  .track { gap: 6px; padding-top: 12px; }
-  .tracks { gap: 10px; padding-bottom: 10px; }
 }
 @media (max-height: 680px) {
   .top { height: 46px; }
   .meter { height: 38px; }
-  .coach { height: 40px; }
+  .coach { height: 46px; }
   .coach-text { font-size: 13.5px; }
   .nudge { padding-block: 3px; }
   .chip { height: 28px; }
-  .track { gap: 4px; padding-top: 10px; }
-  .ibtn.sm { width: 38px; height: 38px; }
   input[type="range"] { height: 34px; }
-  .transport-row { padding-top: 8px; }
-  .play { width: 56px; height: 56px; }
-  .loopinfo { display: none; }
 }
 @media (min-width: 760px) {
   dialog.sheet { margin: auto; }
   .sheet-in { border-radius: 22px; border-bottom: 1px solid var(--line); max-height: 86dvh; }
   .toast { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
-  .track { padding: 18px 12px 8px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .app { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr auto; column-gap: 14px; }
@@ -504,21 +380,15 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .brand { grid-column: 1; grid-row: 1; height: 48px; }
   .meter { grid-column: 2; grid-row: 1; align-self: center; height: 38px; }
   .top-actions { grid-column: 3; grid-row: 1; align-self: center; }
-  .coach, .tracks, .transport { grid-column: 1 / -1; }
-  .coach { height: 36px; }
+  .coach { grid-column: 1 / -1; height: 36px; }
   .coach-text { -webkit-line-clamp: 1; font-size: 13.5px; }
-  .track { gap: 2px; padding-top: 8px; }
-  .tracks { padding-bottom: 8px; }
-  .transport-row { padding-top: 6px; }
-  .play { width: 50px; height: 50px; }
-  .loopinfo { display: none; }
   .toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ───────────── Einfache Ansicht: ein großer Knopf, der Loop als Balken, Schichten als Balken ───────────── */
+/* ───────────── Ansicht: ein großer Knopf, der Loop als Balken, Schichten als Balken ───────────── */
 :root {
   --l1: #30d158; --l2: #64d2ff; --l3: #bf5af2; --l4: #ffd60a;
   --l5: #ff9f0a; --l6: #ff6482; --l7: #8c88ff; --l8: #66d4cf;
@@ -529,14 +399,6 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     --l5: #d27400; --l6: #d12f55; --l7: #4b48d6; --l8: #138f87;
   }
 }
-body:not([data-view="simple"]) .simple { display: none; }
-body[data-view="simple"] .tracks, body[data-view="simple"] .transport { display: none; }
-body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; max-width: 640px; }
-
-.viewsw { display: inline-flex; flex: none; padding: 3px; margin-right: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
-.viewsw button { height: 34px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); font-size: 14px; font-weight: 650; white-space: nowrap; touch-action: manipulation; }
-.viewsw button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-
 .simple { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .s-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .s-controls { flex: none; display: flex; flex-direction: column; gap: 10px; }
@@ -563,17 +425,36 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 @keyframes s-pulse { 50% { background: color-mix(in srgb, var(--rec) 8%, var(--panel)); } }
 
 .s-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 2px 4px 0; }
-#s-count { font-size: 15px; font-weight: 700; color: var(--ink-2); }
+#s-count { font-size: 15px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
 .s-hint { font-size: 13.5px; color: var(--ink-3); text-align: right; }
 
-/* Schichten: neueste oben, jede als Balken mit ihrer Wellenform */
+/* Schichten: neueste oben – oben die Wellenform (antippen: an/aus), darunter der Lautstärke-Regler */
 .s-list { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
 .s-layer {
   --lc: var(--l1);
-  position: relative; flex: none; width: 100%; height: 56px; padding: 0;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
-  color: var(--ink); overflow: hidden; touch-action: manipulation; text-align: left;
+  position: relative; flex: none; display: flex; flex-direction: column; width: 100%;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden;
 }
+.s-tog {
+  position: relative; display: block; flex: none; width: 100%; height: 48px; padding: 0;
+  border: 0; background: transparent; color: var(--ink); text-align: left; touch-action: manipulation;
+}
+.s-tog:disabled { cursor: default; }
+.s-vol { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px 0 2px; border-top: 1px solid var(--line); }
+.s-volv { flex: none; min-width: 50px; text-align: right; font-size: 14px; font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* Lautstärke-Regler: bewegt sich nur beim waagerechten Ziehen, senkrecht scrollt die Liste */
+.fader { --v: .6667; position: relative; flex: 1; min-width: 0; height: 40px; touch-action: pan-y; cursor: pointer; border-radius: 10px; }
+.fader-track { position: absolute; left: 14px; right: 14px; top: 50%; height: 4px; margin-top: -2px; border-radius: 4px; background: var(--line-2); }
+.fader-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--v) * 100%); border-radius: 4px; background: var(--lc); }
+.fader-unity { position: absolute; left: 66.667%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink-3); }
+.fader-thumb {
+  position: absolute; left: calc(var(--v) * 100%); top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  border-radius: 50%; background: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); transition: transform .1s ease-out;
+}
+.fader.drag .fader-thumb { transform: scale(1.18); }
+.fader:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.fader[aria-disabled="true"] { opacity: .35; cursor: default; }
 .s-lwave { position: absolute; inset: 0; width: 100%; height: 100%; }
 .s-chip {
   position: absolute; top: 50%; transform: translateY(-50%);
@@ -586,12 +467,12 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 .s-chip svg { width: 18px; height: 18px; }
 .s-layer[data-st="off"] { background: var(--bg-2); }
 .s-layer[data-st="off"] .s-lwave { opacity: .3; }
-.s-layer[data-st="off"] .s-chip { color: var(--ink-3); }
+.s-layer[data-st="off"] .s-chip, .s-layer[data-st="off"] .s-volv { color: var(--ink-3); }
+.s-layer[data-st="off"] .fader-fill { background: var(--ink-3); }
 .s-layer[data-st="rec"] { border-color: var(--rec); animation: s-pulse 1.1s ease-in-out infinite; }
 .s-layer[data-st="rec"] .s-chip.r { color: var(--rec); }
 .s-layer[data-st="wait"] { border-color: var(--dub); border-style: dashed; }
 .s-layer[data-st="wait"] .s-chip.r { color: var(--dub); animation: pulse 1.6s ease-in-out infinite; }
-.s-layer:disabled { cursor: default; }
 .s-layer .s-ph { opacity: .7; }
 .simple[data-run="0"] .s-layer .s-ph { display: none; }
 
@@ -633,26 +514,25 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 .s-link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; touch-action: manipulation; }
 .s-link:disabled { opacity: .35; text-decoration: none; cursor: default; }
 
-@media (max-width: 440px) {
-  .brand span { display: none; }
-}
 @media (max-height: 700px) {
   .simple { gap: 8px; }
   .s-view, .s-controls { gap: 8px; }
   .s-bar { height: 54px; }
-  .s-layer { height: 50px; }
+  .s-tog { height: 42px; }
+  .s-vol, .fader { height: 36px; }
   .s-main { min-height: 92px; padding: 10px 18px; }
   .s-main-ico { width: 54px; height: 54px; }
   .s-btn { min-height: 52px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  body[data-view="simple"] .app { max-width: 1000px; }
+  .app { max-width: 1000px; }
   .simple { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 16px; }
   .s-view { min-height: 0; }
   .s-controls { justify-content: center; }
   .simple { grid-column: 1 / -1; }
   .s-bar { height: 48px; }
-  .s-layer { height: 46px; }
+  .s-tog { height: 40px; }
+  .s-vol, .fader { height: 34px; }
   .s-main { min-height: 84px; }
   .s-main-ico { width: 50px; height: 50px; }
   .s-btn { min-height: 48px; }
@@ -686,10 +566,6 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   <header class="top">
     <div class="brand"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><span>Loopstation</span></div>
     <div class="top-actions">
-      <div class="viewsw" role="group" aria-label="Ansicht">
-        <button type="button" data-view="simple" aria-pressed="true">Einfach</button>
-        <button type="button" data-view="tracks" aria-pressed="false">4 Spuren</button>
-      </div>
       <button class="ibtn" id="btn-help" type="button" aria-label="Hilfe"><svg aria-hidden="true"><use href="#i-help"/></svg></button>
       <button class="ibtn" id="btn-settings" type="button" aria-label="Einstellungen"><svg aria-hidden="true"><use href="#i-sliders"/></svg></button>
     </div>
@@ -705,13 +581,13 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     <p class="coach-text" id="coach" aria-live="polite"></p>
     <div class="nudge" id="nudge" hidden>
       <svg aria-hidden="true"><use href="#i-timer"/></svg>
-      <span>Overdubs exakt im Takt: einmal Timing messen.</span>
+      <span>Für exaktes Timing einmal messen.</span>
       <button class="chip" id="nudge-go" type="button">Messen</button>
       <button class="ibtn xs" id="nudge-x" type="button" aria-label="Hinweis ausblenden"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
   </div>
 
-  <section class="simple" id="simple" aria-label="Einfache Ansicht">
+  <section class="simple" id="simple" aria-label="Loop und Schichten">
     <div class="s-view">
     <div class="s-bar" id="s-bar" data-st="empty" aria-hidden="true">
       <span class="s-fill"></span><span class="s-ph"></span>
@@ -742,19 +618,6 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     </div>
   </section>
 
-  <main class="tracks" id="tracks" aria-label="Spuren"></main>
-
-  <footer class="transport">
-    <div class="loopline" aria-hidden="true"><span id="loopline-fill"></span></div>
-    <div class="transport-row">
-      <button class="tbtn" id="btn-clear-all" type="button" disabled><svg aria-hidden="true"><use href="#i-trash"/></svg><span>Alles löschen</span></button>
-      <div class="play-wrap">
-        <button class="play" id="btn-play" type="button" disabled aria-label="Alle Spuren starten"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
-        <span class="loopinfo" id="loopinfo">Noch kein Loop</span>
-      </div>
-      <button class="tbtn" id="btn-export" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Export</span></button>
-    </div>
-  </footer>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-act" hidden></button></div>
@@ -882,13 +745,14 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         <li><span class="led rec" aria-hidden="true"></span><p><b>Antippen und losspielen:</b> Die Aufnahme startet mit deinem ersten Ton. Spiel deine Phrase.</p></li>
         <li><span class="led play" aria-hidden="true"></span><p><b>Nochmal antippen:</b> Der Loop schließt sich und läuft endlos weiter.</p></li>
         <li><span class="led dub" aria-hidden="true"></span><p><b>Wieder antippen und losspielen:</b> Die neue Schicht beginnt mit deinem ersten Ton und endet nach einer Runde von selbst.</p></li>
-        <li><span class="led idle" aria-hidden="true"></span><p><b>Oben umschalten:</b> „Einfach“ für einen Loop mit Schichten, „4 Spuren“ für vier unabhängige Spuren. Weitere Spuren rasten dort automatisch auf die Länge des ersten Loops ein, auch doppelt oder dreifach so lang (×2, ×3).</p></li>
       </ol>
-      <h3>Einfache Ansicht</h3>
+      <h3>Bedienung</h3>
       <dl class="legend">
         <div><dt><svg aria-hidden="true"><use href="#i-plus"/></svg></dt><dd>Der große Knopf sagt immer, was als Nächstes passiert: aufnehmen, Loop fertig, neue Schicht, Schicht fertig.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg></dt><dd>Jede Aufnahme ist ein eigener Balken. Antippen schaltet die Schicht aus und wieder an.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Der Regler unter jeder Schicht stellt ihre Lautstärke ein, jederzeit, auch während der Loop läuft (0 bis 150 %, bei 100 % rastet er ein). Zum Verstellen waagerecht ziehen.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>„Letzte Schicht weg“ entfernt die oberste Schicht. Über die Meldung unten holst du sie zurück.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-download"/></svg></dt><dd>„Als Datei speichern“ speichert den Mix als WAV-Datei auf deinem Gerät, mit den eingestellten Lautstärken.</dd></div>
       </dl>
       <p class="hint">Fußpedal: Viele Bluetooth-Notenblätterer senden Pfeil- oder Bildtasten. Rechts bzw. unten löst den großen Knopf aus, links bzw. oben entfernt die letzte Schicht.</p>
       <h3>Schichten und Runden</h3>
@@ -897,17 +761,6 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         <li>Eine Schicht ist höchstens so lang wie dein Loop.</li>
         <li>In den Einstellungen unter Aufnahme wählst du, was am Ende der Runde passiert: <b>Aufnahme stoppen</b>, oder <b>Neu aufnehmen</b>: Spielst du weiter, ersetzt jede neue Runde die vorige, bis du tippst.</li>
       </ul>
-      <h3>4-Spuren-Ansicht, pro Spur</h3>
-      <dl class="legend">
-        <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Stumm schalten, daneben die Lautstärke</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>Letzte Schicht entfernen. Ohne Schichten wird die Spur gelöscht.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-trash"/></svg></dt><dd>Spur löschen. Über die Meldung unten kannst du es kurz rückgängig machen.</dd></div>
-      </dl>
-      <h3>Unten</h3>
-      <dl class="legend">
-        <div><dt><svg aria-hidden="true"><use href="#i-play"/></svg></dt><dd>Startet oder stoppt alle Spuren gemeinsam, immer von vorne.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-download"/></svg></dt><dd>Export speichert den Mix als WAV-Datei auf deinem Gerät.</dd></div>
-      </dl>
       <h3>Gutes Timing, sauberer Klang</h3>
       <ul class="plain">
         <li>Miss einmal die Latenz (Einstellungen › Timing). Danach sitzen Overdubs exakt. Ohne Kopfhörer misst die App sie auch selbst, sobald du eine Schicht dazu spielst, und rückt diese Schicht passend zurecht.</li>
@@ -920,7 +773,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       <p class="hint">iPhone: in Safari auf Teilen und dann „Zum Home-Bildschirm“. Android: im Chrome-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“. Danach startet die Loopstation wie eine App und funktioniert auch offline.</p>
       <button class="btn install-help" id="btn-install-help" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg><span>Als App installieren</span></button>
       <h3>Tastatur</h3>
-      <p class="hint">Einfach: <kbd>Leertaste</kbd> großer Knopf · <kbd>←</kbd> letzte Schicht weg. 4 Spuren: <kbd>1</kbd>–<kbd>4</kbd> Spur antippen · <kbd>Leertaste</kbd> Start/Stopp.</p>
+      <p class="hint"><kbd>Leertaste</kbd> großer Knopf · <kbd>←</kbd> letzte Schicht weg. Auf einem Lautstärke-Regler: <kbd>←</kbd> <kbd>→</kbd> leiser und lauter.</p>
     </div>
   </div>
 </dialog>
@@ -937,7 +790,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         <button class="btn primary" type="button" id="btn-dl" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Herunterladen</span></button>
         <button class="btn" type="button" id="btn-share" disabled hidden><svg aria-hidden="true"><use href="#i-share"/></svg><span>Teilen</span></button>
       </div>
-      <p class="hint">Die Datei entsteht nur auf deinem Gerät: eine nahtlose Runde aller hörbaren Spuren, geschützt vor Übersteuern. Stumm geschaltete Spuren werden nicht exportiert.</p>
+      <p class="hint">Die Datei entsteht nur auf deinem Gerät: eine nahtlose Runde aller eingeschalteten Schichten mit ihren Lautstärken, geschützt vor Übersteuern. Ausgeschaltete Schichten fehlen in der Datei.</p>
     </div>
   </div>
 </dialog>
@@ -956,9 +809,10 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
  *   (rtl = Roundtrip-Latenz). Deshalb landen Aufnahmen genau dort, wo man sie hört.
  *
  * Schichten
- *   Jede Spur besteht aus Schichten: die erste Aufnahme und jeder Overdub sind eigene
+ *   Der Loop besteht aus Schichten: die erste Aufnahme und jeder Overdub sind eigene
  *   Puffer gleicher Länge. Rückgängig/Wiederherstellen verschiebt nur eine Schicht
- *   (sofort, mit kurzer Blende), Schichten lassen sich einzeln stumm schalten.
+ *   (sofort, mit kurzer Blende). Jede Schicht lässt sich einzeln stumm schalten und in
+ *   der Lautstärke regeln (weich, ohne Knacken; gilt auch für den Export).
  *
  * Echo herausrechnen
  *   Ohne Kopfhörer nimmt das Mikrofon die laufenden Schichten mit auf. Zu jeder neuen Aufnahme
@@ -975,7 +829,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
  *
  * Echtzeit-Regel
  *   Nichts im Audio-Thread darf lange blockieren. Große Kopien laufen nativ (TypedArray.set)
- *   und portionsweise pro Audio-Block (Spur einsetzen, Zusammenführen, Wellenform, Export).
+ *   und portionsweise pro Audio-Block (Aufnahme einsetzen, Zusammenführen, Wellenform, Export).
  *
  * Datenschutz: Dieser Code hat keinerlei Netzwerkzugriff. Audio existiert nur im Speicher.
  */
@@ -986,7 +840,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   const CH = 1 << CB;
   const CM = CH - 1;
   const BINS = 200;                   // Auflösung der Wellenform-Vorschau
-  const NT = 4;                       // Anzahl Spuren
+  const NT = 1;                       // ein Loop mit seinen Schichten
+  const VMAX = 2.25;                  // höchste Schicht-Lautstärke (Regler 150 % → +7 dB)
   const CEIL = Math.pow(10, -1 / 20); // −1 dBFS
   const JOB_PEAKS = 16384;            // Samples pro Audio-Block für die Wellenform
   const JOB_COPY = 65536;             // Samples pro Audio-Block für Kopien
@@ -1168,13 +1023,13 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   }
 
   class Track {
-    constructor(i) { this.i = i; this.vol = 1; this.g = 0; this.fading = []; this.reset(); }
+    constructor(i) { this.i = i; this.g = 0; this.fading = []; this.reset(); }
     reset() {
       this.layers = []; this.redo = [];
-      this.len = 0; this.mult = 1; this.muted = false; this.state = 'empty';
+      this.len = 0; this.state = 'empty';
       this.endAt = null;                            // Zeitachsen-Position des automatischen Rundenendes
     }
-    /** Puffer der ersten Schicht (Grundaufnahme) – null, wenn die Spur leer ist. */
+    /** Puffer der ersten Schicht (Grundaufnahme) – null, solange nichts aufgenommen ist. */
     get buf() { return this.layers.length ? this.layers[0].buf : null; }
   }
 
@@ -1205,7 +1060,6 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       this.sm = 1 - Math.exp(-1 / (0.005 * sr));    // ~5 ms Glättung gegen Klicks
       this.XF = Math.max(16, Math.round(0.008 * sr)); // Blenden an Schnittstellen
       this.minFirst = Math.round(0.25 * sr);
-      this.minNext = Math.round(0.1 * sr);
       this.maxLen = Math.round(180 * sr);           // max. 3 Minuten pro Aufnahme
       this.budget = 36e6;                           // max. Samples aller Schichten (≈ 144 MB)
       this.tracks = [];
@@ -1239,25 +1093,21 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
           this.playing = false;
           this.emitState();
           break;
-        case 'mute': {
-          const t = this.tracks[ti];
-          if (t && t.layers.length) { t.muted = !!m.v; this.emitState(); }
-          break;
-        }
         case 'lmute': {
           const t = this.tracks[ti];
           const ly = t && t.layers.find((l) => l.id === m.id);
           if (ly) { this.flush(t); ly.muted = !!m.v; this.emitState(); }
           break;
         }
-        case 'vol': {
-          const t = this.tracks[ti];
-          if (t) t.vol = Math.max(0, Math.min(1.5, +m.v || 0));
+        case 'lvol': {
+          // Lautstärke einer Schicht: wirkt sofort und weich; „commit“ (Regler losgelassen) meldet den Zustand
+          const t = this.tracks[ti], v = +m.v;
+          const ly = t && (t.layers.find((l) => l.id === m.id) || t.redo.find((l) => l.id === m.id));
+          if (ly && Number.isFinite(v)) { ly.vol = Math.max(0, Math.min(VMAX, v)); if (m.commit) this.emitState(); }
           break;
         }
         case 'undo': this.undo(ti); break;
         case 'redo': this.redo(ti); break;
-        case 'clear': this.clear(ti); break;
         case 'clearAll': this.clearAll(); break;
         case 'restore': this.restore(); break;
         case 'dropTrash': this.trash = null; break;
@@ -1296,7 +1146,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       return x;
     }
 
-    /** Ein Tipp auf eine Spur: Bedeutung hängt vom aktuellen Zustand ab. */
+    /** Ein Tipp auf den großen Knopf: Bedeutung hängt vom aktuellen Zustand ab. */
     tap(ti, x) {
       const t = this.tracks[ti];
       if (!t) return;
@@ -1312,23 +1162,16 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         return;
       }
       t.endAt = null;
-      if (!t.layers.length) {
-        if (this.L > 0 && !this.playing) { this.startTransport(); x = this.origin; }
-        this.startRec(t, x);
-      } else if (!this.playing) {
-        this.startTransport();
-      } else if (t.muted) {
-        t.muted = false;
-      } else {
-        this.startDub(t, x);
-      }
+      if (!t.layers.length) this.startRec(t, x);
+      else if (!this.playing) this.startTransport();
+      else this.startDub(t, x);
       this.emitState();
     }
 
     startTransport() { this.playing = true; this.origin = this.f; }
 
     newLayer(len) {
-      return { id: ++this.uid, buf: new Float32Array(len), muted: false, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0 };
+      return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0 };
     }
 
     /** Jede Aufnahme merkt sich Latenz und Ursprung ihres Starts – spätere Änderungen verschieben nichts. */
@@ -1341,10 +1184,10 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       };
     }
 
+    /** Erste Aufnahme: legt die Looplänge fest. */
     startRec(t, x) {
-      if (this.L > 0 && x < this.origin) x = this.origin;
       const op = this.newOp('rec', t, x);
-      op.first = this.L === 0;
+      op.first = true;
       if (this.autoStart) this.arm(op, x); else this.begin(op, x);
       this.ops.push(op); this.open = op;
     }
@@ -1531,23 +1374,13 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         if (L < this.minFirst) { this.cancel(op); this.event('short', t.i); return false; }
         this.L = L; this.origin = op.x0; this.playing = true;
         const ly = this.newLayer(L);
-        t.layers = [ly]; t.redo = []; t.len = L; t.mult = 1; t.state = 'play'; t.g = 0;
+        t.layers = [ly]; t.redo = []; t.len = L; t.state = 'play'; t.g = 0;
         op.buf = ly.buf; op.layer = ly; op.tail = new Float32Array(XF); op.org = op.x0; op.x1 = op.x0 + L + XF;
         this.startFill(op, 0);
         return true;
       }
-      // Weitere Spur: Länge rastet auf ein Vielfaches des ersten Loops ein.
-      const d = x - op.xon;
-      if (d < this.minNext) { this.cancel(op); this.event('short', t.i); return false; }
-      const L = this.L;
-      let k = Math.max(1, Math.round(d / L));
-      const kmax = Math.max(1, Math.floor(this.maxLen / L));
-      if (k > kmax) k = kmax;
-      const len = k * L, ly = this.newLayer(len);
-      t.layers = [ly]; t.redo = []; t.len = len; t.mult = k; t.state = 'play'; t.g = 0;
-      op.buf = ly.buf; op.layer = ly; op.x1 = Math.max(x, op.nx) + XF;
-      this.startFill(op, mod(op.x0 - op.org, len));
-      return true;
+      this.cancel(op);                                  // (kann nicht vorkommen: es gibt nur den einen Loop)
+      return false;
     }
 
     /**
@@ -1771,7 +1604,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       }
     }
 
-    /** Letzte Schicht entfernen (sofort, mit kurzer Ausblende). Ohne Overdubs: Spur löschen. */
+    /** Letzte Schicht entfernen (sofort, mit kurzer Ausblende). Ohne Overdubs: alles löschen. */
     undo(ti) {
       const t = this.tracks[ti];
       if (!t) return;
@@ -1784,7 +1617,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       }
       this.finishOpsOf(t);
       this.flush(t);
-      if (t.layers.length <= 1) { this.clear(ti); this.event('cleared', ti); return; }
+      if (t.layers.length <= 1) { this.clearAll(); this.event('cleared', ti); return; }
       const ly = t.layers.pop();
       t.redo.push(ly);
       t.fading.push(ly);
@@ -1807,38 +1640,25 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     }
 
     snap(t) {
-      return { layers: t.layers, redo: t.redo, len: t.len, mult: t.mult, muted: t.muted, vol: t.vol };
+      return { layers: t.layers, redo: t.redo, len: t.len };
     }
 
     apply(t, d) {
-      t.layers = d.layers; t.redo = d.redo; t.len = d.len; t.mult = d.mult; t.muted = d.muted; t.vol = d.vol;
+      t.layers = d.layers; t.redo = d.redo; t.len = d.len;
       t.fading = t.fading.filter((ly) => d.layers.indexOf(ly) < 0);
       for (const ly of t.layers) ly.hold = false;
       t.state = 'play'; t.g = 0; t.endAt = null;
       for (const ly of t.layers) this.sendPeaks(t, ly);
     }
 
-    /** Spur löschen – die Schichten blenden kurz aus statt hart abzubrechen. */
-    clear(ti) {
-      const t = this.tracks[ti];
-      if (!t) return;
-      this.flush(t);
-      this.finishOpsOf(t);                              // laufende Aufnahme sauber abschließen (wiederherstellbar)
-      this.jobs = this.jobs.filter((j) => !(j.kind === 'echo' && j.t === t));
-      if (t.layers.length) this.trash = { kind: 'track', ti, d: this.snap(t), L: this.L, playing: this.playing };
-      for (const ly of t.layers) t.fading.push(ly);
-      t.reset();
-      this.maybeReset();
-      this.emitState();
-    }
-
+    /** Alles löschen – die Schichten blenden kurz aus statt hart abzubrechen; „Rückgängig“ holt sie zurück. */
     clearAll() {
       this.flush(null);
       for (const t of this.tracks) this.finishOpsOf(t);
       const any = this.tracks.some((t) => t.layers.length);
       this.ops.length = 0; this.open = null;
       this.jobs = this.jobs.filter((j) => j.kind === 'export');
-      if (any) this.trash = { kind: 'all', d: this.tracks.map((t) => (t.layers.length ? this.snap(t) : null)), L: this.L, playing: this.playing };
+      if (any) this.trash = { d: this.tracks.map((t) => (t.layers.length ? this.snap(t) : null)), L: this.L, playing: this.playing };
       for (const t of this.tracks) { for (const ly of t.layers) t.fading.push(ly); t.reset(); }
       this.L = 0; this.playing = false;
       this.emitState();
@@ -1848,18 +1668,10 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       const tr = this.trash;
       this.trash = null;
       if (!tr) return;
-      if (tr.kind === 'track') {
-        const t = this.tracks[tr.ti];
-        const busy = t.layers.length || this.ops.some((o) => o.t === t) || (this.open && !this.L);
-        if (busy || (this.L && this.L !== tr.L)) { this.event('restoreFail', tr.ti); return; }
-        if (!this.L) { this.L = tr.L; if (tr.playing) this.startTransport(); }
-        this.apply(t, tr.d);
-      } else {
-        if (this.tracks.some((t) => t.layers.length) || this.ops.length) { this.event('restoreFail', -1); return; }
-        this.L = tr.L;
-        tr.d.forEach((d, i) => { if (d) this.apply(this.tracks[i], d); });
-        if (tr.playing) this.startTransport();
-      }
+      if (this.tracks.some((t) => t.layers.length) || this.ops.length) { this.event('restoreFail', 0); return; }
+      this.L = tr.L;
+      tr.d.forEach((d, i) => { if (d) this.apply(this.tracks[i], d); });
+      if (tr.playing) this.startTransport();
       this.emitState();
     }
 
@@ -1868,14 +1680,14 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       let s = 0;
       const count = (arr) => { for (const ly of arr) s += ly.buf.length; };
       for (const t of this.tracks) { count(t.layers); count(t.redo); }
-      if (this.trash) for (const d of this.trash.kind === 'track' ? [this.trash.d] : this.trash.d) if (d) { count(d.layers); count(d.redo); }
+      if (this.trash) for (const d of this.trash.d) if (d) { count(d.layers); count(d.redo); }
       for (const j of this.jobs) if (j.kind === 'merge') s -= j.b.buf.length; // wird gleich frei
       return s;
     }
 
     /**
      * Platz für eine neue Schicht schaffen: erst Wiederherstellbares verwerfen, dann die
-     * ältesten hörbaren Schichten einer Spur im Hintergrund zusammenführen.
+     * ältesten hörbaren Schichten im Hintergrund zusammenführen.
      */
     ensureRoom(need) {
       if (this.memUsed() + need <= this.budget) return true;
@@ -1887,7 +1699,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         for (const t of this.tracks) {
           for (let k = 0; k + 1 < t.layers.length; k++) {
             const a = t.layers[k], b = t.layers[k + 1];
-            if (a.muted || b.muted || a.merging || b.merging || a.next || b.next) continue;
+            if (a.muted || b.muted || !(a.vol > 0) || !(b.vol > 0) || a.merging || b.merging || a.next || b.next) continue;
             if (this.ops.some((o) => o.layer === a || o.layer === b)) continue;
             if (!best || t.layers.length > best.t.layers.length) best = { t, a, b };
             break;
@@ -1903,7 +1715,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     startMerge(t, a, b) {
       a.merging = b.merging = true;
       const start = this.L ? mod(this.f - this.origin, a.buf.length) : 0;
-      this.jobs.push({ kind: 'merge', t, a, b, start, done: 0 });
+      this.jobs.push({ kind: 'merge', t, a, b, r: b.vol / a.vol, start, done: 0 }); // r: b klingt in a gleich laut
       this.event('merged', t.i);
     }
 
@@ -1914,7 +1726,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       }
     }
 
-    /** Laufende Einsetz- und Zusammenführ-Aufträge einer Spur sofort abschließen (selten nötig). */
+    /** Laufende Einsetz- und Zusammenführ-Aufträge sofort abschließen (selten nötig). */
     flush(t) {
       for (let k = 0; k < this.jobs.length; k++) {
         const j = this.jobs[k];
@@ -1962,16 +1774,16 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       return true;
     }
 
-    /** Schicht b in Schicht a verschieben (Summe bleibt in jedem Moment gleich), dann b entfernen. */
+    /** Schicht b in Schicht a verschieben (Summe bleibt in jedem Moment gleich, auch mit Lautstärken), dann b entfernen. */
     mergeStep(j, budget) {
       const t = j.t, A = j.a, B = j.b;
       if (t.layers.indexOf(A) < 0 || t.layers.indexOf(B) < 0) { A.merging = B.merging = false; return true; }
-      const a = A.buf, b = B.buf, len = a.length;
+      const a = A.buf, b = B.buf, len = a.length, r = j.r;
       while (budget > 0 && j.done < len) {
         let p = j.start + j.done;
         if (p >= len) p -= len;
         const m = Math.min(len - p, len - j.done, budget), e = p + m;
-        for (let i = p; i < e; i++) a[i] += b[i];
+        for (let i = p; i < e; i++) a[i] += b[i] * r;
         b.fill(0, p, e);
         j.done += m; budget -= m;
       }
@@ -2020,14 +1832,14 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       return true;
     }
 
+    /** Hörbare Schichten (mit ihrer Lautstärke) portionsweise kopieren; gemischt wird im Hauptthread. */
     exportData() {
       this.flush(null);
       const items = [];
-      this.tracks.forEach((t, ti) => {
-        for (const ly of t.layers) if (!ly.muted) items.push({ ti, src: ly.buf, dst: new Float32Array(ly.buf.length), done: 0 });
-      });
-      const meta = this.tracks.map((t) => ({ len: t.len, vol: t.vol, muted: t.muted }));
-      this.jobs.push({ kind: 'export', items, meta, L: this.L });
+      for (const t of this.tracks) {
+        for (const ly of t.layers) if (!ly.muted && ly.vol > 0) items.push({ vol: ly.vol, src: ly.buf, dst: new Float32Array(ly.buf.length), done: 0 });
+      }
+      this.jobs.push({ kind: 'export', items, L: this.L });
     }
 
     exportStep(j, budget) {
@@ -2041,11 +1853,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         if (it.done < len) return false;
       }
       const transfer = j.items.map((it) => it.dst.buffer);
-      const tracks = j.meta.map((m, ti) => {
-        const layers = j.items.filter((it) => it.ti === ti).map((it) => it.dst);
-        return layers.length ? { layers, len: m.len, vol: m.vol, muted: m.muted } : null;
-      });
-      this.post({ type: 'export', L: j.L, sr: this.sr, tracks }, transfer);
+      this.post({ type: 'export', L: j.L, sr: this.sr, layers: j.items.map((it) => ({ buf: it.dst, vol: it.vol })) }, transfer);
       return true;
     }
 
@@ -2086,7 +1894,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         for (let k = 0; k < ops.length; k++) this.runOp(ops[k], fEnd, f);
       }
 
-      // 4) Wiedergabe: alle Schichten aller Spuren, synchron zum gemeinsamen Ursprung
+      // 4) Wiedergabe: alle Schichten, synchron zum gemeinsamen Ursprung, jede mit ihrer Lautstärke
       let mix = this.mix, tmp = this.tmp;
       if (mix.length < n) { mix = this.mix = new Float32Array(n); tmp = this.tmp = new Float32Array(n); }
       mix.fill(0, 0, n);
@@ -2100,10 +1908,10 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         const t = this.tracks[ti];
         const active = t.layers.length > 0;
         if (!active && !t.fading.length) { t.g = 0; continue; }
-        const target = playing && active && t.state !== 'rec' && !t.muted ? t.vol : 0;
+        const target = playing && active && t.state !== 'rec' ? 1 : 0;
         let g = t.g;
         if (g === 0 && target === 0) {
-          for (const ly of t.layers) { if (ly.hold && f >= ly.until) ly.hold = false; ly.g = ly.muted || ly.hold ? 0 : 1; if (ly.next) this.swapNow(ly); }
+          for (const ly of t.layers) { if (ly.hold && f >= ly.until) ly.hold = false; ly.g = ly.muted || ly.hold ? 0 : ly.vol; if (ly.next) this.swapNow(ly); }
           for (const ly of t.fading) if (ly.next) this.swapNow(ly);
           t.fading.length = 0;
           for (const ly of t.layers) if (ly.fixed) { ly.fixed = false; this.queuePeaks(t, ly); }
@@ -2112,7 +1920,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         tmp.fill(0, 0, n);
         for (const ly of t.layers) {
           if (ly.hold && f >= ly.until) ly.hold = false;
-          this.mixLayer(ly, ly.muted || ly.hold ? 0 : 1, tmp, f, n, origin);
+          this.mixLayer(ly, ly.muted || ly.hold ? 0 : ly.vol, tmp, f, n, origin);
         }
         for (let k = 0; k < t.fading.length; k++) {
           const ly = t.fading[k];
@@ -2170,7 +1978,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       this.f = fEnd;
     }
 
-    /** Eine Schicht in den Spur-Zwischenpuffer mischen, Verstärkung weich zum Ziel führen. */
+    /** Eine Schicht in den Zwischenpuffer mischen, Verstärkung (Lautstärke) weich zum Ziel führen. */
     mixLayer(ly, target, tmp, f, n, origin) {
       let gl = ly.g;
       if (gl === 0 && target === 0) { if (ly.next) this.swapNow(ly); return; }
@@ -2192,7 +2000,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         return;
       }
       if (gl === target) {
-        for (let i = 0; i < n; i++) { tmp[i] += b[p]; if (++p === len) p = 0; }
+        if (gl === 1) for (let i = 0; i < n; i++) { tmp[i] += b[p]; if (++p === len) p = 0; }
+        else for (let i = 0; i < n; i++) { tmp[i] += b[p] * gl; if (++p === len) p = 0; }
         return;
       }
       const sm = this.sm;
@@ -2267,8 +2076,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
         L: this.L, origin: this.origin, playing: this.playing,
         open: o ? { t: o.t.i, k: o.k, x0: o.x0, first: !!o.first, id: o.layer ? o.layer.id : 0, arm: !!o.arm, mode: o.mode, end: o.end < Infinity ? o.end : 0 } : null,
         tracks: this.tracks.map((t) => ({
-          s: t.state, len: t.len, mult: t.mult, muted: t.muted, vol: t.vol,
-          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted })),
+          s: t.state, len: t.len,
+          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted, vol: l.vol })),
           undo: Math.max(0, t.layers.length - 1), redo: t.redo.length,
         })),
       });
@@ -2344,30 +2153,21 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   /** Findet die Roundtrip-Latenz (in Frames) oder null. */
   function analyzeCalib(data, emits, chirp, sr) { return calibAnalyze(data, emits, chirp, sr).lag; }
 
-  const gcd = (a, b) => { while (b) { const t = a % b; a = b; b = t; } return a; };
-
-  /** Rendert eine nahtlose Periode des Mixes (inkl. Limiter, damit nichts übersteuert). */
-  function renderMix(tracks, L, sr, maxSec) {
-    const bufsOf = (t) => (t.layers ? t.layers : t.buf ? [t.buf] : []);
-    const act = tracks.filter((t) => t && !t.muted && t.vol > 0 && bufsOf(t).length);
-    if (!act.length || !L) return null;
-    let m = 1;
-    for (const t of act) { const k = Math.max(1, Math.round(t.len / L)); m = (m / gcd(m, k)) * k; }
-    const cap = Math.max(L, Math.floor((maxSec * sr) / L) * L);
-    const period = Math.min(m * L, cap);
-    const mix = new Float32Array(period);
-    for (const t of act) {
-      const len = t.len, v = t.vol;
-      for (const b of bufsOf(t)) {
-        let p = 0;
-        for (let i = 0; i < period; i++) { mix[i] += b[p] * v; if (++p === len) p = 0; }
-      }
+  /** Rendert eine nahtlose Runde des Mixes (Schichten mit ihrer Lautstärke, Limiter gegen Übersteuern). */
+  function renderMix(layers, L, sr) {
+    const act = (layers || []).filter((l) => l && l.buf && l.buf.length && l.vol > 0);
+    if (!act.length || !(L > 0)) return null;
+    const mix = new Float32Array(L);
+    for (const l of act) {
+      const b = l.buf, len = b.length, v = l.vol;
+      let p = 0;
+      for (let i = 0; i < L; i++) { mix[i] += b[p] * v; if (++p === len) p = 0; }
     }
-    const lim = new Limiter(sr), D = lim.D, out = new Float32Array(period);
+    const lim = new Limiter(sr), D = lim.D, out = new Float32Array(L);
     for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < period; i++) {
+      for (let i = 0; i < L; i++) {
         let y = lim.run(mix[i]);
-        if (pass) { if (y > 1) y = 1; else if (y < -1) y = -1; out[mod(i - D, period)] = y; }
+        if (pass) { if (y > 1) y = 1; else if (y < -1) y = -1; out[mod(i - D, L)] = y; }
       }
     }
     return out;
@@ -2693,7 +2493,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   }
 
   G.LoopCore = LoopCore;
-  G.LoopTools = { Limiter, analyzeCalib, calibAnalyze, renderMix, encodeWav, echoSteps, fft, fftPlan, BINS, NT };
+  G.LoopTools = { Limiter, analyzeCalib, calibAnalyze, renderMix, encodeWav, echoSteps, fft, fftPlan, BINS, VMAX };
 
   // ───────────────────────── AudioWorklet-Registrierung ─────────────────────────
   if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 'function') {
@@ -2722,9 +2522,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 (function () {
   'use strict';
 
-  const VERSION = '1.0.4833146';
-  const NT = 4;
-  const RING_C = 2 * Math.PI * 46;
+  const VERSION = '1.0.156ba2a';
   const Tools = window.LoopTools;
   // Android-App (APK): Die Hülle stellt Speichern, Teilen und „Bildschirm anlassen“ bereit. Diese
   // Schnittstelle ist nur für die mitgelieferte Seite erreichbar; die App hat keinen Netzzugang.
@@ -2741,12 +2539,11 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   const fmt1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const fmtSec = (s) => fmt1.format(s) + ' s';
   const dbText = (db) => (db > 0 ? '+' : db < 0 ? '−' : '') + Math.abs(db) + ' dB';
-  const PLAY_GLYPH = '▶︎';
 
   // ───────────── Einstellungen: nur lokal, niemals Audio ─────────────
   const KEY = 'loopstation.v1';
   const S = (() => {
-    const d = { rtlMs: null, calibrated: false, calSrc: '', inGainDb: 0, aec: false, deviceId: '', nudgeOff: false, view: 'simple', echoFix: true, autoStart: true, dubEnd: 'stop', sens: 'normal', sv: 2 };
+    const d = { rtlMs: null, calibrated: false, calSrc: '', inGainDb: 0, aec: false, deviceId: '', nudgeOff: false, echoFix: true, autoStart: true, dubEnd: 'stop', sens: 'normal', sv: 2 };
     let v = {};
     try { v = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { v = {}; }
     if (typeof v.rtlMs === 'number' && v.rtlMs >= 0 && v.rtlMs <= 600) d.rtlMs = Math.round(v.rtlMs);
@@ -2758,7 +2555,6 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     d.aec = v.aec === true && v.sv >= 2;
     if (typeof v.deviceId === 'string' && v.deviceId.length <= 256) d.deviceId = v.deviceId;
     d.nudgeOff = v.nudgeOff === true;
-    d.view = v.view === 'tracks' ? 'tracks' : 'simple';
     d.echoFix = v.echoFix !== false;
     d.autoStart = v.autoStart !== false;
     d.dubEnd = v.dubEnd === 'replace' ? 'replace' : 'stop';
@@ -2776,8 +2572,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     beat: 0, beatSince: 0, micT: 0,
     micGen: 0, micPending: null, hideTimer: 0, swReg: null, updateOffered: false,
   };
-  const emptyTrack = () => ({ s: 'empty', len: 0, mult: 1, muted: false, vol: 1, layers: [], undo: 0, redo: 0 });
-  let ST = { L: 0, origin: 0, playing: false, open: null, tracks: Array.from({ length: NT }, emptyTrack) };
+  const emptyTrack = () => ({ s: 'empty', len: 0, layers: [], undo: 0, redo: 0 });
+  let ST = { L: 0, origin: 0, playing: false, open: null, tracks: [emptyTrack()] };
   const post = (m, tr) => { if (E.port) E.port.postMessage(m, tr || []); };
   const codeErr = (code) => Object.assign(new Error(code), { code });
 
@@ -2968,9 +2764,9 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     switch (m.type) {
       case 'ready': E.D = m.D || E.D; break;
       case 'state': ST = m; prunePeaks(); render(); break;
-      case 'peaks': setPeaks(m.t, m.id, m.p); break;
+      case 'peaks': setPeaks(m.id, m.p); break;
       case 'm': onMeter(m); break;
-      case 'event': onEvent(m.name, m.t); break;
+      case 'event': onEvent(m.name); break;
       case 'calib': onCalib(m); break;
       case 'calibP': onCalibProgress(m); break;
       case 'export': onExport(m); break;
@@ -3049,15 +2845,14 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     return ms;
   }
 
-  function onEvent(name, t) {
-    const n = t + 1;
+  function onEvent(name) {
     if (name === 'short') showToast('Zu kurz, Aufnahme verworfen. Zum Beenden etwas später tippen.');
     else if (name === 'max') showToast('Maximale Länge von 3 Minuten erreicht.');
-    else if (name === 'undone') showToast(isSimple() && t === 0 ? 'Letzte Schicht entfernt.' : `Spur ${n}: letzte Schicht entfernt.`, 'Wiederherstellen', () => post({ type: 'redo', t }));
-    else if (name === 'cleared') showToast(isSimple() && t === 0 ? 'Aufnahme gelöscht.' : `Spur ${n} gelöscht.`, 'Rückgängig', () => post({ type: 'restore' }), true);
+    else if (name === 'undone') showToast('Letzte Schicht entfernt.', 'Wiederherstellen', () => post({ type: 'redo', t: 0 }));
+    else if (name === 'cleared') showToast('Aufnahme gelöscht.', 'Rückgängig', () => post({ type: 'restore' }), true);
     else if (name === 'merged') showToast('Speicher wird knapp: Die ältesten Schichten wurden zusammengeführt.');
     else if (name === 'full') showToast('Speicher voll. Lösche Schichten oder speichere den Mix als Datei.');
-    else if (name === 'restoreFail') showToast('Wiederherstellen nicht möglich, die Spur ist inzwischen neu belegt.');
+    else if (name === 'restoreFail') showToast('Wiederherstellen nicht möglich, es wurde inzwischen neu aufgenommen.');
   }
 
   // ───────────── Bedienung ─────────────
@@ -3091,18 +2886,18 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     return true;
   }
 
-  function padTap(i, ts) {
+  /** Der große Knopf: aufnehmen, Loop schließen, neue Schicht, Schicht fertig, abspielen. */
+  function mainTap(ts) {
     if (!audioReady()) return;
     const x = timelineAt(ts);
-    const t = ST.tracks[i];
-    const mine = ST.open && ST.open.t === i;
-    const records = !mine && (!t.len || (ST.playing && !t.muted));
+    const t = ST.tracks[0];
+    const records = !ST.open && (!t.len || ST.playing);
     if (records && !E.micOn) {
       showToast('Mikrofon wird eingeschaltet …');
       reopenMic().then((ok) => { if (ok) showToast('Mikrofon bereit. Tippe erneut, um aufzunehmen.'); });
       return;
     }
-    post({ type: 'tap', t: i, x });
+    post({ type: 'tap', t: 0, x });
   }
 
   function playPress(ts) {
@@ -3111,100 +2906,13 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     else if (ST.L) post({ type: 'play' });
   }
 
-  function clearTrack(i) {
-    const had = ST.tracks[i].len > 0;
-    post({ type: 'clear', t: i });
-    if (had) showToast(`Spur ${i + 1} gelöscht.`, 'Rückgängig', () => post({ type: 'restore' }), true);
-    else showToast('Aufnahme verworfen.');
-  }
-
-  // ───────────── Spuren aufbauen ─────────────
-  const R = [];
-  const trackHTML = (i) => `
-    <button class="pad" type="button">
-      <svg class="ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-        <circle class="ring-base" cx="50" cy="50" r="46"/>
-        <circle class="ring-arc" cx="50" cy="50" r="46" transform="rotate(-90 50 50)" stroke-dasharray="0 400" visibility="hidden"/>
-        <g class="ring-head-g" visibility="hidden"><circle class="ring-head" cx="50" cy="4" r="4.2"/></g>
-      </svg>
-      <span class="face">
-        <canvas class="wave" aria-hidden="true"></canvas>
-        <span class="face-in" aria-hidden="true">
-          <svg class="pad-icon"><use href="#i-rec"/></svg>
-          <span class="pad-label">Aufnehmen</span>
-          <span class="pad-time"></span>
-        </span>
-      </span>
-    </button>
-    <div class="trow">
-      <span class="tname">Spur ${i + 1}</span>
-      <button class="ibtn sm undo" type="button" disabled aria-label="Spur ${i + 1}: rückgängig"><svg aria-hidden="true"><use href="#i-undo"/></svg></button>
-      <button class="ibtn sm clear" type="button" disabled aria-label="Spur ${i + 1} löschen"><svg aria-hidden="true"><use href="#i-trash"/></svg></button>
-    </div>
-    <div class="vrow">
-      <button class="ibtn sm mute" type="button" disabled aria-pressed="false" aria-label="Spur ${i + 1} stumm schalten"><svg aria-hidden="true"><use href="#i-speaker"/></svg></button>
-      <input class="vol" type="range" min="0" max="100" step="1" value="100" aria-label="Lautstärke Spur ${i + 1}">
-    </div>`;
-
-  function buildTracks() {
-    const host = $('#tracks');
-    for (let i = 0; i < NT; i++) {
-      const el = document.createElement('section');
-      el.className = 'track';
-      el.dataset.state = 'empty';
-      el.setAttribute('aria-label', 'Spur ' + (i + 1));
-      el.innerHTML = trackHTML(i);
-      host.appendChild(el);
-      const r = {
-        el, pad: $('.pad', el), wave: $('.wave', el), arc: $('.ring-arc', el), head: $('.ring-head-g', el),
-        icon: $('.pad-icon use', el), label: $('.pad-label', el), time: $('.pad-time', el),
-        undo: $('.undo', el), clear: $('.clear', el), mute: $('.mute', el), muteIcon: $('.mute use', el), vol: $('.vol', el),
-        pv: 0, vis: '', waveKey: '', p: -2, timeText: '', dragging: false,
-      };
-      R.push(r);
-      onPress(r.pad, (ts) => padTap(i, ts));
-      r.pad.addEventListener('contextmenu', (e) => e.preventDefault());
-      onPress(r.mute, () => { const t = ST.tracks[i]; if (E.ready && t.len) post({ type: 'mute', t: i, v: !t.muted }); });
-      r.undo.addEventListener('click', () => post({ type: 'undo', t: i }));
-      r.clear.addEventListener('click', () => clearTrack(i));
-      r.vol.addEventListener('input', () => {
-        const v = +r.vol.value / 100;
-        setFill(r.vol);
-        r.vol.setAttribute('aria-valuetext', Math.round(v * 100) + ' Prozent');
-        post({ type: 'vol', t: i, v: v * v });
-        ST.tracks[i].vol = v * v;
-      });
-      r.vol.addEventListener('pointerdown', () => { r.dragging = true; });
-      r.vol.addEventListener('change', () => { r.dragging = false; });
-    }
-    window.addEventListener('pointerup', () => R.forEach((r) => { r.dragging = false; }));
-  }
-
+  /** Füllstand eines Schiebereglers in den Einstellungen. */
   function setFill(input) {
     const min = +input.min, max = +input.max;
     input.style.setProperty('--fill', (((+input.value - min) / (max - min)) * 100).toFixed(1) + '%');
   }
 
   // ───────────── Darstellung ─────────────
-  const VIS = {
-    empty: { label: 'Aufnehmen', icon: 'i-rec', hint: 'Tippen startet die Aufnahme' },
-    rec: { label: 'Aufnahme', icon: 'i-rec', hint: 'Tippen beendet die Aufnahme' },
-    dub: { label: 'Overdub', icon: 'i-layers', hint: 'Tippen beendet den Overdub' },
-    wait: { label: 'Spiel los', icon: 'i-mic', hint: 'Die Aufnahme startet mit deinem ersten Ton. Tippen bricht ab' },
-    play: { label: 'Läuft', icon: 'i-play', hint: 'Tippen startet einen Overdub' },
-    muted: { label: 'Stumm', icon: 'i-mute', hint: 'Tippen schaltet die Spur wieder ein' },
-    ready: { label: 'Bereit', icon: 'i-play', hint: 'Tippen startet die Wiedergabe' },
-  };
-
-  function visOf(i) {
-    const t = ST.tracks[i];
-    const o = ST.open && ST.open.t === i ? ST.open : null;
-    if (o) return o.arm ? 'wait' : o.k === 'rec' ? 'rec' : 'dub';
-    if (!t.len) return 'empty';
-    if (t.muted) return 'muted';
-    return ST.playing ? 'play' : 'ready';
-  }
-
   // Wartet eine Aufnahme lange auf den ersten Ton, gibt der Hinweis einen Tipp.
   let waitSince = 0, waitTimer = 0;
   function trackWait() {
@@ -3217,67 +2925,20 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 
   function render() {
     trackWait();
-    for (let i = 0; i < NT; i++) renderTrack(i);
-    renderTransport();
-    renderSimple();
+    renderMain();
     renderCoach();
     updateWakeLock();
   }
 
-  function renderTrack(i) {
-    const r = R[i], t = ST.tracks[i], vis = visOf(i), v = VIS[vis];
-    const busy = !!(ST.open && ST.open.t === i);
-    const has = t.len > 0;
-    if (r.vis !== vis) {
-      r.vis = vis;
-      r.el.dataset.state = vis;
-      r.icon.setAttribute('href', '#' + v.icon);
-      r.label.textContent = v.label;
-      r.p = -2;
-    }
-    r.pad.setAttribute('aria-label', `Spur ${i + 1}: ${v.label}${has && t.mult > 1 ? ', ' + t.mult + '-fache Länge' : ''}. ${v.hint}.`);
-    r.undo.disabled = !has && !busy;
-    r.undo.setAttribute('aria-label', `Spur ${i + 1}: ${t.undo ? 'letzte Schicht rückgängig machen' : busy && !has ? 'Aufnahme verwerfen' : 'Aufnahme rückgängig machen'}`);
-    r.clear.disabled = !has && !busy;
-    r.mute.disabled = !has;
-    r.mute.setAttribute('aria-pressed', String(!!t.muted));
-    r.mute.setAttribute('aria-label', t.muted ? `Spur ${i + 1} wieder einschalten` : `Spur ${i + 1} stumm schalten`);
-    r.muteIcon.setAttribute('href', t.muted ? '#i-mute' : '#i-speaker');
-    if (!r.dragging) {
-      const sv = Math.round(Math.sqrt(t.vol) * 100);
-      if (+r.vol.value !== sv) r.vol.value = sv;
-      setFill(r.vol);
-      r.vol.setAttribute('aria-valuetext', sv + ' Prozent');
-    }
-    const key = vis + ':' + r.pv + ':' + (has ? 1 : 0) + ':' + layerSig(t);
-    if (r.waveKey !== key) { r.waveKey = key; drawWave(i); }
-  }
-
-  function renderTransport() {
-    const any = ST.tracks.some((t) => t.len > 0);
-    const active = ST.playing || !!ST.open;
-    const pb = $('#btn-play');
-    pb.disabled = !active && !ST.L;
-    pb.classList.toggle('is-stop', active);
-    $('use', pb).setAttribute('href', active ? '#i-stop' : '#i-play');
-    pb.setAttribute('aria-label', active ? 'Alles stoppen' : 'Alle Spuren von vorne starten');
-    $('#btn-clear-all').disabled = !any && !ST.open;
-    $('#btn-export').disabled = !any;
-    $('#loopinfo').textContent = ST.L ? 'Loop ' + fmtSec(ST.L / E.sr) : ST.open && ST.open.first ? (ST.open.arm ? 'Wartet auf deinen Ton …' : 'Erster Loop …') : 'Noch kein Loop';
-  }
-
   function coachText() {
-    if (isSimple()) return coachSimple();
-    if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf eine Spur, um es wieder einzuschalten.';
+    if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf den großen Knopf, um es wieder einzuschalten.';
     const o = ST.open;
-    if (o && o.arm) return waitLong() ? WAIT_LONG : `Spur ${o.t + 1} wartet: Spiel los, die Aufnahme startet mit deinem ersten Ton. Nochmal tippen bricht ab.`;
-    if (o && o.k === 'rec' && o.first) return 'Aufnahme läuft. Tippe nochmal, um den Loop zu schließen.';
-    if (o && o.k === 'rec') return `Spur ${o.t + 1} nimmt auf. Tippe zum Beenden, die Länge rastet auf den Loop ein.`;
-    if (o && o.k === 'dub') return o.mode === 'replace' ? `Overdub auf Spur ${o.t + 1}: Jede Runde ersetzt die vorige. Tippe, sobald eine Runde passt.` : `Overdub auf Spur ${o.t + 1}. Er endet nach einer Runde von selbst.`;
-    if (!ST.L) return S.autoStart ? 'Tippe auf eine Spur und spiel los: Die Aufnahme startet mit deinem ersten Ton. Nochmal tippen schließt den Loop.' : 'Tippe auf eine Spur und spiel los. Nochmal tippen schließt den Loop.';
-    if (!ST.playing) return `Gestoppt. ${PLAY_GLYPH} startet alle Spuren von vorne.`;
-    if (ST.tracks.some((t) => !t.len)) return 'Tippe eine laufende Spur für einen Overdub oder eine leere für eine neue Spur.';
-    return 'Tippe eine Spur für einen Overdub. Der Pfeil zurück entfernt die letzte Schicht.';
+    if (o && o.arm) return waitLong() ? WAIT_LONG : 'Spiel los: Die Aufnahme startet mit deinem ersten Ton. Antippen bricht ab.';
+    if (o && o.k === 'rec') return 'Aufnahme läuft. Spiel deine Phrase und tippe am Ende auf den großen Knopf.';
+    if (o && o.k === 'dub') return o.mode === 'replace' ? 'Jede Runde ersetzt die vorige. Tippe auf den großen Knopf, sobald eine Runde gepasst hat.' : 'Neue Schicht wird aufgenommen. Sie endet nach einer Runde von selbst.';
+    if (!ST.L) return S.autoStart ? 'Tippe auf den großen Knopf und spiel los. Die Aufnahme startet mit deinem ersten Ton.' : 'Tippe auf den großen Knopf und spiel los.';
+    if (!ST.playing) return 'Gestoppt. Der große Knopf spielt alles von vorne ab.';
+    return 'Dein Loop läuft. Schicht antippen: aus/an. Regler darunter: Lautstärke.';
   }
 
   function renderCoach() {
@@ -3291,203 +2952,150 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
 
   // Wellenform-Daten je Schicht (ID → Spitzenwerte) und ihre Versionen
   const PK = new Map(), PV = new Map();
-  function setPeaks(i, id, p) {
+  function setPeaks(id, p) {
     PK.set(id, p);
     PV.set(id, (PV.get(id) || 0) + 1);
-    const r = R[i];
-    if (r) { r.pv++; renderTrack(i); }
-    if (isSimple()) renderSimpleRows();
+    renderRows();
   }
   function prunePeaks() {
     const live = new Set();
     for (const t of ST.tracks) for (const l of t.layers || []) live.add(l.id);
     for (const id of PK.keys()) if (!live.has(id)) { PK.delete(id); PV.delete(id); }
   }
-  /** Hörbare Summe der Schicht-Wellenformen einer Spur. */
-  function trackPeaks(i) {
-    const t = ST.tracks[i];
-    let out = null;
-    for (const l of t.layers || []) {
-      const p = PK.get(l.id);
-      if (l.muted || !p) continue;
-      if (!out) out = new Float32Array(p.length);
-      for (let k = 0; k < p.length; k++) out[k] += p[k];
-    }
-    if (out) for (let k = 0; k < out.length; k++) if (out[k] > 1) out[k] = 1;
-    return out;
-  }
-  const layerSig = (t) => (t.layers || []).map((l) => l.id + (l.muted ? 'm' : '')).join(',');
 
-  /** Radiale Wellenform: der Loop als Kreis, Start oben, im Uhrzeigersinn. */
-  function drawWave(i) {
-    const r = R[i], cv = r.wave;
-    const w = cv.clientWidth, h = cv.clientHeight;
-    if (!w || !h) return;
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const W = Math.round(w * dpr), H = Math.round(h * dpr);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const g = cv.getContext('2d');
-    g.clearRect(0, 0, W, H);
-    const pk = trackPeaks(i);
-    if (!ST.tracks[i].len || !pk) return;
-    const color = getComputedStyle(r.el).getPropertyValue('--wave').trim() || '#888';
-    const cx = W / 2, cy = H / 2, rad = Math.min(W, H) / 2;
-    const base = rad * 0.72, out = rad * 0.25, inn = rad * 0.16, n = pk.length;
-    const dim = r.vis === 'ready' || r.vis === 'muted';
-    g.globalAlpha = dim ? 0.22 : 0.3;
-    g.strokeStyle = color;
-    g.lineWidth = Math.max(1, dpr);
-    g.beginPath();
-    g.arc(cx, cy, base, 0, Math.PI * 2);
-    g.stroke();
-    g.beginPath();
-    const sm = new Float32Array(n);
-    for (let k = 0; k < n; k++) sm[k] = Math.min(1, Math.sqrt(0.25 * pk[(k + n - 1) % n] + 0.5 * pk[k] + 0.25 * pk[(k + 1) % n]));
-    for (let k = 0; k <= n; k++) {
-      const v = sm[k % n];
-      const a = -Math.PI / 2 + (k / n) * Math.PI * 2, rr = base + v * out;
-      if (k) g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); else g.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
-    }
-    for (let k = n; k >= 0; k--) {
-      const v = sm[k % n];
-      const a = -Math.PI / 2 + (k / n) * Math.PI * 2, rr = base - v * inn;
-      g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
-    }
-    g.closePath();
-    g.globalAlpha = dim ? 0.45 : 0.9;
-    g.fillStyle = color;
-    g.fill();
-    g.globalAlpha = 1;
-  }
-
-  /** Pads so groß wie möglich, ohne Scrollen; 2×2 oder 4×1 – je nachdem, was größere Pads ergibt. */
-  function fitLayout() {
-    if (!R.length || isSimple()) return;
-    const app = $('#app'), grid = $('#tracks'), card = R[0].el;
-    const gcs = getComputedStyle(grid), ccs = getComputedStyle(card);
-    const colGap = parseFloat(gcs.columnGap) || 0, rowGap = parseFloat(gcs.rowGap) || 0, pb = parseFloat(gcs.paddingBottom) || 0;
-    const padX = parseFloat(ccs.paddingLeft) + parseFloat(ccs.paddingRight) + parseFloat(ccs.borderLeftWidth) + parseFloat(ccs.borderRightWidth);
-    const cardNon = card.offsetHeight - R[0].pad.offsetHeight;
-    const others = app.offsetHeight - grid.offsetHeight;
-    const vh = window.innerHeight, width = grid.clientWidth;
-    let best = { cols: 2, size: 0 };
-    for (const cols of [2, 4]) {
-      const rows = NT / cols;
-      const byW = (width - (cols - 1) * colGap) / cols - padX;
-      const byH = (vh - others - pb - (rows - 1) * rowGap) / rows - cardNon;
-      const size = Math.min(byW, byH, 236);
-      if (size > best.size + 8) best = { cols, size };
-    }
-    grid.classList.toggle('cols-4', best.cols === 4);
-    document.documentElement.style.setProperty('--pad', Math.max(72, Math.floor(best.size)) + 'px');
-  }
-
-  function setRing(r, p) {
-    if (Math.abs(p - r.p) < 0.0006) return;
-    r.p = p;
-    if (p < 0) {
-      r.arc.setAttribute('visibility', 'hidden');
-      r.head.setAttribute('visibility', 'hidden');
-      return;
-    }
-    r.arc.setAttribute('visibility', 'visible');
-    r.arc.setAttribute('stroke-dasharray', (p >= 1 ? RING_C + 1 : p * RING_C).toFixed(2) + ' ' + (RING_C + 1).toFixed(2));
-    r.head.setAttribute('visibility', p >= 1 ? 'hidden' : 'visible');
-    r.head.setAttribute('transform', 'rotate(' + (p * 360).toFixed(2) + ' 50 50)');
-  }
-
-  // ───────────── Animation (Ringe, Loop-Linie, Pegel) ─────────────
-  let loopP = -1;
-  function tick() {
-    requestAnimationFrame(tick);
-    if (!E.ready || document.hidden) return;
-    const now = performance.now();
-    const H = timelineAt(now);
-    drawMeters(now);
-    if (isSimple()) { tickSimple(H); return; }
-    for (let i = 0; i < NT; i++) {
-      const r = R[i], t = ST.tracks[i];
-      const o = ST.open && ST.open.t === i ? ST.open : null;
-      let p = -1, txt = '';
-      if (o && o.k === 'rec' && !o.arm) {
-        const el = Math.max(0, H - o.x0);
-        if (o.first || !ST.L) { p = 1; txt = fmtSec(Math.floor((el / E.sr) * 10) / 10); }
-        else { const c = el / ST.L; p = c % 1; txt = '×' + Math.max(1, Math.round(c)); }
-      } else if (t.len) {
-        if (ST.playing) p = H <= ST.origin ? 0 : ((H - ST.origin) % t.len) / t.len;
-        if (t.mult > 1) txt = '×' + t.mult;
-      }
-      setRing(r, p);
-      if (r.timeText !== txt) { r.timeText = txt; r.time.textContent = txt; }
-    }
-    const lp = ST.L && ST.playing ? (H <= ST.origin ? 0 : ((H - ST.origin) % ST.L) / ST.L) : 0;
-    if (Math.abs(lp - loopP) > 0.001) { loopP = lp; $('#loopline-fill').style.transform = 'scaleX(' + lp.toFixed(4) + ')'; }
-  }
-
-  // ───────────── Einfache Ansicht: ein großer Knopf, Loop und Schichten als Balken ─────────────
+  // ───────────── Ansicht: ein großer Knopf, der Loop als Balken, Schichten als Balken ─────────────
   const SV = { rows: new Map(), mainKey: '', bar: { st: '', l: '', r: '' }, run: '' };
-  const isSimple = () => S.view !== 'tracks';
   const layerColor = (k) => 'var(--l' + ((k % 8) + 1) + ')';
 
-  function coachSimple() {
-    if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf den großen Knopf, um es wieder einzuschalten.';
-    const o = ST.open;
-    if (o && o.arm && o.t === 0) return waitLong() ? WAIT_LONG : 'Spiel los: Die Aufnahme startet mit deinem ersten Ton. Antippen bricht ab.';
-    if (o && o.k === 'rec' && o.t === 0) return 'Aufnahme läuft. Spiel deine Phrase und tippe am Ende auf den großen Knopf.';
-    if (o && o.k === 'dub' && o.t === 0) return o.mode === 'replace' ? 'Jede Runde ersetzt die vorige. Tippe auf den großen Knopf, sobald eine Runde gepasst hat.' : 'Neue Schicht wird aufgenommen. Sie endet nach einer Runde von selbst.';
-    if (!ST.L) return S.autoStart ? 'Tippe auf den großen Knopf und spiel los. Die Aufnahme startet mit deinem ersten Ton.' : 'Tippe auf den großen Knopf und spiel los.';
-    if (!ST.playing) return 'Gestoppt. Der große Knopf spielt alles von vorne ab.';
-    return 'Dein Loop läuft. Tippe eine Schicht an, um sie aus- oder wieder einzuschalten.';
-  }
-
   /** Was der große Knopf als Nächstes tut – in Worten. */
-  function simpleMain() {
-    const t = ST.tracks[0], o = ST.open && ST.open.t === 0 ? ST.open : null;
+  function mainState() {
+    const t = ST.tracks[0], o = ST.open;
     if (o && o.arm) return { k: 'wait', ico: 'i-mic', title: 'Spiel los', sub: 'Startet mit deinem ersten Ton · Tippen bricht ab' };
-    if (o && o.k === 'rec') return { k: 'rec', ico: 'i-stop', title: o.first ? 'Loop fertig' : 'Aufnahme fertig', sub: 'Tippe am Ende deiner Phrase' };
+    if (o && o.k === 'rec') return { k: 'rec', ico: 'i-stop', title: 'Loop fertig', sub: 'Tippe am Ende deiner Phrase' };
     if (o && o.k === 'dub') return { k: 'dub', ico: 'i-stop', title: 'Schicht fertig', sub: o.mode === 'replace' ? 'Tippe, sobald eine Runde gepasst hat' : 'Endet nach einer Runde von selbst' };
-    if (!t.len) return { k: 'idle', ico: 'i-rec', title: 'Aufnehmen', sub: ST.L ? 'Neue Aufnahme passend zum Loop' : S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel los' };
+    if (!t.len) return { k: 'idle', ico: 'i-rec', title: 'Aufnehmen', sub: S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel los' };
     if (!ST.playing) return { k: 'play', ico: 'i-play', title: 'Abspielen', sub: 'Dein Loop startet von vorne' };
-    if (t.muted) return { k: 'play', ico: 'i-speaker', title: 'Einschalten', sub: 'Die Aufnahme ist stumm geschaltet' };
     return { k: 'add', ico: 'i-plus', title: 'Neue Schicht', sub: S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel etwas dazu' };
   }
 
-  /** Zeilen der Liste: neueste Schicht oben, darunter Spuren aus der 4-Spuren-Ansicht. */
-  function simpleRows() {
-    const rows = [], t0 = ST.tracks[0], o = ST.open;
-    if (o && o.t === 0 && o.k === 'rec') rows.push({ key: 'rec', kind: 'rec', label: 'Schicht 1', color: 0, rec: true, wait: !!o.arm, ti: 0 });
-    const ls = t0.layers || [];
+  /** Zeilen der Liste: neueste Schicht oben. */
+  function layerRows() {
+    const rows = [], o = ST.open, ls = ST.tracks[0].layers || [];
+    if (o && o.k === 'rec') rows.push({ key: 'rec', kind: 'rec', label: 'Schicht 1', color: 0, rec: true, wait: !!o.arm, vol: 1 });
     for (let k = ls.length - 1; k >= 0; k--) {
       const l = ls[k];
-      const mine = !!(o && o.t === 0 && o.k === 'dub' && o.id === l.id);
-      rows.push({ key: 'L' + l.id, kind: 'layer', id: l.id, ti: 0, label: 'Schicht ' + (k + 1), color: k, muted: l.muted, rec: mine, wait: mine && !!o.arm });
-    }
-    for (let i = 1; i < NT; i++) {
-      const t = ST.tracks[i], busy = !!(o && o.t === i);
-      if (!t.len && !busy) continue;
-      rows.push({ key: 'T' + i, kind: 'track', ti: i, label: 'Spur ' + (i + 1) + (t.mult > 1 ? ' · ×' + t.mult : ''), color: 8 - i, muted: t.muted, rec: busy, wait: busy && !!o.arm });
+      const mine = !!(o && o.k === 'dub' && o.id === l.id);
+      rows.push({ key: 'L' + l.id, kind: 'layer', id: l.id, label: 'Schicht ' + (k + 1), color: k, muted: l.muted, vol: l.vol == null ? 1 : l.vol, rec: mine, wait: mine && !!o.arm });
     }
     return rows;
   }
 
-  function makeRow() {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 's-layer';
-    b.innerHTML = '<canvas class="s-lwave" aria-hidden="true"></canvas><span class="s-ph" aria-hidden="true"></span><span class="s-chip l" aria-hidden="true"></span><span class="s-chip r" aria-hidden="true"><svg><use href="#i-speaker"/></svg><span></span></span>';
-    const el = { b, wave: $('.s-lwave', b), l: $('.s-chip.l', b), r: $('.s-chip.r span', b), ico: $('.s-chip.r use', b), row: null, drawKey: '' };
-    b.addEventListener('mousedown', (e) => e.preventDefault());
-    b.addEventListener('click', () => {
-      const row = el.row;
-      if (!E.ready || !row || row.rec) return;
-      if (row.kind === 'layer') post({ type: 'lmute', t: row.ti, id: row.id, v: !row.muted });
-      else if (row.kind === 'track') post({ type: 'mute', t: row.ti, v: !row.muted });
+  // ───────────── Lautstärke je Schicht ─────────────
+  // Eigener Regler statt <input type="range">: Er springt beim Antippen nicht (wichtig beim Scrollen
+  // durch die Liste) und bewegt sich erst, wenn man waagerecht zieht. Bei 100 % rastet er leicht ein.
+  const VOL_MAX = 150;                                         // Prozent; Verstärkung = (Prozent/100)², also bis +7 dB
+  const volGain = (pct) => (pct / 100) * (pct / 100);
+  const volPct = (g) => Math.round(Math.sqrt(Math.max(0, g)) * 100);
+  const snapVol = (v) => { v = clamp(Math.round(v), 0, VOL_MAX); return Math.abs(v - 100) <= 4 ? 100 : v; };
+
+  /** Regler anzeigen (ohne zu senden). */
+  function showVol(el, pct) {
+    if (el.pct === pct) return;
+    el.pct = pct;
+    el.fader.style.setProperty('--v', (pct / VOL_MAX).toFixed(4));
+    el.fader.setAttribute('aria-valuenow', String(pct));
+    el.fader.setAttribute('aria-valuetext', pct + ' Prozent');
+    el.volv.textContent = pct + ' %';
+  }
+
+  /** Lautstärke setzen: wirkt sofort; commit (Regler losgelassen) lässt den Kern den Zustand melden. */
+  function setVol(el, pct, commit) {
+    const row = el.row;
+    if (!row || row.kind !== 'layer' || row.rec) return;
+    pct = snapVol(pct);
+    const g = volGain(pct);
+    const l = (ST.tracks[0].layers || []).find((x) => x.id === row.id);
+    if (l) l.vol = g;
+    row.vol = g;
+    showVol(el, pct);
+    drawRow(el);
+    if (E.ready) post({ type: 'lvol', t: 0, id: row.id, v: g, commit: !!commit });
+    if (commit) { el.pend = pct; el.pendT = performance.now() + 1000; }
+  }
+
+  function makeFader(el) {
+    const f = el.fader;
+    let d = null;
+    const off = () => f.getAttribute('aria-disabled') === 'true';
+    const pos = (e) => { const r = $('.fader-track', f).getBoundingClientRect(); return ((e.clientX - r.left) / (r.width || 1)) * VOL_MAX; };
+    const width = () => $('.fader-track', f).getBoundingClientRect().width || 1;
+    const grab = (e) => {
+      d.on = true; el.drag = true; f.classList.add('drag');
+      try { if (!f.hasPointerCapture(e.pointerId)) f.setPointerCapture(e.pointerId); } catch (err) { /* nicht unterstützt */ }
+    };
+    const end = () => {
+      if (d && d.on) setVol(el, el.pct, true);
+      d = null; el.drag = false; f.classList.remove('drag');
+      // Nach Berührung den Fokus abgeben: Fußpedal-Tasten steuern wieder den großen Knopf
+      if (document.activeElement === f && !f.matches(':focus-visible')) f.blur();
+    };
+    f.addEventListener('mousedown', (e) => e.preventDefault());
+    f.addEventListener('pointerdown', (e) => {
+      if (off() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      d = { id: e.pointerId, x0: e.clientX, y0: e.clientY, v0: el.pct, w: width(), on: false, mouse: e.pointerType === 'mouse' };
+      if (d.mouse) { grab(e); setVol(el, pos(e)); }        // Maus: Klick setzt, Ziehen regelt
     });
+    f.addEventListener('pointermove', (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      if (d.mouse) { setVol(el, pos(e)); return; }
+      const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+      if (!d.on) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { d = null; return; } // senkrecht: Die Liste scrollt
+        if (Math.abs(dx) < 8) return;
+        grab(e); d.x0 = e.clientX;                          // ab hier relativ: kein Sprung beim Anfassen
+        return;
+      }
+      setVol(el, d.v0 + (dx / d.w) * VOL_MAX);
+    });
+    f.addEventListener('pointerup', end);
+    f.addEventListener('pointercancel', end);
+    f.addEventListener('lostpointercapture', (e) => { if (d && d.on && e.pointerId === d.id && !f.hasPointerCapture(e.pointerId)) end(); });
+    f.addEventListener('keydown', (e) => {
+      if (off()) return;
+      const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -25, PageUp: 25 }[e.key];
+      const v = step ? el.pct + step : e.key === 'Home' ? 0 : e.key === 'End' ? VOL_MAX : null;
+      if (v === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setVol(el, v, true);
+    });
+  }
+
+  function makeRow() {
+    const b = document.createElement('div');
+    b.className = 's-layer';
+    b.innerHTML =
+      '<button class="s-tog" type="button"><canvas class="s-lwave" aria-hidden="true"></canvas><span class="s-ph" aria-hidden="true"></span>' +
+      '<span class="s-chip l" aria-hidden="true"></span><span class="s-chip r" aria-hidden="true"><svg><use href="#i-speaker"/></svg><span></span></span></button>' +
+      '<div class="s-vol"><div class="fader" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="' + VOL_MAX + '">' +
+      '<span class="fader-track" aria-hidden="true"><span class="fader-fill"></span><span class="fader-unity"></span><span class="fader-thumb"></span></span></div>' +
+      '<span class="s-volv" aria-hidden="true"></span></div>';
+    const el = {
+      b, tog: $('.s-tog', b), wave: $('.s-lwave', b), l: $('.s-chip.l', b), r: $('.s-chip.r span', b), ico: $('.s-chip.r use', b),
+      vol: $('.s-vol', b), fader: $('.fader', b), volv: $('.s-volv', b), row: null, drawKey: '', pct: -1, drag: false, pend: null, pendT: 0,
+    };
+    el.tog.addEventListener('mousedown', (e) => e.preventDefault());
+    el.tog.addEventListener('click', () => {
+      const row = el.row;
+      if (!E.ready || !row || row.rec || row.kind !== 'layer') return;
+      post({ type: 'lmute', t: 0, id: row.id, v: !row.muted });
+    });
+    makeFader(el);
     return el;
   }
 
-  function renderSimpleRows() {
-    const list = $('#s-list'), rows = simpleRows();
+  function renderRows() {
+    const list = $('#s-list'), rows = layerRows(), now = performance.now();
     $('#s-empty').hidden = rows.length > 0;
     const seen = new Set();
     rows.forEach((row, idx) => {
@@ -3504,23 +3112,31 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       const word = row.wait ? 'wartet' : row.rec ? 'nimmt auf' : row.muted ? 'aus' : 'an';
       if (el.r.textContent !== word) el.r.textContent = word;
       el.ico.setAttribute('href', row.wait ? '#i-mic' : row.rec ? '#i-rec' : row.muted ? '#i-mute' : '#i-speaker');
-      el.b.disabled = !!row.rec;
-      el.b.setAttribute('aria-pressed', String(!row.muted));
-      el.b.setAttribute('aria-label', row.label + ': ' + (row.wait ? 'wartet auf deinen ersten Ton' : row.rec ? 'wird gerade aufgenommen' : row.muted ? 'aus. Tippen schaltet sie ein.' : 'an. Tippen schaltet sie aus.'));
+      el.tog.disabled = !!row.rec;
+      el.tog.setAttribute('aria-pressed', String(!row.muted));
+      el.tog.setAttribute('aria-label', row.label + ': ' + (row.wait ? 'wartet auf deinen ersten Ton' : row.rec ? 'wird gerade aufgenommen' : row.muted ? 'aus. Tippen schaltet sie ein.' : 'an. Tippen schaltet sie aus.'));
+      el.vol.hidden = row.kind !== 'layer';
+      el.fader.setAttribute('aria-disabled', String(!!row.rec));
+      el.fader.tabIndex = row.rec ? -1 : 0;
+      el.fader.setAttribute('aria-label', 'Lautstärke ' + row.label);
+      // Während des Ziehens und kurz danach zählt die Anzeige, bis der Kern den neuen Wert bestätigt
+      const incoming = volPct(row.vol);
+      if (!el.drag && (el.pend === null || incoming === el.pend || now > el.pendT)) { el.pend = null; showVol(el, incoming); }
       drawRow(el);
     });
     for (const [k, el] of SV.rows) if (!seen.has(k)) { el.b.remove(); SV.rows.delete(k); }
     const n = (ST.tracks[0].layers || []).length;
     $('#s-count').textContent = n ? (n === 1 ? '1 Schicht' : n + ' Schichten') : 'Schichten';
-    $('#s-hint').textContent = n ? 'Antippen: aus / an' : '';
+    $('#s-hint').textContent = n ? 'Antippen: an/aus' : '';
   }
 
-  /** Lineare Wellenform einer Schicht – gleiche Breite wie der Loop-Balken. */
+  /** Lineare Wellenform einer Schicht – gleiche Breite wie der Loop-Balken, Höhe folgt der Lautstärke. */
   function drawRow(el) {
     const row = el.row, cv = el.wave;
     const w = cv.clientWidth, h = cv.clientHeight;
-    const ver = row.kind === 'layer' ? PV.get(row.id) || 0 : row.kind === 'track' ? R[row.ti].pv + layerSig(ST.tracks[row.ti]) : 0;
-    const key = row.key + ':' + ver + ':' + el.b.dataset.st + ':' + w + 'x' + h + ':' + row.color;
+    const pct = el.pct < 0 ? 100 : el.pct;
+    const ver = row.kind === 'layer' ? PV.get(row.id) || 0 : 0;
+    const key = row.key + ':' + ver + ':' + el.b.dataset.st + ':' + w + 'x' + h + ':' + row.color + ':' + pct;
     if (key === el.drawKey || !w || !h) return;
     el.drawKey = key;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -3528,10 +3144,10 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext('2d');
     g.clearRect(0, 0, W, H);
-    const pk = row.kind === 'layer' ? PK.get(row.id) : row.kind === 'track' ? trackPeaks(row.ti) : null;
+    const pk = row.kind === 'layer' ? PK.get(row.id) : null;
     if (!pk) return;
-    const n = pk.length, mid = H / 2, amp = H * 0.4;
-    const v = (k) => Math.min(1, Math.sqrt(0.25 * pk[Math.max(0, k - 1)] + 0.5 * pk[k] + 0.25 * pk[Math.min(n - 1, k + 1)]));
+    const n = pk.length, mid = H / 2, amp = H * 0.4, s = pct / 100;
+    const v = (k) => Math.min(1, s * Math.sqrt(0.25 * pk[Math.max(0, k - 1)] + 0.5 * pk[k] + 0.25 * pk[Math.min(n - 1, k + 1)]));
     g.beginPath();
     g.moveTo(0, mid);
     for (let k = 0; k < n; k++) g.lineTo(((k + 0.5) / n) * W, mid - v(k) * amp - 0.6 * dpr);
@@ -3544,9 +3160,8 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     g.globalAlpha = 1;
   }
 
-  function renderSimple() {
-    if (!isSimple()) return;
-    const m = simpleMain(), main = $('#s-main');
+  function renderMain() {
+    const m = mainState(), main = $('#s-main');
     const mk = m.k + '|' + m.title + '|' + m.sub;
     if (SV.mainKey !== mk) {
       SV.mainKey = mk;
@@ -3556,19 +3171,19 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       $('#s-main-sub').textContent = m.sub;
       main.setAttribute('aria-label', m.title + '. ' + m.sub + '.');
     }
-    const t0 = ST.tracks[0], any = ST.tracks.some((t) => t.len > 0);
-    $('#s-undo').disabled = !t0.len && !(ST.open && ST.open.t === 0);
+    const any = ST.tracks[0].len > 0;
+    $('#s-undo').disabled = !any && !ST.open;
     $('#s-stop').disabled = !ST.playing && !ST.open;
     $('#s-clear').disabled = !any && !ST.open;
     $('#s-export').disabled = !any;
-    renderSimpleRows();
+    renderRows();
   }
 
   /** Pro Bild: Abspielposition im Loop-Balken und in allen Schicht-Balken. */
-  function tickSimple(H) {
+  function tickBar(H) {
     const o = ST.open, bar = $('#s-bar');
     let st, l = '', r = '', ph = 0;
-    if (o && o.k === 'rec' && !o.arm && (o.first || !ST.L)) { st = 'rec'; l = '● Aufnahme'; r = fmtSec(Math.floor((Math.max(0, H - o.x0) / E.sr) * 10) / 10); }
+    if (o && o.k === 'rec' && !o.arm) { st = 'rec'; l = '● Aufnahme'; r = fmtSec(Math.floor((Math.max(0, H - o.x0) / E.sr) * 10) / 10); }
     else if (o && o.arm && !ST.L) { st = 'wait'; l = 'Wartet auf deinen Ton …'; }
     else if (!ST.L) { st = 'empty'; r = 'Noch kein Loop'; }
     else if (!ST.playing) { st = 'stop'; l = 'Gestoppt'; r = fmtSec(ST.L / E.sr); }
@@ -3577,9 +3192,9 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       st = o ? (o.arm ? 'wait' : 'dub') : 'play';
       if (o && o.arm) l = 'Wartet auf deinen Ton …';
       else if (o && o.k === 'dub') {
-        const tl = ST.tracks[o.t].len || ST.L, rd = Math.floor((H - o.x0) / tl) + 1;
+        const rd = Math.floor((H - o.x0) / ST.L) + 1;
         l = o.mode === 'replace' && rd > 1 ? '● Runde ' + rd + ' ersetzt' : '● Neue Schicht';
-      } else l = o ? '● Aufnahme' : fmtSec(Math.floor(((ph * ST.L) / E.sr) * 10) / 10);
+      } else l = fmtSec(Math.floor(((ph * ST.L) / E.sr) * 10) / 10);
       r = fmtSec(ST.L / E.sr);
     }
     const B = SV.bar;
@@ -3590,32 +3205,22 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     const run = ST.playing && ST.L ? '1' : '0';
     if (SV.run !== run) { SV.run = run; $('#simple').dataset.run = run; }
     if (run === '1') {
-      for (const el of SV.rows.values()) {
-        const t = ST.tracks[el.row.ti];
-        const len = t.len || ST.L;
-        el.b.style.setProperty('--ph', (H <= ST.origin ? 0 : ((H - ST.origin) % len) / len).toFixed(4));
-      }
+      const v = ph.toFixed(4);
+      for (const el of SV.rows.values()) el.b.style.setProperty('--ph', v);
     }
   }
 
   function redrawAll() {
-    R.forEach((r, i) => drawWave(i));
     for (const el of SV.rows.values()) { el.drawKey = ''; drawRow(el); }
   }
 
-  function setView(v) {
-    S.view = v === 'tracks' ? 'tracks' : 'simple';
-    saveSettings();
-    applyView();
-  }
-
-  function applyView() {
-    document.body.dataset.view = S.view;
-    $$('.viewsw button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S.view)));
-    R.forEach((r) => { r.waveKey = ''; r.p = -2; r.vis = ''; });
-    SV.mainKey = ''; SV.bar = { st: '', l: '', r: '' }; SV.run = '';
-    render();
-    requestAnimationFrame(() => { fitLayout(); redrawAll(); });
+  // ───────────── Animation (Loop-Balken, Pegel) ─────────────
+  function tick() {
+    requestAnimationFrame(tick);
+    if (!E.ready || document.hidden) return;
+    const now = performance.now();
+    drawMeters(now);
+    tickBar(timelineAt(now));
   }
 
   // ───────────── Pegelanzeige und Übersteuerungs-Warnung ─────────────
@@ -3935,7 +3540,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   }
 
   function openExport() {
-    if (!E.ready || !ST.tracks.some((t) => t.len)) return;
+    if (!E.ready || !ST.tracks[0].len) return;
     E.exportFile = null;
     $('#exp-info').textContent = 'Mix wird erstellt …';
     $('#btn-dl').disabled = true;
@@ -3949,15 +3554,15 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
   function onExport(m) {
     if (!$('#dlg-export').open) return;
     setTimeout(() => {
-      const out = Tools.renderMix(m.tracks, m.L, m.sr, 180);
-      if (!out) { $('#exp-info').textContent = 'Alle Spuren sind stumm oder leer, es gibt nichts zu exportieren.'; return; }
+      const out = Tools.renderMix(m.layers, m.L, m.sr);
+      if (!out) { $('#exp-info').textContent = 'Alle Schichten sind aus oder auf 0 %, es gibt nichts zu exportieren.'; return; }
       const wav = Tools.encodeWav(out, m.sr);
       const d = new Date(), z = (n) => String(n).padStart(2, '0');
       const name = `Loopstation_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}.wav`;
       try { E.exportFile = new File([wav], name, { type: 'audio/wav' }); } catch (e) { E.exportFile = Object.assign(new Blob([wav], { type: 'audio/wav' }), { name }); }
-      const used = m.tracks.filter((t) => t && !t.muted && t.vol > 0).length;
+      const used = m.layers.length;
       const mb = wav.byteLength / 1048576;
-      $('#exp-info').textContent = `${fmtSec(out.length / m.sr)} · ${used} ${used === 1 ? 'Spur' : 'Spuren'} · WAV ${fmt1.format(m.sr / 1000)} kHz/16 Bit · ${mb < 1 ? Math.max(1, Math.round(mb * 1024)) + ' KB' : fmt1.format(mb) + ' MB'}`;
+      $('#exp-info').textContent = `${fmtSec(out.length / m.sr)} · ${used} ${used === 1 ? 'Schicht' : 'Schichten'} · WAV ${fmt1.format(m.sr / 1000)} kHz/16 Bit · ${mb < 1 ? Math.max(1, Math.round(mb * 1024)) + ' KB' : fmt1.format(mb) + ' MB'}`;
       $('#btn-dl').disabled = false;
       $('#btn-share').disabled = false;
     }, 20);
@@ -4100,7 +3705,6 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       $('#app').inert = false;
       document.title = 'Loopstation';
       render();
-      R.forEach((r, i) => drawWave(i));
       setTimeout(() => { if (S.rtlMs === null) applyLatency(); }, 1200);
       updateResume();
     } catch (e) {
@@ -4171,7 +3775,6 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       $('#btn-start').disabled = true;
       return;
     }
-    buildTracks();
     drawIntroArt();
     $('#ver').textContent = VERSION;
     if (!window.isSecureContext) setStartError(errText({ code: 'insecure' }));
@@ -4182,8 +3785,7 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     toastEl.addEventListener('mouseenter', () => holdToast(true));
     toastEl.addEventListener('mouseleave', () => holdToast(false));
     $('#btn-start').addEventListener('click', start);
-    $$('.viewsw button').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.view)));
-    onPress($('#s-main'), (ts) => padTap(0, ts));
+    onPress($('#s-main'), mainTap);
     $('#s-main').addEventListener('contextmenu', (e) => e.preventDefault());
     $('#s-undo').addEventListener('click', () => post({ type: 'undo', t: 0 }));
     onPress($('#s-stop'), playPress);
@@ -4193,12 +3795,6 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
     });
     $('#s-export').addEventListener('click', openExport);
     $('#dlg-resume').addEventListener('click', resumeAudio); // überall tippen setzt fort (Nutzergeste)
-    onPress($('#btn-play'), playPress);
-    $('#btn-clear-all').addEventListener('click', () => {
-      post({ type: 'clearAll' });
-      showToast('Alle Spuren gelöscht.', 'Rückgängig', () => post({ type: 'restore' }), true);
-    });
-    $('#btn-export').addEventListener('click', openExport);
     $('#btn-dl').addEventListener('click', downloadExport);
     if (NATIVE) $('#btn-dl span').textContent = 'Speichern';
     $('#btn-share').addEventListener('click', shareExport);
@@ -4248,37 +3844,29 @@ body[data-view="simple"] .app { height: 100vh; height: 100dvh; min-height: 0; ma
       $$('[data-close]', d).forEach((b) => b.addEventListener('click', () => closeDialog(d)));
     });
 
+    // Großer Knopf und „Letzte Schicht weg“ – auch per Bluetooth-Fußpedal (Pfeil-/Bildtasten)
     document.addEventListener('keydown', (e) => {
       if (!E.ready || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if ($('dialog[open]')) return;
-      const tag = (e.target && e.target.tagName) || '';
-      if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && e.target.type !== 'range')) return;
-      if (isSimple()) {
-        // Großer Knopf und „Letzte Schicht weg“ – auch per Bluetooth-Fußpedal (Pfeil-/Bildtasten)
-        const k = e.key;
-        if ((k === ' ' || k === 'Enter') && tag === 'BUTTON') return;
-        if (k === ' ' || k === 'Enter' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); padTap(0, e.timeStamp); return; }
-        if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); post({ type: 'undo', t: 0 }); return; }
-      }
-      if (/^[1-4]$/.test(e.key)) { e.preventDefault(); padTap(+e.key - 1, e.timeStamp); }
-      else if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'INPUT') { e.preventDefault(); playPress(e.timeStamp); }
+      const tg = e.target, tag = (tg && tg.tagName) || '';
+      if (tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'INPUT' || (tg && tg.getAttribute && tg.getAttribute('role') === 'slider')) return;
+      const k = e.key;
+      if ((k === ' ' || k === 'Enter') && tag === 'BUTTON') return;
+      if (k === ' ' || k === 'Enter' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); mainTap(e.timeStamp); return; }
+      if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); post({ type: 'undo', t: 0 }); }
     });
 
     document.addEventListener('visibilitychange', () => { if (document.hidden) onHidden(); else onVisible(); });
     window.addEventListener('pagehide', () => { onHidden(); closeMic(); });
     window.addEventListener('pageshow', (e) => { if (e.persisted) onVisible(); });
     window.addEventListener('beforeunload', (e) => {
-      if (ST.tracks.some((t) => t.len)) { e.preventDefault(); e.returnValue = ''; }
+      if (ST.tracks[0].len) { e.preventDefault(); e.returnValue = ''; }
     });
 
-    applyView();
-    let rz = 0, fz = 0;
+    let rz = 0;
     const redraw = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(redrawAll); };
-    const refit = () => { cancelAnimationFrame(fz); fz = requestAnimationFrame(fitLayout); };
-    if ('ResizeObserver' in window) { const ro = new ResizeObserver(redraw); R.forEach((r) => ro.observe(r.wave)); ro.observe($('#s-list')); }
-    window.addEventListener('resize', () => { refit(); redraw(); });
-    window.addEventListener('orientationchange', refit);
-    fitLayout();
+    if ('ResizeObserver' in window) new ResizeObserver(redraw).observe($('#s-list'));
+    window.addEventListener('resize', redraw);
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     if (mq.addEventListener) mq.addEventListener('change', redraw);
 

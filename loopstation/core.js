@@ -12,9 +12,10 @@
  *   (rtl = Roundtrip-Latenz). Deshalb landen Aufnahmen genau dort, wo man sie hört.
  *
  * Schichten
- *   Jede Spur besteht aus Schichten: die erste Aufnahme und jeder Overdub sind eigene
+ *   Der Loop besteht aus Schichten: die erste Aufnahme und jeder Overdub sind eigene
  *   Puffer gleicher Länge. Rückgängig/Wiederherstellen verschiebt nur eine Schicht
- *   (sofort, mit kurzer Blende), Schichten lassen sich einzeln stumm schalten.
+ *   (sofort, mit kurzer Blende). Jede Schicht lässt sich einzeln stumm schalten und in
+ *   der Lautstärke regeln (weich, ohne Knacken; gilt auch für den Export).
  *
  * Echo herausrechnen
  *   Ohne Kopfhörer nimmt das Mikrofon die laufenden Schichten mit auf. Zu jeder neuen Aufnahme
@@ -31,7 +32,7 @@
  *
  * Echtzeit-Regel
  *   Nichts im Audio-Thread darf lange blockieren. Große Kopien laufen nativ (TypedArray.set)
- *   und portionsweise pro Audio-Block (Spur einsetzen, Zusammenführen, Wellenform, Export).
+ *   und portionsweise pro Audio-Block (Aufnahme einsetzen, Zusammenführen, Wellenform, Export).
  *
  * Datenschutz: Dieser Code hat keinerlei Netzwerkzugriff. Audio existiert nur im Speicher.
  */
@@ -42,7 +43,8 @@
   const CH = 1 << CB;
   const CM = CH - 1;
   const BINS = 200;                   // Auflösung der Wellenform-Vorschau
-  const NT = 4;                       // Anzahl Spuren
+  const NT = 1;                       // ein Loop mit seinen Schichten
+  const VMAX = 2.25;                  // höchste Schicht-Lautstärke (Regler 150 % → +7 dB)
   const CEIL = Math.pow(10, -1 / 20); // −1 dBFS
   const JOB_PEAKS = 16384;            // Samples pro Audio-Block für die Wellenform
   const JOB_COPY = 65536;             // Samples pro Audio-Block für Kopien
@@ -224,13 +226,13 @@
   }
 
   class Track {
-    constructor(i) { this.i = i; this.vol = 1; this.g = 0; this.fading = []; this.reset(); }
+    constructor(i) { this.i = i; this.g = 0; this.fading = []; this.reset(); }
     reset() {
       this.layers = []; this.redo = [];
-      this.len = 0; this.mult = 1; this.muted = false; this.state = 'empty';
+      this.len = 0; this.state = 'empty';
       this.endAt = null;                            // Zeitachsen-Position des automatischen Rundenendes
     }
-    /** Puffer der ersten Schicht (Grundaufnahme) – null, wenn die Spur leer ist. */
+    /** Puffer der ersten Schicht (Grundaufnahme) – null, solange nichts aufgenommen ist. */
     get buf() { return this.layers.length ? this.layers[0].buf : null; }
   }
 
@@ -261,7 +263,6 @@
       this.sm = 1 - Math.exp(-1 / (0.005 * sr));    // ~5 ms Glättung gegen Klicks
       this.XF = Math.max(16, Math.round(0.008 * sr)); // Blenden an Schnittstellen
       this.minFirst = Math.round(0.25 * sr);
-      this.minNext = Math.round(0.1 * sr);
       this.maxLen = Math.round(180 * sr);           // max. 3 Minuten pro Aufnahme
       this.budget = 36e6;                           // max. Samples aller Schichten (≈ 144 MB)
       this.tracks = [];
@@ -295,25 +296,21 @@
           this.playing = false;
           this.emitState();
           break;
-        case 'mute': {
-          const t = this.tracks[ti];
-          if (t && t.layers.length) { t.muted = !!m.v; this.emitState(); }
-          break;
-        }
         case 'lmute': {
           const t = this.tracks[ti];
           const ly = t && t.layers.find((l) => l.id === m.id);
           if (ly) { this.flush(t); ly.muted = !!m.v; this.emitState(); }
           break;
         }
-        case 'vol': {
-          const t = this.tracks[ti];
-          if (t) t.vol = Math.max(0, Math.min(1.5, +m.v || 0));
+        case 'lvol': {
+          // Lautstärke einer Schicht: wirkt sofort und weich; „commit“ (Regler losgelassen) meldet den Zustand
+          const t = this.tracks[ti], v = +m.v;
+          const ly = t && (t.layers.find((l) => l.id === m.id) || t.redo.find((l) => l.id === m.id));
+          if (ly && Number.isFinite(v)) { ly.vol = Math.max(0, Math.min(VMAX, v)); if (m.commit) this.emitState(); }
           break;
         }
         case 'undo': this.undo(ti); break;
         case 'redo': this.redo(ti); break;
-        case 'clear': this.clear(ti); break;
         case 'clearAll': this.clearAll(); break;
         case 'restore': this.restore(); break;
         case 'dropTrash': this.trash = null; break;
@@ -352,7 +349,7 @@
       return x;
     }
 
-    /** Ein Tipp auf eine Spur: Bedeutung hängt vom aktuellen Zustand ab. */
+    /** Ein Tipp auf den großen Knopf: Bedeutung hängt vom aktuellen Zustand ab. */
     tap(ti, x) {
       const t = this.tracks[ti];
       if (!t) return;
@@ -368,23 +365,16 @@
         return;
       }
       t.endAt = null;
-      if (!t.layers.length) {
-        if (this.L > 0 && !this.playing) { this.startTransport(); x = this.origin; }
-        this.startRec(t, x);
-      } else if (!this.playing) {
-        this.startTransport();
-      } else if (t.muted) {
-        t.muted = false;
-      } else {
-        this.startDub(t, x);
-      }
+      if (!t.layers.length) this.startRec(t, x);
+      else if (!this.playing) this.startTransport();
+      else this.startDub(t, x);
       this.emitState();
     }
 
     startTransport() { this.playing = true; this.origin = this.f; }
 
     newLayer(len) {
-      return { id: ++this.uid, buf: new Float32Array(len), muted: false, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0 };
+      return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0 };
     }
 
     /** Jede Aufnahme merkt sich Latenz und Ursprung ihres Starts – spätere Änderungen verschieben nichts. */
@@ -397,10 +387,10 @@
       };
     }
 
+    /** Erste Aufnahme: legt die Looplänge fest. */
     startRec(t, x) {
-      if (this.L > 0 && x < this.origin) x = this.origin;
       const op = this.newOp('rec', t, x);
-      op.first = this.L === 0;
+      op.first = true;
       if (this.autoStart) this.arm(op, x); else this.begin(op, x);
       this.ops.push(op); this.open = op;
     }
@@ -587,23 +577,13 @@
         if (L < this.minFirst) { this.cancel(op); this.event('short', t.i); return false; }
         this.L = L; this.origin = op.x0; this.playing = true;
         const ly = this.newLayer(L);
-        t.layers = [ly]; t.redo = []; t.len = L; t.mult = 1; t.state = 'play'; t.g = 0;
+        t.layers = [ly]; t.redo = []; t.len = L; t.state = 'play'; t.g = 0;
         op.buf = ly.buf; op.layer = ly; op.tail = new Float32Array(XF); op.org = op.x0; op.x1 = op.x0 + L + XF;
         this.startFill(op, 0);
         return true;
       }
-      // Weitere Spur: Länge rastet auf ein Vielfaches des ersten Loops ein.
-      const d = x - op.xon;
-      if (d < this.minNext) { this.cancel(op); this.event('short', t.i); return false; }
-      const L = this.L;
-      let k = Math.max(1, Math.round(d / L));
-      const kmax = Math.max(1, Math.floor(this.maxLen / L));
-      if (k > kmax) k = kmax;
-      const len = k * L, ly = this.newLayer(len);
-      t.layers = [ly]; t.redo = []; t.len = len; t.mult = k; t.state = 'play'; t.g = 0;
-      op.buf = ly.buf; op.layer = ly; op.x1 = Math.max(x, op.nx) + XF;
-      this.startFill(op, mod(op.x0 - op.org, len));
-      return true;
+      this.cancel(op);                                  // (kann nicht vorkommen: es gibt nur den einen Loop)
+      return false;
     }
 
     /**
@@ -827,7 +807,7 @@
       }
     }
 
-    /** Letzte Schicht entfernen (sofort, mit kurzer Ausblende). Ohne Overdubs: Spur löschen. */
+    /** Letzte Schicht entfernen (sofort, mit kurzer Ausblende). Ohne Overdubs: alles löschen. */
     undo(ti) {
       const t = this.tracks[ti];
       if (!t) return;
@@ -840,7 +820,7 @@
       }
       this.finishOpsOf(t);
       this.flush(t);
-      if (t.layers.length <= 1) { this.clear(ti); this.event('cleared', ti); return; }
+      if (t.layers.length <= 1) { this.clearAll(); this.event('cleared', ti); return; }
       const ly = t.layers.pop();
       t.redo.push(ly);
       t.fading.push(ly);
@@ -863,38 +843,25 @@
     }
 
     snap(t) {
-      return { layers: t.layers, redo: t.redo, len: t.len, mult: t.mult, muted: t.muted, vol: t.vol };
+      return { layers: t.layers, redo: t.redo, len: t.len };
     }
 
     apply(t, d) {
-      t.layers = d.layers; t.redo = d.redo; t.len = d.len; t.mult = d.mult; t.muted = d.muted; t.vol = d.vol;
+      t.layers = d.layers; t.redo = d.redo; t.len = d.len;
       t.fading = t.fading.filter((ly) => d.layers.indexOf(ly) < 0);
       for (const ly of t.layers) ly.hold = false;
       t.state = 'play'; t.g = 0; t.endAt = null;
       for (const ly of t.layers) this.sendPeaks(t, ly);
     }
 
-    /** Spur löschen – die Schichten blenden kurz aus statt hart abzubrechen. */
-    clear(ti) {
-      const t = this.tracks[ti];
-      if (!t) return;
-      this.flush(t);
-      this.finishOpsOf(t);                              // laufende Aufnahme sauber abschließen (wiederherstellbar)
-      this.jobs = this.jobs.filter((j) => !(j.kind === 'echo' && j.t === t));
-      if (t.layers.length) this.trash = { kind: 'track', ti, d: this.snap(t), L: this.L, playing: this.playing };
-      for (const ly of t.layers) t.fading.push(ly);
-      t.reset();
-      this.maybeReset();
-      this.emitState();
-    }
-
+    /** Alles löschen – die Schichten blenden kurz aus statt hart abzubrechen; „Rückgängig“ holt sie zurück. */
     clearAll() {
       this.flush(null);
       for (const t of this.tracks) this.finishOpsOf(t);
       const any = this.tracks.some((t) => t.layers.length);
       this.ops.length = 0; this.open = null;
       this.jobs = this.jobs.filter((j) => j.kind === 'export');
-      if (any) this.trash = { kind: 'all', d: this.tracks.map((t) => (t.layers.length ? this.snap(t) : null)), L: this.L, playing: this.playing };
+      if (any) this.trash = { d: this.tracks.map((t) => (t.layers.length ? this.snap(t) : null)), L: this.L, playing: this.playing };
       for (const t of this.tracks) { for (const ly of t.layers) t.fading.push(ly); t.reset(); }
       this.L = 0; this.playing = false;
       this.emitState();
@@ -904,18 +871,10 @@
       const tr = this.trash;
       this.trash = null;
       if (!tr) return;
-      if (tr.kind === 'track') {
-        const t = this.tracks[tr.ti];
-        const busy = t.layers.length || this.ops.some((o) => o.t === t) || (this.open && !this.L);
-        if (busy || (this.L && this.L !== tr.L)) { this.event('restoreFail', tr.ti); return; }
-        if (!this.L) { this.L = tr.L; if (tr.playing) this.startTransport(); }
-        this.apply(t, tr.d);
-      } else {
-        if (this.tracks.some((t) => t.layers.length) || this.ops.length) { this.event('restoreFail', -1); return; }
-        this.L = tr.L;
-        tr.d.forEach((d, i) => { if (d) this.apply(this.tracks[i], d); });
-        if (tr.playing) this.startTransport();
-      }
+      if (this.tracks.some((t) => t.layers.length) || this.ops.length) { this.event('restoreFail', 0); return; }
+      this.L = tr.L;
+      tr.d.forEach((d, i) => { if (d) this.apply(this.tracks[i], d); });
+      if (tr.playing) this.startTransport();
       this.emitState();
     }
 
@@ -924,14 +883,14 @@
       let s = 0;
       const count = (arr) => { for (const ly of arr) s += ly.buf.length; };
       for (const t of this.tracks) { count(t.layers); count(t.redo); }
-      if (this.trash) for (const d of this.trash.kind === 'track' ? [this.trash.d] : this.trash.d) if (d) { count(d.layers); count(d.redo); }
+      if (this.trash) for (const d of this.trash.d) if (d) { count(d.layers); count(d.redo); }
       for (const j of this.jobs) if (j.kind === 'merge') s -= j.b.buf.length; // wird gleich frei
       return s;
     }
 
     /**
      * Platz für eine neue Schicht schaffen: erst Wiederherstellbares verwerfen, dann die
-     * ältesten hörbaren Schichten einer Spur im Hintergrund zusammenführen.
+     * ältesten hörbaren Schichten im Hintergrund zusammenführen.
      */
     ensureRoom(need) {
       if (this.memUsed() + need <= this.budget) return true;
@@ -943,7 +902,7 @@
         for (const t of this.tracks) {
           for (let k = 0; k + 1 < t.layers.length; k++) {
             const a = t.layers[k], b = t.layers[k + 1];
-            if (a.muted || b.muted || a.merging || b.merging || a.next || b.next) continue;
+            if (a.muted || b.muted || !(a.vol > 0) || !(b.vol > 0) || a.merging || b.merging || a.next || b.next) continue;
             if (this.ops.some((o) => o.layer === a || o.layer === b)) continue;
             if (!best || t.layers.length > best.t.layers.length) best = { t, a, b };
             break;
@@ -959,7 +918,7 @@
     startMerge(t, a, b) {
       a.merging = b.merging = true;
       const start = this.L ? mod(this.f - this.origin, a.buf.length) : 0;
-      this.jobs.push({ kind: 'merge', t, a, b, start, done: 0 });
+      this.jobs.push({ kind: 'merge', t, a, b, r: b.vol / a.vol, start, done: 0 }); // r: b klingt in a gleich laut
       this.event('merged', t.i);
     }
 
@@ -970,7 +929,7 @@
       }
     }
 
-    /** Laufende Einsetz- und Zusammenführ-Aufträge einer Spur sofort abschließen (selten nötig). */
+    /** Laufende Einsetz- und Zusammenführ-Aufträge sofort abschließen (selten nötig). */
     flush(t) {
       for (let k = 0; k < this.jobs.length; k++) {
         const j = this.jobs[k];
@@ -1018,16 +977,16 @@
       return true;
     }
 
-    /** Schicht b in Schicht a verschieben (Summe bleibt in jedem Moment gleich), dann b entfernen. */
+    /** Schicht b in Schicht a verschieben (Summe bleibt in jedem Moment gleich, auch mit Lautstärken), dann b entfernen. */
     mergeStep(j, budget) {
       const t = j.t, A = j.a, B = j.b;
       if (t.layers.indexOf(A) < 0 || t.layers.indexOf(B) < 0) { A.merging = B.merging = false; return true; }
-      const a = A.buf, b = B.buf, len = a.length;
+      const a = A.buf, b = B.buf, len = a.length, r = j.r;
       while (budget > 0 && j.done < len) {
         let p = j.start + j.done;
         if (p >= len) p -= len;
         const m = Math.min(len - p, len - j.done, budget), e = p + m;
-        for (let i = p; i < e; i++) a[i] += b[i];
+        for (let i = p; i < e; i++) a[i] += b[i] * r;
         b.fill(0, p, e);
         j.done += m; budget -= m;
       }
@@ -1076,14 +1035,14 @@
       return true;
     }
 
+    /** Hörbare Schichten (mit ihrer Lautstärke) portionsweise kopieren; gemischt wird im Hauptthread. */
     exportData() {
       this.flush(null);
       const items = [];
-      this.tracks.forEach((t, ti) => {
-        for (const ly of t.layers) if (!ly.muted) items.push({ ti, src: ly.buf, dst: new Float32Array(ly.buf.length), done: 0 });
-      });
-      const meta = this.tracks.map((t) => ({ len: t.len, vol: t.vol, muted: t.muted }));
-      this.jobs.push({ kind: 'export', items, meta, L: this.L });
+      for (const t of this.tracks) {
+        for (const ly of t.layers) if (!ly.muted && ly.vol > 0) items.push({ vol: ly.vol, src: ly.buf, dst: new Float32Array(ly.buf.length), done: 0 });
+      }
+      this.jobs.push({ kind: 'export', items, L: this.L });
     }
 
     exportStep(j, budget) {
@@ -1097,11 +1056,7 @@
         if (it.done < len) return false;
       }
       const transfer = j.items.map((it) => it.dst.buffer);
-      const tracks = j.meta.map((m, ti) => {
-        const layers = j.items.filter((it) => it.ti === ti).map((it) => it.dst);
-        return layers.length ? { layers, len: m.len, vol: m.vol, muted: m.muted } : null;
-      });
-      this.post({ type: 'export', L: j.L, sr: this.sr, tracks }, transfer);
+      this.post({ type: 'export', L: j.L, sr: this.sr, layers: j.items.map((it) => ({ buf: it.dst, vol: it.vol })) }, transfer);
       return true;
     }
 
@@ -1142,7 +1097,7 @@
         for (let k = 0; k < ops.length; k++) this.runOp(ops[k], fEnd, f);
       }
 
-      // 4) Wiedergabe: alle Schichten aller Spuren, synchron zum gemeinsamen Ursprung
+      // 4) Wiedergabe: alle Schichten, synchron zum gemeinsamen Ursprung, jede mit ihrer Lautstärke
       let mix = this.mix, tmp = this.tmp;
       if (mix.length < n) { mix = this.mix = new Float32Array(n); tmp = this.tmp = new Float32Array(n); }
       mix.fill(0, 0, n);
@@ -1156,10 +1111,10 @@
         const t = this.tracks[ti];
         const active = t.layers.length > 0;
         if (!active && !t.fading.length) { t.g = 0; continue; }
-        const target = playing && active && t.state !== 'rec' && !t.muted ? t.vol : 0;
+        const target = playing && active && t.state !== 'rec' ? 1 : 0;
         let g = t.g;
         if (g === 0 && target === 0) {
-          for (const ly of t.layers) { if (ly.hold && f >= ly.until) ly.hold = false; ly.g = ly.muted || ly.hold ? 0 : 1; if (ly.next) this.swapNow(ly); }
+          for (const ly of t.layers) { if (ly.hold && f >= ly.until) ly.hold = false; ly.g = ly.muted || ly.hold ? 0 : ly.vol; if (ly.next) this.swapNow(ly); }
           for (const ly of t.fading) if (ly.next) this.swapNow(ly);
           t.fading.length = 0;
           for (const ly of t.layers) if (ly.fixed) { ly.fixed = false; this.queuePeaks(t, ly); }
@@ -1168,7 +1123,7 @@
         tmp.fill(0, 0, n);
         for (const ly of t.layers) {
           if (ly.hold && f >= ly.until) ly.hold = false;
-          this.mixLayer(ly, ly.muted || ly.hold ? 0 : 1, tmp, f, n, origin);
+          this.mixLayer(ly, ly.muted || ly.hold ? 0 : ly.vol, tmp, f, n, origin);
         }
         for (let k = 0; k < t.fading.length; k++) {
           const ly = t.fading[k];
@@ -1226,7 +1181,7 @@
       this.f = fEnd;
     }
 
-    /** Eine Schicht in den Spur-Zwischenpuffer mischen, Verstärkung weich zum Ziel führen. */
+    /** Eine Schicht in den Zwischenpuffer mischen, Verstärkung (Lautstärke) weich zum Ziel führen. */
     mixLayer(ly, target, tmp, f, n, origin) {
       let gl = ly.g;
       if (gl === 0 && target === 0) { if (ly.next) this.swapNow(ly); return; }
@@ -1248,7 +1203,8 @@
         return;
       }
       if (gl === target) {
-        for (let i = 0; i < n; i++) { tmp[i] += b[p]; if (++p === len) p = 0; }
+        if (gl === 1) for (let i = 0; i < n; i++) { tmp[i] += b[p]; if (++p === len) p = 0; }
+        else for (let i = 0; i < n; i++) { tmp[i] += b[p] * gl; if (++p === len) p = 0; }
         return;
       }
       const sm = this.sm;
@@ -1323,8 +1279,8 @@
         L: this.L, origin: this.origin, playing: this.playing,
         open: o ? { t: o.t.i, k: o.k, x0: o.x0, first: !!o.first, id: o.layer ? o.layer.id : 0, arm: !!o.arm, mode: o.mode, end: o.end < Infinity ? o.end : 0 } : null,
         tracks: this.tracks.map((t) => ({
-          s: t.state, len: t.len, mult: t.mult, muted: t.muted, vol: t.vol,
-          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted })),
+          s: t.state, len: t.len,
+          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted, vol: l.vol })),
           undo: Math.max(0, t.layers.length - 1), redo: t.redo.length,
         })),
       });
@@ -1400,30 +1356,21 @@
   /** Findet die Roundtrip-Latenz (in Frames) oder null. */
   function analyzeCalib(data, emits, chirp, sr) { return calibAnalyze(data, emits, chirp, sr).lag; }
 
-  const gcd = (a, b) => { while (b) { const t = a % b; a = b; b = t; } return a; };
-
-  /** Rendert eine nahtlose Periode des Mixes (inkl. Limiter, damit nichts übersteuert). */
-  function renderMix(tracks, L, sr, maxSec) {
-    const bufsOf = (t) => (t.layers ? t.layers : t.buf ? [t.buf] : []);
-    const act = tracks.filter((t) => t && !t.muted && t.vol > 0 && bufsOf(t).length);
-    if (!act.length || !L) return null;
-    let m = 1;
-    for (const t of act) { const k = Math.max(1, Math.round(t.len / L)); m = (m / gcd(m, k)) * k; }
-    const cap = Math.max(L, Math.floor((maxSec * sr) / L) * L);
-    const period = Math.min(m * L, cap);
-    const mix = new Float32Array(period);
-    for (const t of act) {
-      const len = t.len, v = t.vol;
-      for (const b of bufsOf(t)) {
-        let p = 0;
-        for (let i = 0; i < period; i++) { mix[i] += b[p] * v; if (++p === len) p = 0; }
-      }
+  /** Rendert eine nahtlose Runde des Mixes (Schichten mit ihrer Lautstärke, Limiter gegen Übersteuern). */
+  function renderMix(layers, L, sr) {
+    const act = (layers || []).filter((l) => l && l.buf && l.buf.length && l.vol > 0);
+    if (!act.length || !(L > 0)) return null;
+    const mix = new Float32Array(L);
+    for (const l of act) {
+      const b = l.buf, len = b.length, v = l.vol;
+      let p = 0;
+      for (let i = 0; i < L; i++) { mix[i] += b[p] * v; if (++p === len) p = 0; }
     }
-    const lim = new Limiter(sr), D = lim.D, out = new Float32Array(period);
+    const lim = new Limiter(sr), D = lim.D, out = new Float32Array(L);
     for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < period; i++) {
+      for (let i = 0; i < L; i++) {
         let y = lim.run(mix[i]);
-        if (pass) { if (y > 1) y = 1; else if (y < -1) y = -1; out[mod(i - D, period)] = y; }
+        if (pass) { if (y > 1) y = 1; else if (y < -1) y = -1; out[mod(i - D, L)] = y; }
       }
     }
     return out;
@@ -1749,7 +1696,7 @@
   }
 
   G.LoopCore = LoopCore;
-  G.LoopTools = { Limiter, analyzeCalib, calibAnalyze, renderMix, encodeWav, echoSteps, fft, fftPlan, BINS, NT };
+  G.LoopTools = { Limiter, analyzeCalib, calibAnalyze, renderMix, encodeWav, echoSteps, fft, fftPlan, BINS, VMAX };
 
   // ───────────────────────── AudioWorklet-Registrierung ─────────────────────────
   if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 'function') {
