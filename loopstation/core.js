@@ -305,6 +305,9 @@
 
     /** Ein Unterblock: Werte zum Ziel führen, Koeffizienten neu, Aktivität bestimmen. */
     glide(b) {
+      // Wirkt das Band gerade nicht, springen Frequenz und Güte aufs Ziel (unhörbar) – nur die Verstärkung gleitet.
+      // Sonst glitte ein neu eingeschaltetes Band hörbar von seiner alten Frequenz her.
+      if (!b.live && b.ty === b.tty) { b.lf = b.tlf; b.lq = b.tlq; }
       const wt = b.ty === b.tty ? b.tw : 0;                 // Typwechsel: erst ausblenden
       let w = b.w + (wt - b.w) * this.aw;
       if (w - wt < 1e-3 && wt - w < 1e-3) w = wt;
@@ -646,6 +649,7 @@
       this.resetAt = -Infinity;                     // ab hier gilt der neue Klangweg (Frame)
       this.igAt = -Infinity;                        // letzte Änderung der Eingangsverstärkung (Frame)
       this.mixSig = 0; this.mixAt = 0;              // Zusammensetzung der Wiedergabe und wann sie sich zuletzt änderte
+      this.eqSig = 0; this.eqAt = -Infinity;        // Stand der EQs und wann er sich zuletzt änderte (Kopplung, s. coupling)
       this.snapMix = -1;                            // Stand der Wiedergabe, aus dem das aktuelle Filter geschätzt ist
       this.post({ type: 'ready', D: this.lim.D, sr });
     }
@@ -890,6 +894,9 @@
       // Obergrenze aus der letzten Echo-Analyse – schützt davor, dass Mitspielen als Echo gelernt
       // wird. Mit 8-fachem Spielraum (≈ 9 dB), falls die Wiedergabe inzwischen lauter ist.
       if (this.cFir >= 0) { const cap = 8 * this.cFir * this.ig * this.ig; if (cap < c) c = cap; }
+      // Nach einer EQ-Änderung passt die gelernte Kopplung womöglich nicht mehr (andere Klangfarbe, anderer Weg zum
+      // Mikrofon). Bis sie neu gelernt ist (Minimum über 4 s), vorsichtshalber ~5 dB höher: kein Fehlstart auf Echo.
+      if (this.f - this.eqAt < 4 * this.sr) c *= 3;
       return c;
     }
 
@@ -1049,15 +1056,17 @@
      * Schicht einer wartenden Aufnahme zählt nicht – sie klingt nicht.
      */
     trackMix() {
-      let sig = this.meqv * 1009;                     // Klangfarbe (EQ) gehört dazu: Die Echo-Vorhersage lernt nach
+      let sig = this.meqv * 1009, eq = this.meqv;    // Klangfarbe (EQ) gehört dazu: Die Echo-Vorhersage lernt nach
       for (const o of this.ops) if (!o.arm) sig += 100003 + (o.layer ? o.layer.id : 0);
       for (const t of this.tracks) {
         for (const ly of t.layers) {
           if (this.open && this.open.arm && this.open.layer === ly) continue;
           sig += 7919 + ly.id * 131 + ly.ver * 31 + ly.eqv * 977 + (ly.muted ? 7 : 0) + (ly.hold ? 3 : 0);
+          eq += ly.eqv * 131;                           // nur EQ-Änderungen (neue Schichten wie bisher)
         }
       }
       if (sig !== this.mixSig) { this.mixSig = sig; this.mixAt = this.f; this.detR.forget(true); }
+      if (eq !== this.eqSig) { if (this.eqSig || eq) this.eqAt = this.f; this.eqSig = eq; }
     }
 
     /**
