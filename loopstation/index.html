@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wXwnrYqSUi5W9nG9yEtpFPYgHQLRP/p8GcT/2JdXAwg=' 'sha256-e17t56xXYrAJpcsXrXLYzP4BfWKySCcLLi/d7T3jAfI=' 'self' blob:; style-src 'sha256-+t9uMXofKJeZp97yXW6GR687+M6gtR5sl9oURU2K3Z4='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-gBHDTBhAFgP+OI4TiLLbsCtfBrRap2dAphPPkKyh0LQ=' 'self' blob:; style-src 'sha256-JP+2ZbImuEo8oihX8zs2oswKnk1yexALPHxfi8VkviU='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -579,9 +579,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .pg-tabs { display: flex; gap: 2px; margin-left: -8px; min-width: 0; }
 .pg-tab {
   position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 10px;
-  border: 0; border-radius: 10px; background: none; color: var(--ink-3); font-size: 15px; font-weight: 700; white-space: nowrap;
+  border: 0; border-radius: 10px; background: none; color: var(--ink-2); font-size: 15px; font-weight: 700; white-space: nowrap;
   touch-action: manipulation;
 }
+.pg-tab #s-count { color: inherit; font-size: inherit; }
 .pg-tab[aria-selected="true"] { color: var(--ink); }
 .pg-tab::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--ink); transform: scaleX(0); transition: transform .18s ease-out; }
 .pg-tab[aria-selected="true"]::after { transform: scaleX(1); }
@@ -593,7 +594,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .pager::-webkit-scrollbar { display: none; }
 .page { flex: 0 0 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0 2px; scroll-snap-align: start; scroll-snap-stop: always; }
 .page .s-list { overscroll-behavior: auto contain; }   /* waagerechtes Wischen geht an die Seiten weiter */
-#pg-master { overflow-y: auto; overscroll-behavior-y: contain; gap: 8px; padding-bottom: 4px; }
+#pg-master { overflow-y: auto; overscroll-behavior-y: contain; gap: 8px; padding: 4px; }
 
 /* ───────────── Equalizer: Kurve, vier Bereiche zum Hoch- und Runterziehen, Voreinstellungen ───────────── */
 .eq { --acc: var(--ink); display: grid; gap: 8px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -611,7 +612,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .eq-grid line { stroke: var(--line); stroke-width: 1; }
 .eq-grid line.z { stroke: var(--line-2); }
 .eq-grid line.c { stroke: var(--line); stroke-dasharray: 2 4; }
-.eq-grid text { fill: var(--ink-3); font-size: 10.5px; font-weight: 600; }
+.eq-grid text { fill: var(--ink-2); font-size: 10.5px; font-weight: 600; }
 .eq-spec { fill: color-mix(in srgb, var(--ink) 10%, transparent); }
 .eq-area { fill: color-mix(in srgb, var(--acc) 16%, transparent); }
 .eq-curve { fill: none; stroke: var(--acc); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
@@ -639,7 +640,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 }
 .eq-tip.show { opacity: 1; }
 .eq-names { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: -2px; }
-.eq-names span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 12.5px; font-weight: 650; color: var(--ink-3); }
+.eq-names span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 12.5px; font-weight: 650; color: var(--ink-2); }
 .eq-names span.on { color: var(--ink); }
 .eq.off .eq-names span.on { color: var(--ink-2); }
 .eq-pre { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
@@ -656,6 +657,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   border: 1px solid var(--line-2); border-radius: 9px; background: var(--panel-2); color: var(--ink-2);
   font-size: 12.5px; font-weight: 800; letter-spacing: .03em; touch-action: manipulation;
 }
+.s-eq { position: relative; }
+.s-eq::before { content: ""; position: absolute; inset: -5px -4px; }   /* Tippfläche so hoch wie die Zeile */
 .s-eq svg { display: none; width: 42px; height: 20px; overflow: visible; }
 .s-eq path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .s-eq.on { color: var(--lc); border-color: color-mix(in srgb, var(--lc) 55%, var(--line-2)); background: color-mix(in srgb, var(--lc) 14%, var(--panel-2)); }
@@ -677,14 +680,16 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .eq-names { grid-column: 1; grid-row: 3; margin-top: 0; }
   .eq-pre { grid-column: 2; grid-row: 2 / 4; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; margin-top: 0; }
   #pg-master > .eq { display: grid; }
-  #pg-master .eq-graph { height: auto; max-height: none; }
+  #pg-master .eq-graph { height: auto; max-height: none; min-height: 80px; }
 }
-/* Master-Seite auf kurzen Bildschirmen: Hinweiszeile und Fußzeile weg, großer Knopf kompakt – mehr Platz für den EQ */
+@media (orientation: landscape) and (max-height: 330px) {
+  .eq-pre button { min-height: 30px; }
+}
+/* Master-Seite auf kurzen Bildschirmen: Die Hinweiszeile macht Platz. Der große Knopf bleibt, wo er ist (Muskelgedächtnis). */
 @media (max-height: 760px) {
-  .app[data-page="1"] .coach, .app[data-page="1"] .s-foot, .app[data-page="1"] .s-main small { display: none; }
-  .app[data-page="1"] .s-main { min-height: 64px; padding: 8px 16px; }
-  .app[data-page="1"] .s-main-ico { width: 44px; height: 44px; }
-  .app[data-page="1"] .s-main-ico svg { width: 24px; height: 24px; }
+  .app[data-page="1"] .coach { display: none; }
+  .app[data-page="1"] .meter { margin-bottom: 8px; }
+  #pg-master .eq-graph { min-height: 80px; }
 }
 </style>
 </head>
@@ -961,7 +966,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         <div><dt><svg aria-hidden="true"><use href="#i-eq"/></svg></dt><dd>„EQ“ in einer Schicht öffnet ihren Equalizer. Wischen oder „Master-EQ“ oben zeigt den EQ für alle Schichten.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Der Regler unter jeder Schicht stellt ihre Lautstärke ein, jederzeit, auch während der Loop läuft (0 bis 150 %, bei 100 % rastet er ein). Zum Verstellen den Knopf waagerecht ziehen.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>„Letzte Schicht weg“ entfernt die oberste Schicht. Über die Meldung unten holst du sie zurück.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-download"/></svg></dt><dd>„Als Datei speichern“ speichert den Mix als WAV-Datei auf deinem Gerät, mit den eingestellten Lautstärken.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-download"/></svg></dt><dd>„Als Datei speichern“ speichert den Mix als WAV-Datei auf deinem Gerät, mit den eingestellten Lautstärken und EQs.</dd></div>
       </dl>
       <p class="hint">Fußpedal: Viele Bluetooth-Notenblätterer senden Pfeil- oder Bildtasten. Rechts bzw. unten löst den großen Knopf aus, links bzw. oben entfernt die letzte Schicht.</p>
       <h3>Schichten und Runden</h3>
@@ -976,7 +981,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         <li>Vier Bereiche von 20 Hz bis 20 kHz: <b>Bass</b>, <b>Wärme</b>, <b>Mitten</b>, <b>Höhen</b>. Zieh einen Bereich nach oben für mehr, nach unten für weniger. Doppeltipp setzt ihn zurück.</li>
         <li>Schnell zum Ziel mit den Voreinstellungen, etwa <b>Klarer</b> oder <b>Wärmer</b>. Tipp: <b>Weniger Bass</b> bei Schichten ohne Bass hält den Loop sauber, wenn viele Schichten übereinanderliegen.</li>
         <li>Die Aufnahmen selbst bleiben unverändert. Der EQ wirkt beim Abspielen und beim Speichern als Datei. Mit dem Schalter oben vergleichst du mit und ohne EQ.</li>
-        <li>Tastatur: <kbd>↑</kbd> <kbd>↓</kbd> mehr oder weniger, <kbd>←</kbd> <kbd>→</kbd> nächster Bereich, <kbd>Entf</kbd> zurück auf 0.</li>
+        <li>Tastatur: Mit <kbd>Tab</kbd> einen Bereich wählen, dann <kbd>↑</kbd> <kbd>↓</kbd> mehr oder weniger, <kbd>←</kbd> <kbd>→</kbd> anderer Bereich, <kbd>Entf</kbd> zurück auf 0.</li>
       </ul>
       <h3>Gutes Timing, sauberer Klang</h3>
       <ul class="plain">
@@ -1309,6 +1314,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
     /** Alle Werte am Ziel (nichts gleitet)? Nur dann haben zwei gleiche EQs dieselben Koeffizienten. */
     steady() {
+      if (this.idle) return true;                     // untätig: Werte am Ziel und neutral
       for (let i = 0; i < EQ_N; i++) if (this.B[i].dirty) return false;
       return true;
     }
@@ -1639,6 +1645,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       this.minFirst = Math.round(0.25 * sr);
       this.maxLen = Math.round(180 * sr);           // max. 3 Minuten pro Aufnahme
       this.budget = 36e6;                           // max. Samples aller Schichten (≈ 144 MB)
+      this.fullEq = false;                          // Speicher voll, weil nur Schichten mit verschiedenem EQ übrig sind
       this.tracks = [];
       for (let i = 0; i < NT; i++) this.tracks.push(new Track(i));
       this.L = 0; this.origin = 0; this.playing = false;
@@ -1715,9 +1722,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
           const t = this.tracks[ti];
           const ly = t && (t.layers.find((l) => l.id === m.id) || t.redo.find((l) => l.id === m.id));
           if (ly) {
-            if (ly.merging) this.flush(t);              // Zusammenführen erst abschließen: Es setzt gleiche EQs voraus
-            this.setLayerEq(ly, m.eq);
-            if (m.commit) this.emitState();
+            // Läuft gerade das Zusammenführen (setzt gleiche EQs voraus): merken, danach anwenden – nicht den ganzen
+            // Auftrag in diesem Audio-Block erzwingen (Aussetzer)
+            if (ly.merging) ly.eqWait = m.eq;
+            else { this.setLayerEq(ly, m.eq); if (m.commit) this.emitState(); }
           }
           break;
         }
@@ -1804,7 +1812,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     startTransport() { this.playing = true; this.origin = this.f; this.playX = this.f; }
 
     newLayer(len) {
-      return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0, eqp: null, eq: null, eqv: 0 };
+      return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0, eqp: null, eq: null, eqv: 0, eqWait: null };
     }
 
     /** EQ einer Schicht (bereinigt). Ein Filter entsteht erst, wenn der EQ zum ersten Mal etwas bewirkt. */
@@ -1840,7 +1848,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     startDub(t, x) {
       if (x < this.origin) x = this.origin;
       this.flush(t);
-      if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event('full', t.i); return; }
+      if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return; }
       const ly = this.newLayer(t.len);
       t.layers.push(ly);
       const op = this.newOp('dub', t, x);
@@ -2522,15 +2530,16 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       for (const t of this.tracks) t.redo.length = 0;
       this.trash = null;
       let used = this.memUsed();
+      this.fullEq = false;
       while (used + need > this.budget) {
         let best = null;
         for (const t of this.tracks) {
           for (let k = 0; k + 1 < t.layers.length; k++) {
             const a = t.layers[k], b = t.layers[k + 1];
             if (a.muted || b.muted || !(a.vol > 0) || !(b.vol > 0) || a.merging || b.merging || a.next || b.next) continue;
-            if (!eqSame(a.eqp, b.eqp)) continue;          // nur gleich klingende EQs: dann ist die Summe dieselbe
-            if ((a.eq && !a.eq.steady()) || (b.eq && !b.eq.steady())) continue;  // EQ gleitet gerade
             if (this.ops.some((o) => o.layer === a || o.layer === b)) continue;
+            // Nur gleich klingende EQs (dann ist die Summe dieselbe), und keiner gleitet gerade
+            if (!eqSame(a.eqp, b.eqp) || (a.eq && !a.eq.steady()) || (b.eq && !b.eq.steady())) { this.fullEq = true; continue; }
             if (!best || t.layers.length > best.t.layers.length) best = { t, a, b };
             break;
           }
@@ -2609,7 +2618,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     /** Schicht b in Schicht a verschieben (Summe bleibt in jedem Moment gleich, auch mit Lautstärken), dann b entfernen. */
     mergeStep(j, budget) {
       const t = j.t, A = j.a, B = j.b;
-      if (t.layers.indexOf(A) < 0 || t.layers.indexOf(B) < 0) { A.merging = B.merging = false; return true; }
+      if (t.layers.indexOf(A) < 0 || t.layers.indexOf(B) < 0) { A.merging = B.merging = false; this.eqLater(A); this.eqLater(B); return true; }
       const a = A.buf, b = B.buf, len = a.length, r = j.r;
       while (budget > 0 && j.done < len) {
         let p = j.start + j.done;
@@ -2628,11 +2637,15 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         else { B.g = 0; t.fading.push(B); }
       }
       A.merging = B.merging = false;
+      this.eqLater(A); B.eqWait = null;               // B gibt es nicht mehr
       A.ver++;
       this.queuePeaks(t, A);
       this.emitState();
       return true;
     }
+
+    /** Während des Zusammenführens gemerkte EQ-Änderung jetzt anwenden. */
+    eqLater(ly) { if (ly.eqWait) { const v = ly.eqWait; ly.eqWait = null; this.setLayerEq(ly, v); } }
 
     queuePeaks(t, ly) {
       this.jobs = this.jobs.filter((j) => !(j.kind === 'peaks' && j.ly === ly));
@@ -3785,7 +3798,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.f24c6db';
+  const VERSION = '1.0.511b7fc';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -4147,6 +4160,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     else if (name === 'cleared') showToast('Aufnahme gelöscht.', 'Rückgängig', () => post({ type: 'restore' }), true);
     else if (name === 'merged') showToast('Speicher wird knapp: Die ältesten Schichten wurden zusammengeführt.');
     else if (name === 'full') showToast('Speicher voll. Lösche Schichten oder speichere den Mix als Datei.');
+    else if (name === 'fullEq') showToast('Speicher voll. Schichten mit verschiedenem EQ lassen sich nicht zusammenfassen: Stell ihren EQ gleich (etwa Neutral) oder lösche Schichten.');
     else if (name === 'restoreFail') showToast('Wiederherstellen nicht möglich, es wurde inzwischen neu aufgenommen.');
   }
 
@@ -4410,7 +4424,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (on) el.eqp.setAttribute('d', miniCurve(p, 42, 20));
     }
     el.eqb.disabled = !!row.rec || row.kind !== 'layer';
-    el.eqb.setAttribute('aria-label', 'EQ ' + row.label + (on ? ': ' + eqSummary(p) : ': neutral'));
+    el.eqb.setAttribute('aria-label', 'EQ ' + row.label + ': ' + (p ? eqSummary(p) : 'neutral'));
   }
 
   function renderRows() {
@@ -4514,14 +4528,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     return parts.length ? parts.join(', ') : 'neutral';
   }
 
-  /** Kleine Kurve für den EQ-Knopf einer Schicht (w × h, ±14 dB). */
+  /** Kleine Kurve für den EQ-Knopf einer Schicht (w × h, ±9 dB – auch kleine Änderungen sichtbar). */
   function miniCurve(p, w, h) {
     const n = 24, fr = new Float64Array(n);
     for (let j = 0; j < n; j++) fr[j] = Math.exp(LF0 + (j / (n - 1)) * (LF1 - LF0));
     const r = Tools.eqResponse(p, fr, E.sr);
     let d = '';
     for (let j = 0; j < n; j++) {
-      const y = clamp(h / 2 - (r[j] / 14) * (h / 2), 1, h - 1);
+      const y = clamp(h / 2 - (r[j] / 9) * (h / 2), 1, h - 1);
       d += (j ? 'L' : 'M') + ((j / (n - 1)) * w).toFixed(1) + ' ' + y.toFixed(1);
     }
     return d;
@@ -4628,9 +4642,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       Q.undo = { on: Q.p.on, b: Q.p.b.map((b) => b.slice()) };
       undoBtn.hidden = false;
       clearTimeout(Q.undoT);
-      Q.undoT = setTimeout(forget, 6000);
+      Q.undoT = setTimeout(expire, 6000);
     }
     function forget() { clearTimeout(Q.undoT); Q.undo = null; undoBtn.hidden = true; }
+    function expire() { if (!undoBtn.matches(':focus, :hover')) forget(); }     // bleibt, solange man ihn hat
+    const later = () => { if (Q.undo) { clearTimeout(Q.undoT); Q.undoT = setTimeout(expire, 3000); } };
+    undoBtn.addEventListener('blur', later);
+    undoBtn.addEventListener('mouseleave', later);
     undoBtn.addEventListener('mousedown', (e) => e.preventDefault());
     undoBtn.addEventListener('click', () => { if (Q.undo) { Q.p = Q.undo; forget(); changed(true); } });
     function setGain(i, g, commit) {
@@ -4646,15 +4664,18 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       c.addEventListener('mousedown', (e) => e.preventDefault());
       c.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        Q.drag = { id: e.pointerId, i, y0: e.clientY, g0: Q.p.b[i][2], moved: false };
+        Q.drag = { id: e.pointerId, i, x0: e.clientX, y0: e.clientY, g0: Q.p.b[i][2], moved: false };
         try { c.setPointerCapture(e.pointerId); } catch (err) { /* nicht unterstützt */ }
       });
       c.addEventListener('pointermove', (e) => {
         const d = Q.drag;
         if (!d || d.id !== e.pointerId) return;
-        const dy = e.clientY - d.y0;
-        if (!d.moved && Math.abs(dy) < 5) return;
-        if (!d.moved) forget();
+        const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+        if (!d.moved) {
+          if (Math.abs(dy) < 6) return;
+          if (Math.abs(dx) >= Math.abs(dy)) { Q.drag = null; return; }   // eher waagerecht: Das ist Wischen, kein Regeln
+          forget();
+        }
         d.moved = true;
         setGain(i, d.g0 - dy / pxDb(), false);
         showTip(i, true);
@@ -4663,7 +4684,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         const d = Q.drag;
         if (!d || (e && e.pointerId !== d.id)) return;
         Q.drag = null;
-        if (d.moved) { setGain(i, Q.p.b[i][2], true); showTip(i); }
+        if (d.moved && e && e.type === 'pointercancel') { Q.p.b[i][2] = d.g0; changed(true); tip.classList.remove('show'); } // Browser übernahm: nichts verstellt
+        else if (d.moved) { setGain(i, Q.p.b[i][2], true); showTip(i); }
         else if (e && e.type === 'pointerup') {
           // Doppeltipp: Bereich zurück auf 0 dB
           const now = performance.now();
@@ -4773,7 +4795,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   // Die Register folgen dem Wischen sofort; die Aufteilung des Bildschirms (data-page) erst, wenn die Seite steht.
   // Zurück-Taste oder -Geste auf der Master-Seite führt zu den Schichten, statt die App zu verlassen (und mit ihr
   // die Aufnahmen, die nur im Arbeitsspeicher liegen).
-  const PG = { i: 0, raf: 0, settle: 0, popped: false, lock: null };
+  const PG = { i: 0, raf: 0, settle: 0, popped: false, lock: null, touch: 0 };
   const onMasterState = () => !!(history.state && history.state.lsPage);
   function setPage(i) {
     if (PG.i === i) return;
@@ -4816,13 +4838,17 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const pg = $('#pager');
     pg.addEventListener('scroll', () => {
       clearTimeout(PG.settle);
-      PG.settle = setTimeout(settlePage, 160);                // Wischen zu Ende (scrollend kennt nicht jeder Browser)
+      if (!PG.touch) PG.settle = setTimeout(settlePage, 160);  // Wischen zu Ende (scrollend kennt nicht jeder Browser)
       if (PG.raf || PG.lock !== null) return;
       PG.raf = requestAnimationFrame(() => { PG.raf = 0; setPage(Math.round(pg.scrollLeft / Math.max(1, pg.clientWidth)) ? 1 : 0); });
     }, { passive: true });
+    // Finger liegt noch auf: nicht einrasten (sonst sprünge die Aufteilung mitten in der Geste)
+    pg.addEventListener('touchstart', (e) => { PG.touch = e.touches.length; clearTimeout(PG.settle); }, { passive: true });
+    const lift = (e) => { PG.touch = e.touches.length; if (!PG.touch) { clearTimeout(PG.settle); PG.settle = setTimeout(settlePage, 160); } };
+    pg.addEventListener('touchend', lift, { passive: true });
+    pg.addEventListener('touchcancel', lift, { passive: true });
     // Größe geändert (Drehen, kompakte Aufteilung): auf der aktuellen Seite bleiben
     if ('ResizeObserver' in window) new ResizeObserver(() => { pg.scrollLeft = PG.i * pg.clientWidth; }).observe(pg);
-    if (onMasterState()) history.replaceState(null, '');      // nach Neuladen: kein verwaister Eintrag
     window.addEventListener('popstate', () => { if (PG.i === 1) { PG.popped = true; goPage(0, true); } });
     [$('#tab-layers'), $('#tab-master')].forEach((t, k) => {
       t.addEventListener('mousedown', (e) => e.preventDefault());
@@ -4835,12 +4861,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         [$('#tab-layers'), $('#tab-master')][j].focus();
       });
     });
-    MQ.ed = makeEq($('#eq-master'), { title: 'Master-EQ an', onChange: onMasterEq });
+    MQ.ed = makeEq($('#eq-master'), { title: 'Master-EQ', onChange: onMasterEq });
     S.meq = eqFix(S.meq);                                       // nur die vier festen Bereiche
     MQ.ed.set(S.meq);
     renderMasterDot();
-    EQS.ed = makeEq($('#eq-layer'), { title: 'EQ an', onChange: onLayerEq });
+    EQS.ed = makeEq($('#eq-layer'), { title: 'EQ', onChange: onLayerEq });
     $('#dlg-eq').addEventListener('close', () => { EQS.id = 0; EQS.p = null; renderRows(); });
+    if (onMasterState()) goPage(1, false);                      // nach Neuladen auf der Master-Seite: dort bleiben
   }
 
   function renderMain() {
@@ -5662,7 +5689,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const k = e.key;
       if ((k === ' ' || k === 'Enter') && tag === 'BUTTON') return;
       if (k === ' ' || k === 'Enter' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); mainTap(e.timeStamp); return; }
-      if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); post({ type: 'undo', t: 0 }); }
+      if ((k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') && !dlg.length) { e.preventDefault(); post({ type: 'undo', t: 0 }); } // nicht aus dem EQ-Fenster
     });
 
     document.addEventListener('visibilitychange', () => { if (document.hidden) onHidden(); else onVisible(); });
