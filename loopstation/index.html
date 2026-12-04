@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NKdPdyGO+tWG3fCurf7PDJh6lmt7GPqntjGlEAZUbf8=' 'sha256-UFKWPlUm/X/morDcg1/XM4sIxz1t+L8y7G5apjaJlls=' 'self' blob:; style-src 'sha256-hG4g7PS6jK8kL8NYX467RwEK4KT95B3fM0YnDHrxHKA='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wXwnrYqSUi5W9nG9yEtpFPYgHQLRP/p8GcT/2JdXAwg=' 'sha256-e17t56xXYrAJpcsXrXLYzP4BfWKySCcLLi/d7T3jAfI=' 'self' blob:; style-src 'sha256-+t9uMXofKJeZp97yXW6GR687+M6gtR5sl9oURU2K3Z4='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -599,6 +599,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .eq { --acc: var(--ink); display: grid; gap: 8px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .eq-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
 .eq-top .linkbtn { margin: 0; }
+#eq-title:focus { outline: none; }
 .eq-top .switch { padding: 0; align-items: center; }
 #pg-master > .eq { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 #pg-master .eq-graph { flex: 1 1 auto; height: auto; min-height: 110px; max-height: 280px; }
@@ -1015,7 +1016,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 <dialog class="sheet" id="dlg-eq" aria-labelledby="eq-title">
   <div class="sheet-in">
     <header class="sheet-head">
-      <h2 id="eq-title">EQ</h2>
+      <h2 id="eq-title" tabindex="-1">EQ</h2>
       <button class="ibtn" type="button" data-close aria-label="Schließen"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     </header>
     <div class="sheet-body">
@@ -1331,6 +1332,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
     /** Ein Unterblock: Werte zum Ziel führen, Koeffizienten neu, Aktivität bestimmen. */
     glide(b) {
+      // Wirkt das Band gerade nicht, springen Frequenz und Güte aufs Ziel (unhörbar) – nur die Verstärkung gleitet.
+      // Sonst glitte ein neu eingeschaltetes Band hörbar von seiner alten Frequenz her.
+      if (!b.live && b.ty === b.tty) { b.lf = b.tlf; b.lq = b.tlq; }
       const wt = b.ty === b.tty ? b.tw : 0;                 // Typwechsel: erst ausblenden
       let w = b.w + (wt - b.w) * this.aw;
       if (w - wt < 1e-3 && wt - w < 1e-3) w = wt;
@@ -1672,6 +1676,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       this.resetAt = -Infinity;                     // ab hier gilt der neue Klangweg (Frame)
       this.igAt = -Infinity;                        // letzte Änderung der Eingangsverstärkung (Frame)
       this.mixSig = 0; this.mixAt = 0;              // Zusammensetzung der Wiedergabe und wann sie sich zuletzt änderte
+      this.eqSig = 0; this.eqAt = -Infinity;        // Stand der EQs und wann er sich zuletzt änderte (Kopplung, s. coupling)
       this.snapMix = -1;                            // Stand der Wiedergabe, aus dem das aktuelle Filter geschätzt ist
       this.post({ type: 'ready', D: this.lim.D, sr });
     }
@@ -1916,6 +1921,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       // Obergrenze aus der letzten Echo-Analyse – schützt davor, dass Mitspielen als Echo gelernt
       // wird. Mit 8-fachem Spielraum (≈ 9 dB), falls die Wiedergabe inzwischen lauter ist.
       if (this.cFir >= 0) { const cap = 8 * this.cFir * this.ig * this.ig; if (cap < c) c = cap; }
+      // Nach einer EQ-Änderung passt die gelernte Kopplung womöglich nicht mehr (andere Klangfarbe, anderer Weg zum
+      // Mikrofon). Bis sie neu gelernt ist (Minimum über 4 s), vorsichtshalber ~5 dB höher: kein Fehlstart auf Echo.
+      if (this.f - this.eqAt < 4 * this.sr) c *= 3;
       return c;
     }
 
@@ -2075,15 +2083,17 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
      * Schicht einer wartenden Aufnahme zählt nicht – sie klingt nicht.
      */
     trackMix() {
-      let sig = this.meqv * 1009;                     // Klangfarbe (EQ) gehört dazu: Die Echo-Vorhersage lernt nach
+      let sig = this.meqv * 1009, eq = this.meqv;    // Klangfarbe (EQ) gehört dazu: Die Echo-Vorhersage lernt nach
       for (const o of this.ops) if (!o.arm) sig += 100003 + (o.layer ? o.layer.id : 0);
       for (const t of this.tracks) {
         for (const ly of t.layers) {
           if (this.open && this.open.arm && this.open.layer === ly) continue;
           sig += 7919 + ly.id * 131 + ly.ver * 31 + ly.eqv * 977 + (ly.muted ? 7 : 0) + (ly.hold ? 3 : 0);
+          eq += ly.eqv * 131;                           // nur EQ-Änderungen (neue Schichten wie bisher)
         }
       }
       if (sig !== this.mixSig) { this.mixSig = sig; this.mixAt = this.f; this.detR.forget(true); }
+      if (eq !== this.eqSig) { if (this.eqSig || eq) this.eqAt = this.f; this.eqSig = eq; }
     }
 
     /**
@@ -3777,6 +3787,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
   const VERSION = '1.0.f24c6db';
   const Tools = window.LoopTools;
+  if (!Tools) {
+    // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
+    const err = document.getElementById('start-error'), btn = document.getElementById('btn-start');
+    if (err) { err.textContent = 'Die Loopstation konnte nicht vollständig geladen werden. Bitte lade die Seite neu.'; err.hidden = false; }
+    if (btn) btn.disabled = true;
+    return;
+  }
   // Android-App (APK): Die Hülle stellt Speichern, Teilen und „Bildschirm anlassen“ bereit. Diese
   // Schnittstelle ist nur für die mitgelieferte Seite erreichbar; die App hat keinen Netzzugang.
   const NATIVE = window.LoopstationAndroid || null;
@@ -4718,6 +4735,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     EQS.ed.set(EQS.p);
     $('#eq-title').textContent = 'EQ · Schicht ' + (k + 1);
     openDialog($('#dlg-eq'));
+    $('#eq-title').focus({ preventScroll: true });             // nicht der Schließen-Knopf: Pedal (Leertaste/Enter) steuert den Loop
     EQS.ed.draw();
   }
   function onLayerEq(p, commit) {
