@@ -22,6 +22,10 @@
  *   wird deshalb das tatsächlich abgespielte Signal mitgeschrieben. Nach der Aufnahme schätzt der
  *   Hauptthread daraus den Weg Lautsprecher → Raum → Mikrofon und zieht das Echo ab (echoSteps).
  *
+ * Equalizer
+ *   Jede Schicht hat einen eigenen 4-Band-EQ, dazu kommt ein Master-EQ auf die Summe (vor Limiter, Messtönen und
+ *   Mithören). Die Aufnahmen selbst bleiben unverändert; der EQ wirkt beim Abspielen und beim Export (EqProc).
+ *
  * Schichtlänge
  *   Ein Overdub ist höchstens eine Runde lang: Er endet automatisch ('stop'), oder jede weitere
  *   Runde ersetzt die vorige ('replace'; die Schicht ist währenddessen stumm).
@@ -129,6 +133,246 @@
       this.dl[this.di] = x;
       this.di = this.di === this.D - 1 ? 0 : this.di + 1;
       return y * g;
+    }
+  }
+
+  // ───────────────────────── Equalizer: 4 Bänder je Schicht und für den Master ─────────────────────────
+  // Zustandsvariablen-Filter nach Andrew Simper (Cytomic, „linear trapezoidal SVF“): bleibt auch beim Ziehen eines
+  // Bands stabil und ohne Klicks. Alle Typen teilen dieselbe Struktur, nur die Integratorverstärkung g, die Dämpfung k
+  // und die Ausgangsgewichte m0…m2 unterscheiden sich. Die Anzeige rechnet mit denselben Koeffizienten (eqResponse).
+  // Parameter: { on, b: [[Typ, Frequenz (Hz), Verstärkung (dB), Güte Q] × 4] }.
+  const EQ_N = 4;
+  const EQ_FMIN = 20, EQ_FMAX = 20000;                  // Hz
+  const EQ_GMAX = 15;                                   // dB: Bereich ±15
+  const EQ_QMIN = 0.3, EQ_QMAX = 10, EQ_QMAX_SH = 2;    // Güte: Glocke bis 10, Kuhschwanz und Sperren bis 2
+  // Typen je Band: 1 Tiefen-Kuhschwanz oder Low-Cut, 2–3 Glocke, 4 Höhen-Kuhschwanz oder High-Cut. Der erste ist die Vorgabe.
+  const EQ_TYPES = [['ls', 'hp'], ['pk'], ['pk'], ['hs', 'lp']];
+  // Vorgabe = die vier Bereiche der Oberfläche (Bass, Wärme, Mitten, Höhen): gleichmäßig auf der log. Achse 20 Hz – 20 kHz
+  // (Mitten bei 47 Hz, 267 Hz, 1,5 kHz, 8,4 kHz; je 2,5 Oktaven). Glocken breit (Q 0,7) und glatt überlagernd,
+  // Kuhschwänze eine Oktave nach innen: Sie wirken in der Mitte ihres Bereichs schon fast voll.
+  const EQ_DEF = [['ls', 95, 0, 0.71], ['pk', 267, 0, 0.7], ['pk', 1500, 0, 0.7], ['hs', 4200, 0, 0.71]];
+  const eqCut = (ty) => ty === 'hp' || ty === 'lp';        // Sperren wirken immer; die übrigen Typen nur mit Verstärkung ≠ 0
+  const eqQMax = (ty) => (ty === 'pk' ? EQ_QMAX : EQ_QMAX_SH);
+
+  /** Neutrale Vorgabe (an, alle Bänder 0 dB). */
+  function eqDefault() { return { on: true, b: EQ_DEF.map((d) => d.slice()) }; }
+
+  /** Beliebige Eingabe → gültige Parameter (Typen je Band, Bereiche). Fehlendes wird zur Vorgabe. */
+  function eqSanitize(v) {
+    const out = eqDefault();
+    if (!v || typeof v !== 'object') return out;
+    out.on = v.on !== false;
+    const src = Array.isArray(v.b) ? v.b : [];
+    for (let i = 0; i < EQ_N; i++) {
+      const s = src[i], d = out.b[i];
+      if (!Array.isArray(s)) continue;
+      const ty = EQ_TYPES[i].indexOf(s[0]) >= 0 ? s[0] : d[0];
+      const f = +s[1], g = +s[2], q = +s[3];
+      d[0] = ty;
+      if (Number.isFinite(f)) d[1] = Math.min(EQ_FMAX, Math.max(EQ_FMIN, f));
+      if (Number.isFinite(g)) d[2] = Math.min(EQ_GMAX, Math.max(-EQ_GMAX, g));
+      d[3] = Math.min(eqQMax(ty), Math.max(EQ_QMIN, Number.isFinite(q) ? q : d[3]));
+    }
+    return out;
+  }
+
+  /** Klingt der EQ neutral (aus, oder kein Band wirkt)? */
+  function eqFlat(p) {
+    if (!p || !p.on) return true;
+    for (let i = 0; i < EQ_N; i++) { const b = p.b[i]; if (eqCut(b[0]) || b[2] !== 0) return false; }
+    return true;
+  }
+
+  /** Klingen zwei EQs gleich? (Beide neutral oder in allen wirksamen Werten gleich.) */
+  function eqSame(a, b) {
+    const fa = eqFlat(a), fb = eqFlat(b);
+    if (fa || fb) return fa && fb;
+    for (let i = 0; i < EQ_N; i++) {
+      const x = a.b[i], y = b.b[i];
+      if (x[0] !== y[0] || x[2] !== y[2]) return false;
+      if ((eqCut(x[0]) || x[2] !== 0) && (x[1] !== y[1] || x[3] !== y[3])) return false;
+    }
+    return true;
+  }
+
+  /** Koeffizienten eines Bands nach c: [a1, a2, a3, m0, m1, m2, g, k]. */
+  function svfCoefs(ty, f, dB, q, sr, c) {
+    const A = Math.pow(10, dB / 40);
+    let g = Math.tan((Math.PI * Math.min(f, 0.45 * sr)) / sr), k = 1 / q, m0 = 1, m1 = 0, m2 = 0;
+    switch (ty) {
+      case 'pk': k = 1 / (q * A); m1 = k * (A * A - 1); break;
+      case 'ls': g /= Math.sqrt(A); m1 = k * (A - 1); m2 = A * A - 1; break;
+      case 'hs': g *= Math.sqrt(A); m0 = A * A; m1 = k * (1 - A) * A; m2 = 1 - A * A; break;
+      case 'hp': m1 = -k; m2 = -1; break;
+      case 'lp': m0 = 0; m2 = 1; break;
+    }
+    const a1 = 1 / (1 + g * (g + k)), a2 = g * a1;
+    c[0] = a1; c[1] = a2; c[2] = g * a2; c[3] = m0; c[4] = m1; c[5] = m2; c[6] = g; c[7] = k;
+    return c;
+  }
+
+  /**
+   * Betragsgang in dB an den Frequenzen fr – ganzer EQ oder nur Band bi. Exakt für das digitale Filter: Die
+   * Trapez-Integration bildet die analoge Frequenz Ω = tan(π f / sr) / g ab, H(s) = (m0 (s² + k s + 1) + m1 s + m2) / (s² + k s + 1).
+   */
+  function eqResponse(p, fr, sr, out, bi) {
+    const c = new Float64Array(8), n = fr.length;
+    if (!out) out = new Float64Array(n);
+    out.fill(0);
+    if (!p || !p.on) return out;
+    for (let i = 0; i < EQ_N; i++) {
+      if (bi != null && i !== bi) continue;
+      const b = p.b[i];
+      if (!eqCut(b[0]) && b[2] === 0) continue;
+      svfCoefs(b[0], b[1], b[2], b[3], sr, c);
+      const g = c[6], k = c[7], m0 = c[3], m1 = c[4], m2 = c[5];
+      for (let j = 0; j < n; j++) {
+        const W = Math.tan((Math.PI * Math.min(fr[j], 0.4999 * sr)) / sr) / g;
+        const dr = 1 - W * W, di = k * W, nr = m0 * dr + m2, ni = (m0 * k + m1) * W;
+        const q2 = (nr * nr + ni * ni) / (dr * dr + di * di);
+        out[j] += 10 * Math.log10(q2 > 1e-30 ? q2 : 1e-30);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Equalizer für einen Signalweg in Echtzeit. set(p) setzt Zielwerte, process(x, n) filtert in place (Bänder in Reihe).
+   * Frequenz, Verstärkung und Güte gleiten in ~20 ms zum Ziel (Koeffizienten alle 32 Samples neu, nur solange sich
+   * etwas bewegt). Typwechsel und An/Aus blenden den Anteil des Bands kurz aus (w → 0), schalten um und blenden wieder
+   * ein. Ein Band bei genau 0 dB (oder ausgeblendet) wird übersprungen; wirkt es wieder, beginnt sein Zustand bei null –
+   * unhörbar, weil sein Anteil dann noch fast null ist. idle: Nichts wirkt, process kehrt sofort zurück.
+   * Keine Speicheranforderungen in process (Echtzeit).
+   */
+  class EqProc {
+    constructor(sr) {
+      this.sr = sr;
+      this.SB = 32;
+      this.al = 1 - Math.exp(-this.SB / (0.02 * sr));      // Gleiten (~20 ms)
+      this.aw = 1 - Math.exp(-this.SB / (0.008 * sr));     // Aus-/Einblenden (~8 ms)
+      this.c = new Float64Array(8);
+      this.B = EQ_DEF.map((d) => ({
+        ty: d[0], lf: Math.log(d[1]), g: d[2], lq: Math.log(d[3]), w: 1,       // aktuell
+        tty: d[0], tlf: Math.log(d[1]), tg: d[2], tlq: Math.log(d[3]), tw: 1,  // Ziel
+        s1: 0, s2: 0, a1: 0, a2: 0, a3: 0, c0: 1, c1: 0, c2: 0, live: false, dirty: false,
+      }));
+      this.idle = true;
+    }
+
+    /** Neue Zielwerte (bereinigt). jump: sofort übernehmen (Export, oder wenn gerade nichts klingt). */
+    set(p, jump) {
+      for (let i = 0; i < EQ_N; i++) {
+        const b = this.B[i], v = p.b[i];
+        b.tty = v[0]; b.tlf = Math.log(v[1]); b.tg = v[2]; b.tlq = Math.log(v[3]); b.tw = p.on ? 1 : 0;
+        b.dirty = true;
+      }
+      if (jump) this.settle(); else this.idle = false;
+    }
+
+    /** Zustand nullen, Werte aufs Ziel: wenn nichts (mehr) klingt, z. B. bei gestopptem Loop. */
+    settle() {
+      let busy = false;
+      for (let i = 0; i < EQ_N; i++) {
+        const b = this.B[i];
+        b.s1 = 0; b.s2 = 0; b.ty = b.tty; b.lf = b.tlf; b.g = b.tg; b.lq = b.tlq; b.w = b.tw; b.live = false; b.dirty = true;
+        if (b.w > 0 && (eqCut(b.ty) || b.g !== 0)) busy = true;
+      }
+      this.idle = !busy;
+    }
+
+    /** Alle Werte am Ziel (nichts gleitet)? Nur dann haben zwei gleiche EQs dieselben Koeffizienten. */
+    steady() {
+      for (let i = 0; i < EQ_N; i++) if (this.B[i].dirty) return false;
+      return true;
+    }
+
+    /** Nachklang eines gleichen, eingeschwungenen EQs übernehmen (linear: Zustände addieren sich). */
+    absorb(o) {
+      for (let i = 0; i < EQ_N; i++) {
+        const b = this.B[i], q = o.B[i];
+        if (q.live) { b.s1 += q.s1; b.s2 += q.s2; }
+      }
+    }
+
+    /** Klingt nichts mehr nach? */
+    quiet() {
+      for (let i = 0; i < EQ_N; i++) {
+        const b = this.B[i];
+        if (b.live && (b.s1 > 1e-10 || b.s1 < -1e-10 || b.s2 > 1e-10 || b.s2 < -1e-10)) return false;
+      }
+      return true;
+    }
+
+    /** Ein Unterblock: Werte zum Ziel führen, Koeffizienten neu, Aktivität bestimmen. */
+    glide(b) {
+      const wt = b.ty === b.tty ? b.tw : 0;                 // Typwechsel: erst ausblenden
+      let w = b.w + (wt - b.w) * this.aw;
+      if (w - wt < 1e-3 && wt - w < 1e-3) w = wt;
+      b.w = w;
+      if (b.ty !== b.tty && w === 0) { b.ty = b.tty; b.lf = b.tlf; b.g = b.tg; b.lq = b.tlq; b.s1 = 0; b.s2 = 0; }
+      const al = this.al;
+      let lf = b.lf + (b.tlf - b.lf) * al, g = b.g + (b.tg - b.g) * al, lq = b.lq + (b.tlq - b.lq) * al;
+      if (lf - b.tlf < 1e-4 && b.tlf - lf < 1e-4) lf = b.tlf;
+      if (g - b.tg < 1e-3 && b.tg - g < 1e-3) g = b.tg;
+      if (lq - b.tlq < 1e-4 && b.tlq - lq < 1e-4) lq = b.tlq;
+      b.lf = lf; b.g = g; b.lq = lq;
+      const live = w > 0 && (eqCut(b.ty) || g !== 0);
+      if (live && !b.live) { b.s1 = 0; b.s2 = 0; }
+      b.live = live;
+      if (live) {
+        const c = svfCoefs(b.ty, Math.exp(lf), g, Math.exp(lq), this.sr, this.c);
+        b.a1 = c[0]; b.a2 = c[1]; b.a3 = c[2];
+        b.c0 = 1 + w * (c[3] - 1); b.c1 = w * c[4]; b.c2 = w * c[5];
+      }
+      b.dirty = !(b.ty === b.tty && w === b.tw && lf === b.tlf && g === b.tg && lq === b.tlq);
+    }
+
+    process(x, n) {
+      if (this.idle) return;
+      const B = this.B, SB = this.SB;
+      for (let o = 0; o < n; o += SB) {
+        const e = o + SB < n ? o + SB : n;
+        for (let i = 0; i < EQ_N; i++) {
+          const b = B[i];
+          // Ausgangsgewichte vorher (übersprungenes Band = durchlässig): Sie gleiten im Unterblock je Sample zum neuen
+          // Wert – sonst ergäben An/Aus, Voreinstellungen und Typwechsel eine Treppe alle 32 Samples (Knistern).
+          const p0 = b.live ? b.c0 : 1, p1 = b.live ? b.c1 : 0, p2 = b.live ? b.c2 : 0;
+          if (b.dirty) this.glide(b);
+          if (!b.live) continue;
+          const a1 = b.a1, a2 = b.a2, a3 = b.a3;
+          let s1 = b.s1, s2 = b.s2;
+          if (p0 === b.c0 && p1 === b.c1 && p2 === b.c2) {
+            const c0 = b.c0, c1 = b.c1, c2 = b.c2;
+            for (let j = o; j < e; j++) {
+              const v0 = x[j], v3 = v0 - s2;
+              const v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+              s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+              x[j] = c0 * v0 + c1 * v1 + c2 * v2;
+            }
+          } else {
+            const L = e - o, d0 = (b.c0 - p0) / L, d1 = (b.c1 - p1) / L, d2 = (b.c2 - p2) / L;
+            let c0 = p0, c1 = p1, c2 = p2;
+            for (let j = o; j < e; j++) {
+              c0 += d0; c1 += d1; c2 += d2;
+              const v0 = x[j], v3 = v0 - s2;
+              const v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+              s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+              x[j] = c0 * v0 + c1 * v1 + c2 * v2;
+            }
+          }
+          b.s1 = s1; b.s2 = s2;
+        }
+      }
+      let busy = false;
+      for (let i = 0; i < EQ_N; i++) {
+        const b = B[i];
+        if (b.live) {
+          busy = true;
+          if (b.s1 < 1e-25 && b.s1 > -1e-25) b.s1 = 0;    // keine Denormals beim Ausklingen
+          if (b.s2 < 1e-25 && b.s2 > -1e-25) b.s2 = 0;
+        } else if (b.dirty) busy = true;
+      }
+      this.idle = !busy;
     }
   }
 
@@ -373,6 +617,9 @@
       this.lim = new Limiter(sr);
       this.mix = new Float32Array(4096);
       this.tmp = new Float32Array(4096);
+      this.ltmp = new Float32Array(4096);           // eine Schicht mit eigenem EQ, vor dem Dazumischen
+      this.meq = new EqProc(sr);                    // Master-EQ auf die Summe aller Schichten
+      this.meqp = null; this.meqv = 0;              // seine Parameter und deren Version
       this.mEvery = Math.round(sr / 30); this.mCount = 0;
       this.pEvery = Math.round(sr * 0.12); this.pCount = 0;
       this.ipk = 0; this.rpk = 0; this.clips = 0; this.opk = 0;
@@ -432,6 +679,18 @@
           if (ly && Number.isFinite(v)) { ly.vol = Math.max(0, Math.min(VMAX, v)); if (m.commit) this.emitState(); }
           break;
         }
+        case 'leq': {
+          // EQ einer Schicht: wirkt sofort und gleitend; „commit“ (losgelassen) meldet den Zustand
+          const t = this.tracks[ti];
+          const ly = t && (t.layers.find((l) => l.id === m.id) || t.redo.find((l) => l.id === m.id));
+          if (ly) {
+            if (ly.merging) this.flush(t);              // Zusammenführen erst abschließen: Es setzt gleiche EQs voraus
+            this.setLayerEq(ly, m.eq);
+            if (m.commit) this.emitState();
+          }
+          break;
+        }
+        case 'meq': this.meqp = eqSanitize(m.eq); this.meqv++; this.meq.set(this.meqp); break;
         case 'undo': this.undo(ti); break;
         case 'redo': this.redo(ti); break;
         case 'clearAll': this.clearAll(); break;
@@ -514,7 +773,18 @@
     startTransport() { this.playing = true; this.origin = this.f; this.playX = this.f; }
 
     newLayer(len) {
-      return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0 };
+      return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0, eqp: null, eq: null, eqv: 0 };
+    }
+
+    /** EQ einer Schicht (bereinigt). Ein Filter entsteht erst, wenn der EQ zum ersten Mal etwas bewirkt. */
+    setLayerEq(ly, v) {
+      const p = eqSanitize(v);
+      ly.eqp = p; ly.eqv++;
+      if (!ly.eq) {
+        if (eqFlat(p)) return;
+        ly.eq = new EqProc(this.sr);                // startet neutral und gleitet zum Ziel
+      }
+      ly.eq.set(p);
     }
 
     /** Jede Aufnahme merkt sich Latenz und Ursprung ihres Starts – spätere Änderungen verschieben nichts. */
@@ -775,16 +1045,16 @@
     }
 
     /**
-     * Zusammensetzung der Wiedergabe (Schichten, Stand, stumm, laufende Aufnahmen): Änderung → mixAt. Die leere
+     * Zusammensetzung der Wiedergabe (Schichten, Stand, stumm, EQ, laufende Aufnahmen): Änderung → mixAt. Die leere
      * Schicht einer wartenden Aufnahme zählt nicht – sie klingt nicht.
      */
     trackMix() {
-      let sig = 0;
+      let sig = this.meqv * 1009;                     // Klangfarbe (EQ) gehört dazu: Die Echo-Vorhersage lernt nach
       for (const o of this.ops) if (!o.arm) sig += 100003 + (o.layer ? o.layer.id : 0);
       for (const t of this.tracks) {
         for (const ly of t.layers) {
           if (this.open && this.open.arm && this.open.layer === ly) continue;
-          sig += 7919 + ly.id * 131 + ly.ver * 31 + (ly.muted ? 7 : 0) + (ly.hold ? 3 : 0);
+          sig += 7919 + ly.id * 131 + ly.ver * 31 + ly.eqv * 977 + (ly.muted ? 7 : 0) + (ly.hold ? 3 : 0);
         }
       }
       if (sig !== this.mixSig) { this.mixSig = sig; this.mixAt = this.f; this.detR.forget(true); }
@@ -1154,7 +1424,7 @@
       this.flush(t);
       const ly = t.redo.pop();
       const fi = t.fading.indexOf(ly);
-      if (fi >= 0) t.fading.splice(fi, 1); else ly.g = 0;
+      if (fi >= 0) t.fading.splice(fi, 1); else { ly.g = 0; if (ly.eq) ly.eq.settle(); }
       t.layers.push(ly);
       this.sendPeaks(t, ly);
       this.emitState();
@@ -1167,7 +1437,7 @@
     apply(t, d) {
       t.layers = d.layers; t.redo = d.redo; t.len = d.len;
       t.fading = t.fading.filter((ly) => d.layers.indexOf(ly) < 0);
-      for (const ly of t.layers) ly.hold = false;
+      for (const ly of t.layers) { ly.hold = false; if (ly.eq) ly.eq.settle(); }
       t.state = 'play'; t.g = 0; t.endAt = null;
       for (const ly of t.layers) this.sendPeaks(t, ly);
     }
@@ -1222,6 +1492,8 @@
           for (let k = 0; k + 1 < t.layers.length; k++) {
             const a = t.layers[k], b = t.layers[k + 1];
             if (a.muted || b.muted || !(a.vol > 0) || !(b.vol > 0) || a.merging || b.merging || a.next || b.next) continue;
+            if (!eqSame(a.eqp, b.eqp)) continue;          // nur gleich klingende EQs: dann ist die Summe dieselbe
+            if ((a.eq && !a.eq.steady()) || (b.eq && !b.eq.steady())) continue;  // EQ gleitet gerade
             if (this.ops.some((o) => o.layer === a || o.layer === b)) continue;
             if (!best || t.layers.length > best.t.layers.length) best = { t, a, b };
             break;
@@ -1313,6 +1585,12 @@
       }
       if (j.done < len) return false;
       t.layers.splice(t.layers.indexOf(B), 1);
+      // B klingt mit seinem EQ womöglich noch nach: Bei gleichem, eingeschwungenem EQ übernimmt A den Zustand
+      // (nahtlos), sonst klingt B leer aus (Puffer ist jetzt null) und verschwindet danach von selbst.
+      if (B.eq && !B.eq.idle) {
+        if (A.eq && eqSame(A.eqp, B.eqp) && A.eq.steady() && B.eq.steady()) A.eq.absorb(B.eq);
+        else { B.g = 0; t.fading.push(B); }
+      }
       A.merging = B.merging = false;
       A.ver++;
       this.queuePeaks(t, A);
@@ -1358,14 +1636,14 @@
       return true;
     }
 
-    /** Hörbare Schichten (mit ihrer Lautstärke) portionsweise kopieren; gemischt wird im Hauptthread. */
+    /** Hörbare Schichten (mit Lautstärke und EQ) portionsweise kopieren; gemischt wird im Hauptthread, mit dem Master-EQ. */
     exportData() {
       this.flush(null);
-      const items = [];
+      const items = [], eqOf = (p) => (p && !eqFlat(p) ? p : null);
       for (const t of this.tracks) {
-        for (const ly of t.layers) if (!ly.muted && ly.vol > 0) items.push({ vol: ly.vol, src: ly.buf, dst: new Float32Array(ly.buf.length), done: 0 });
+        for (const ly of t.layers) if (!ly.muted && ly.vol > 0) items.push({ vol: ly.vol, eq: eqOf(ly.eqp), src: ly.buf, dst: new Float32Array(ly.buf.length), done: 0 });
       }
-      this.jobs.push({ kind: 'export', items, L: this.L });
+      this.jobs.push({ kind: 'export', items, L: this.L, meq: eqOf(this.meqp) });
     }
 
     exportStep(j, budget) {
@@ -1379,7 +1657,7 @@
         if (it.done < len) return false;
       }
       const transfer = j.items.map((it) => it.dst.buffer);
-      this.post({ type: 'export', L: j.L, sr: this.sr, layers: j.items.map((it) => ({ buf: it.dst, vol: it.vol })) }, transfer);
+      this.post({ type: 'export', L: j.L, sr: this.sr, layers: j.items.map((it) => ({ buf: it.dst, vol: it.vol, eq: it.eq })), meq: j.meq }, transfer);
       return true;
     }
 
@@ -1421,9 +1699,9 @@
         for (let k = 0; k < ops.length; k++) this.runOp(ops[k], fEnd, f);
       }
 
-      // 4) Wiedergabe: alle Schichten, synchron zum gemeinsamen Ursprung, jede mit ihrer Lautstärke
+      // 4) Wiedergabe: alle Schichten, synchron zum gemeinsamen Ursprung, jede mit ihrer Lautstärke und ihrem EQ
       let mix = this.mix, tmp = this.tmp;
-      if (mix.length < n) { mix = this.mix = new Float32Array(n); tmp = this.tmp = new Float32Array(n); }
+      if (mix.length < n) { mix = this.mix = new Float32Array(n); tmp = this.tmp = new Float32Array(n); this.ltmp = new Float32Array(n); }
       mix.fill(0, 0, n);
       const playing = this.playing, origin = this.origin;
       for (let k = 0; k < this.ops.length; k++) {
@@ -1438,8 +1716,9 @@
         const target = playing && active && t.state !== 'rec' ? 1 : 0;
         let g = t.g;
         if (g === 0 && target === 0) {
-          for (const ly of t.layers) { if (ly.hold && f >= ly.until) ly.hold = false; ly.g = ly.muted || ly.hold ? 0 : ly.vol; if (ly.next) this.swapNow(ly); }
-          for (const ly of t.fading) if (ly.next) this.swapNow(ly);
+          // Nichts klingt: Lautstärken und EQs springen auf ihr Ziel, Filter beginnen beim nächsten Start frisch
+          for (const ly of t.layers) { if (ly.hold && f >= ly.until) ly.hold = false; ly.g = ly.muted || ly.hold ? 0 : ly.vol; if (ly.next) this.swapNow(ly); if (ly.eq) ly.eq.settle(); }
+          for (const ly of t.fading) { if (ly.next) this.swapNow(ly); if (ly.eq) ly.eq.settle(); }
           t.fading.length = 0;
           for (const ly of t.layers) if (ly.fixed) { ly.fixed = false; this.queuePeaks(t, ly); }
           continue;
@@ -1447,16 +1726,24 @@
         tmp.fill(0, 0, n);
         for (const ly of t.layers) {
           if (ly.hold && f >= ly.until) ly.hold = false;
-          this.mixLayer(ly, ly.muted || ly.hold ? 0 : ly.vol, tmp, f, n, origin);
+          this.mixEq(ly, ly.muted || ly.hold ? 0 : ly.vol, tmp, f, n, origin);
         }
         for (let k = 0; k < t.fading.length; k++) {
           const ly = t.fading[k];
-          this.mixLayer(ly, 0, tmp, f, n, origin);
-          if (ly.g === 0) { t.fading.splice(k, 1); k--; }
+          this.mixEq(ly, 0, tmp, f, n, origin);
+          if (ly.g === 0 && (!ly.eq || ly.eq.idle || ly.eq.quiet())) { t.fading.splice(k, 1); k--; } // EQ klingt erst aus
         }
         for (let i = 0; i < n; i++) { g += (target - g) * sm; mix[i] += tmp[i] * g; }
         t.g = Math.abs(g - target) < 1e-5 ? target : g;
         for (const ly of t.layers) if (ly.fixed) { ly.fixed = false; this.queuePeaks(t, ly); }
+      }
+
+      // 4b) Master-EQ auf die Summe der Schichten – nicht auf Messtöne und Mithören
+      const meq = this.meq;
+      if (!meq.idle) {
+        let any = false;
+        for (let i = 0; i < n; i++) if (mix[i] !== 0) { any = true; break; }
+        if (any || !meq.quiet()) meq.process(mix, n); else meq.settle();
       }
 
       // 5) Messsignal für die Latenz-Kalibrierung
@@ -1508,6 +1795,21 @@
         for (const t of this.tracks) for (const ly of t.layers) if (ly.pdirty) this.sendPeaks(t, ly);
       }
       this.f = fEnd;
+    }
+
+    /**
+     * Schicht mit eigenem EQ: erst mit ihrer Lautstärke in einen Zwischenpuffer, dort filtern, dann dazumischen.
+     * Klingt die Schicht nicht (stumm, ausgeblendet) und der Filter nicht mehr nach, ruht er. Ohne wirksamen EQ wie bisher.
+     */
+    mixEq(ly, target, tmp, f, n, origin) {
+      const eq = ly.eq;
+      if (!eq || eq.idle) { this.mixLayer(ly, target, tmp, f, n, origin); return; }
+      if (ly.g === 0 && target === 0 && eq.quiet()) { if (ly.next) this.swapNow(ly); eq.settle(); return; }
+      const lt = this.ltmp;
+      lt.fill(0, 0, n);
+      this.mixLayer(ly, target, lt, f, n, origin);
+      eq.process(lt, n);
+      for (let i = 0; i < n; i++) tmp[i] += lt[i];
     }
 
     /** Eine Schicht in den Zwischenpuffer mischen, Verstärkung (Lautstärke) weich zum Ziel führen. */
@@ -1609,7 +1911,7 @@
         open: o ? { t: o.t.i, k: o.k, x0: o.x0, first: !!o.first, id: o.layer ? o.layer.id : 0, arm: !!o.arm, mode: o.mode, end: o.end < Infinity ? o.end : 0 } : null,
         tracks: this.tracks.map((t) => ({
           s: t.state, len: t.len,
-          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted, vol: l.vol })),
+          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted, vol: l.vol, eq: l.eqp })),
           undo: Math.max(0, t.layers.length - 1), redo: t.redo.length,
         })),
       });
@@ -1685,24 +1987,85 @@
   /** Findet die Roundtrip-Latenz (in Frames) oder null. */
   function analyzeCalib(data, emits, chirp, sr) { return calibAnalyze(data, emits, chirp, sr).lag; }
 
-  /** Rendert eine nahtlose Runde des Mixes (Schichten mit ihrer Lautstärke, Limiter gegen Übersteuern). */
-  function renderMix(layers, L, sr) {
+  /**
+   * Abklingzeit eines EQ in Samples (auf −140 dB): je wirkendem Band aus dem Polradius ρ seiner Zustandsmatrix
+   * [[2a1−1, −2a2], [2a2, 1−2a3]], über die Bänder in Reihe aufsummiert (vorsichtig).
+   */
+  function eqRingN(p, sr) {
+    const c = new Float64Array(8);
+    let n = 0;
+    for (let i = 0; i < EQ_N; i++) {
+      const b = p.b[i];
+      if (!p.on || (!eqCut(b[0]) && b[2] === 0)) continue;
+      svfCoefs(b[0], b[1], b[2], b[3], sr, c);
+      const m11 = 2 * c[0] - 1, m12 = -2 * c[1], m21 = 2 * c[1], m22 = 1 - 2 * c[2];
+      const T = m11 + m22, Dt = m11 * m22 - m12 * m21, disc = (T * T) / 4 - Dt;
+      const rho = disc < 0 ? Math.sqrt(Dt) : Math.max(Math.abs(T / 2 + Math.sqrt(disc)), Math.abs(T / 2 - Math.sqrt(disc)));
+      if (rho > 0 && rho < 1) n += Math.ceil(Math.log(1e-7) / Math.log(rho));
+    }
+    return n;
+  }
+
+  /**
+   * EQ über eine Loop-Runde x (Länge L, in place), eingeschwungen wie in der Wiedergabe: Der Filter verarbeitet zuerst
+   * die Zeit vor dem Anfang, bis er ausgeklungen wäre (mindestens 0,5 s; der Loop wiederholt sich), dann die Runde.
+   * So gleicht der Anfang der Datei dem Klang nach jedem Rundensprung, und die Naht bleibt unhörbar.
+   */
+  function* eqCycle(x, L, p, sr) {
+    const eq = new EqProc(sr), CK = 16384, buf = new Float32Array(Math.min(CK, L));
+    eq.set(p, true);
+    const W = Math.min(Math.round(60 * sr), Math.max(Math.round(0.5 * sr), eqRingN(p, sr)));
+    let pos = mod(-W, L), left = W;
+    while (left > 0) {
+      const m = Math.min(buf.length, left, L - pos);
+      buf.set(x.subarray(pos, pos + m));
+      eq.process(buf, m);
+      pos += m; if (pos === L) pos = 0; left -= m;
+      yield;
+    }
+    for (let o = 0; o < L; o += CK) { const e = Math.min(L, o + CK); eq.process(x.subarray(o, e), e - o); yield; }
+  }
+
+  /**
+   * Eine nahtlose Runde des Mixes, wie sie klingt: Schichten mit Lautstärke und EQ, dann der Master-EQ, dann der Limiter
+   * gegen Übersteuern. Generator: gibt die Oberfläche zwischendurch frei (yield). Ergebnis: Float32Array oder null.
+   */
+  function* mixSteps(layers, L, sr, meq) {
     const act = (layers || []).filter((l) => l && l.buf && l.buf.length && l.vol > 0);
     if (!act.length || !(L > 0)) return null;
     const mix = new Float32Array(L);
+    let one = null;
     for (const l of act) {
-      const b = l.buf, len = b.length, v = l.vol;
-      let p = 0;
-      for (let i = 0; i < L; i++) { mix[i] += b[p] * v; if (++p === len) p = 0; }
+      const b = l.buf, len = b.length, v = l.vol, p = eqSanitize(l.eq);
+      const dst = l.eq && !eqFlat(p) ? (one = one || new Float32Array(L)) : null;
+      let q = 0;
+      if (!dst) {
+        for (let i = 0; i < L; i++) { mix[i] += b[q] * v; if (++q === len) q = 0; if ((i & 65535) === 65535) yield; }
+        yield;
+        continue;
+      }
+      for (let i = 0; i < L; i++) { dst[i] = b[q] * v; if (++q === len) q = 0; if ((i & 65535) === 65535) yield; }
+      yield* eqCycle(dst, L, p, sr);
+      for (let i = 0; i < L; i++) { mix[i] += dst[i]; if ((i & 65535) === 65535) yield; }
+      yield;
     }
+    const mp = eqSanitize(meq);
+    if (meq && !eqFlat(mp)) yield* eqCycle(mix, L, mp, sr);
     const lim = new Limiter(sr), D = lim.D, out = new Float32Array(L);
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < L; i++) {
         let y = lim.run(mix[i]);
         if (pass) { if (y > 1) y = 1; else if (y < -1) y = -1; out[mod(i - D, L)] = y; }
+        if ((i & 65535) === 65535) yield;
       }
     }
     return out;
+  }
+
+  /** Wie mixSteps, in einem Zug. */
+  function renderMix(layers, L, sr, meq) {
+    const it = mixSteps(layers, L, sr, meq);
+    for (;;) { const r = it.next(); if (r.done) return r.value; }
   }
 
   /** 16-Bit-PCM-WAV (mono) mit TPDF-Dither. */
@@ -2353,7 +2716,11 @@
   }
 
   G.LoopCore = LoopCore;
-  G.LoopTools = { Limiter, analyzeCalib, calibAnalyze, renderMix, encodeWav, echoSteps, firSteps, fft, fftPlan, BINS, VMAX };
+  G.LoopTools = {
+    Limiter, analyzeCalib, calibAnalyze, renderMix, mixSteps, encodeWav, echoSteps, firSteps, fft, fftPlan, BINS, VMAX,
+    EQ: { N: EQ_N, FMIN: EQ_FMIN, FMAX: EQ_FMAX, GMAX: EQ_GMAX, QMIN: EQ_QMIN, QMAX: EQ_QMAX, QMAX_SH: EQ_QMAX_SH, TYPES: EQ_TYPES, DEF: EQ_DEF },
+    eqDefault, eqSanitize, eqFlat, eqSame, eqResponse, svfCoefs, EqProc,
+  };
 
   // ───────────────────────── AudioWorklet-Registrierung ─────────────────────────
   if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 'function') {
