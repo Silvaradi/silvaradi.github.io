@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QOpU3GKOccIlVGeZMzgHQgMeBX5/LAPo1FpLFq25pNQ=' 'sha256-+wx1wkzJB818sj+76OC5ni2hXVn8iGo+LLPlu7e/Am8=' 'self' blob:; style-src 'sha256-kM9G9ugw8UxvfZ9ahMpvRsaj0lhOqeQ1cBtXhw0U5Gg='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QOpU3GKOccIlVGeZMzgHQgMeBX5/LAPo1FpLFq25pNQ=' 'sha256-TeYkv67l2OQPI8L0n0Sk7a4ng2s3aNL5uTLMHrqscVM=' 'self' blob:; style-src 'sha256-xC4ayDamPwxLDqbYq4yEXk4N8hUqQgJUZG8fBSocj1Y='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -158,6 +158,8 @@ button { cursor: pointer; }
 .meter[data-st="clip"] { border-color: color-mix(in srgb, var(--rec) 55%, var(--line)); }
 .meter[data-st="clip"] .meter-status { color: var(--rec); }
 .meter[data-st="off"] .meter-status { color: var(--ink-3); }
+.meter[data-st="dead"] { border-color: color-mix(in srgb, var(--dub) 55%, var(--line)); }
+.meter[data-st="dead"] .meter-status { color: var(--dub); }
 .meter-inline { margin: 2px 0 14px; }
 
 /* ───────────── Hinweiszeile ───────────── */
@@ -352,6 +354,13 @@ select {
 .hint { margin: 8px 0 0; font-size: 14px; color: var(--ink-3); }
 .hint.ok { color: var(--play); }
 .hint.warn { color: var(--rec); }
+.in-note { display: flex; gap: 10px; margin: 0 0 10px; padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+.in-note > svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--ink-3); }
+.in-note.warn { background: color-mix(in srgb, var(--dub) 12%, var(--panel)); border-color: color-mix(in srgb, var(--dub) 38%, var(--line)); }
+.in-note.warn > svg { color: var(--dub); }
+.in-note b { display: block; margin-bottom: 2px; color: var(--ink); font-weight: 650; }
+.in-note p { margin: 0; }
+.in-note .linkbtn { min-height: 34px; margin-top: 2px; }
 #btn-autolevel { width: 100%; margin-top: 6px; }
 .lat-row { display: flex; align-items: center; gap: 6px; }
 .lat-row .ibtn { font-size: 24px; font-weight: 500; background: var(--panel-2); border: 1px solid var(--line); }
@@ -752,6 +761,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
           <span class="meter-bar"><span class="meter-fill"></span><span class="meter-hold"></span></span>
           <span class="meter-status">Eingang</span>
         </div>
+        <div class="in-note" id="in-note" role="status" hidden>
+          <svg aria-hidden="true"><use href="#i-help"/></svg>
+          <div><b id="in-note-t"></b><p id="in-note-p"></p><button class="linkbtn" type="button" id="in-note-help">Was hilft?</button></div>
+        </div>
         <div class="field"><label for="gain">Eingangspegel</label><output id="gain-out" for="gain">0 dB</output></div>
         <input type="range" id="gain" min="-24" max="24" step="1" value="0">
         <button class="btn" type="button" id="btn-autolevel">Automatisch einpegeln</button>
@@ -848,6 +861,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         <li>Ohne Kopfhörer rechnet die Loopstation nach jeder Aufnahme heraus, was der Lautsprecher ins Mikrofon gespielt hat. Am besten klappt das, wenn das Handy beim Aufnehmen ruhig liegt.</li>
         <li>Mit Kopfhörern gelangt die Wiedergabe gar nicht erst ins Mikrofon.</li>
         <li>Bluetooth-Kopfhörer verzögern stark. Kabel oder Lautsprecher sind besser.</li>
+      </ul>
+      <h3 id="help-usb">Lautsprecher und Adapter per USB</h3>
+      <ul class="plain">
+        <li>Steckt ein USB-Audiogerät am Handy, nimmt Android über dessen Eingang auf statt über das Handy-Mikrofon. Das gilt für USB-Lautsprecher ebenso wie für Kopfhörer am USB-C-Adapter. Das legt Android fest, die Loopstation kann es nicht umstellen.</li>
+        <li>Hat das Gerät kein Mikrofon, etwa ein Adapter mit angeschlossenem Lautsprecher, kommt nichts an: Die Pegelanzeige meldet „Kein Signal“. Hat es ein eigenes, etwa ein Freisprech-Lautsprecher, filtert es oft seinen eigenen Ton heraus und dein Spiel gleich mit, solange der Loop läuft.</li>
+        <li>Am saubersten klappt es mit einem USB-Audio-Interface: Instrument oder Mikrofon in den Eingang, Lautsprecher an den Ausgang. Dann landet auch kein Lautsprecher-Echo in der Aufnahme.</li>
+        <li>Reine Wiedergabe-Geräte ohne Mikrofon-Eingang lassen das Handy-Mikrofon an. Ob es klappt, zeigt die Pegelanzeige: Sie muss bei deinem Spiel deutlich ausschlagen, auch während der Loop läuft.</li>
       </ul>
       <h3>Als App nutzen</h3>
       <p class="hint">iPhone: in Safari auf Teilen und dann „Zum Home-Bildschirm“. Android: im Chrome-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“. Danach startet die Loopstation wie eine App und funktioniert auch offline.</p>
@@ -3259,7 +3279,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.44e5b0a';
+  const VERSION = '1.0.8a2c828';
   const Tools = window.LoopTools;
   // Android-App (APK): Die Hülle stellt Speichern, Teilen und „Bildschirm anlassen“ bereit. Diese
   // Schnittstelle ist nur für die mitgelieferte Seite erreichbar; die App hat keinen Netzzugang.
@@ -3688,6 +3708,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   function coachText() {
     if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf den großen Knopf, um es wieder einzuschalten.';
     const o = ST.open;
+    // Nur wenn es zählt (gleich oder gerade aufnehmen). Beim bloßen Abspielen kann der Eingang zu Recht still sein,
+    // etwa am Audio-Interface ohne Lautsprecher-Echo – die Pegelanzeige meldet es trotzdem.
+    if (IN.dead && (o || !ST.L)) return usbAndroid() ? 'Kein Ton vom Mikrofon, wohl wegen des USB-Geräts. Tippe auf die Pegelanzeige.' : 'Kein Ton vom Mikrofon. Tippe auf die Pegelanzeige für Hinweise.';
     if (o && o.arm) return waitLong() ? WAIT_LONG : 'Spiel los: Die Aufnahme startet mit deinem ersten Ton. Antippen bricht ab.';
     if (o && o.k === 'rec') return 'Aufnahme läuft. Spiel deine Phrase und tippe am Ende auf den großen Knopf.';
     if (o && o.k === 'dub') return o.mode === 'replace' ? 'Jede Runde ersetzt die vorige. Tippe auf den großen Knopf, sobald eine Runde gepasst hat.' : 'Neue Schicht wird aufgenommen. Sie endet nach einer Runde von selbst.';
@@ -3697,7 +3720,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   }
 
   function renderCoach() {
-    const nudge = E.ready && ST.L > 0 && !ST.open && !S.calibrated && !S.nudgeOff && !E.calibrating;
+    const nudge = E.ready && ST.L > 0 && !ST.open && !S.calibrated && !S.nudgeOff && !E.calibrating && !IN.dead;
     $('#nudge').hidden = !nudge;
     const c = $('#coach');
     c.hidden = nudge;
@@ -3983,10 +4006,45 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   const norm = (a) => (a <= 1e-5 ? 0 : clamp((20 * Math.log10(a) + 54) / 54, 0, 1));
   const meters = () => $$('.meter');
 
+  // ───────────── Kommt vom Mikrofon überhaupt etwas an? ─────────────
+  // Ein echtes Mikrofon rauscht immer etwas. Bleibt der Rohpegel mehrere Sekunden unter −80 dBFS, ist der
+  // Eingang tot. Häufigster Grund auf Android: ein USB-Gerät (Lautsprecher, Kopfhörer-Adapter). Android nimmt
+  // dann über dessen Eingang auf statt über das Handy-Mikrofon, auch wenn dort gar keins steckt; Chrome wählt
+  // diesen Eingang ohne Echo-Unterdrückung ausdrücklich so (Vorgabe GENERIC), und eine Seite kann es nicht ändern.
+  const DEAD_LVL = 1e-4, DEAD_MS = 2500;
+  const IN = { liveT: 0, dead: false, usb: false, comm: false };
+  /** Mikrofon offen, Ton läuft stabil – aber seit DEAD_MS kein Signal. */
+  function micDead(now) {
+    return E.micOn && !E.calibrating && E.ctx.state === 'running' && now - E.beat < 500 &&
+      now - Math.max(IN.liveT, E.micT, E.beatSince) > DEAD_MS;
+  }
+  const usbAndroid = () => IN.usb && isAndroid();
+  /** Erklärung, wenn vom Mikrofon gar nichts ankommt (Hinweis in den Einstellungen, Einpegeln, Messung). */
+  function noSignalWhy() {
+    if (usbAndroid()) return 'Ein USB-Audiogerät ist angeschlossen (Lautsprecher, Kopfhörer-Adapter …). Android nimmt dann über dessen Eingang auf statt über das Handy-Mikrofon, auch wenn dort keins steckt.';
+    if (IN.usb) return 'Ein USB-Audiogerät ist angeschlossen. Wähle in den Einstellungen unter Eingang › Mikrofon das Gerät, an dem dein Mikrofon steckt.';
+    return 'Ist das Mikrofon in den Schnelleinstellungen gesperrt, nutzt eine andere App es gerade (z. B. ein Anruf), oder steckt ein Adapter oder Headset ohne Mikrofon am Gerät?';
+  }
+  const noSignalText = () => 'Vom Mikrofon kommt gar nichts an. ' + noSignalWhy() + (usbAndroid() ? ' Was hilft, steht in der Hilfe unter „Lautsprecher und Adapter per USB“.' : '');
+
+  /** Hinweis in Einstellungen › Eingang: kein Signal – oder ein USB-Gerät am Android-Handy, das den Eingang übernimmt. */
+  function renderInNote() {
+    let t = '', p = '';
+    if (IN.dead) { t = 'Vom Mikrofon kommt nichts an'; p = noSignalWhy(); }
+    else if (usbAndroid()) { t = 'USB-Audiogerät angeschlossen'; p = 'Hat es einen Eingang, nimmt Android darüber auf statt über das Handy-Mikrofon. Schlägt die Pegelanzeige bei deinem Spiel deutlich aus, passt alles.'; }
+    const box = $('#in-note');
+    box.hidden = !t;
+    box.classList.toggle('warn', IN.dead);
+    $('#in-note-t').textContent = t;
+    $('#in-note-p').textContent = p;
+    $('#in-note-help').hidden = !IN.usb || !isAndroid();
+  }
+
   function onMeter(m) {
     const now = performance.now();
     if (now - E.beat > 250) E.beatSince = now; // Pegelmeldungen kommen nur, solange der Audio-Thread rechnet
     E.beat = now;
+    if (!E.micOn || m.r >= DEAD_LVL) IN.liveT = now;
     MT.pk = m.i;
     if (m.i >= MT.hold || now - MT.holdT > 1500) { MT.hold = m.i; MT.holdT = now; }
     if (m.c > 0 && E.micOn) {
@@ -4001,11 +4059,19 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   }
 
   function drawMeters(now) {
+    const dead = micDead(now);
+    if (dead !== IN.dead) {
+      IN.dead = dead;
+      $('#meter').setAttribute('aria-label', dead ? 'Kein Signal vom Mikrofon – öffnet die Eingangs-Einstellungen mit Hinweisen' : 'Eingangspegel – öffnet die Pegel-Einstellungen');
+      renderCoach();
+      renderInNote();
+    }
     const target = E.micOn ? norm(MT.pk) : 0;
     MT.lvl = target > MT.lvl ? target : MT.lvl + (target - MT.lvl) * 0.12;
     const hold = E.micOn ? norm(MT.hold) : 0;
     let st = 'idle', label = 'Eingang';
     if (!E.micOn) { st = 'off'; label = 'Mikro aus'; }
+    else if (dead) { st = 'dead'; label = 'Kein Signal'; }
     else if (now - MT.clipT < 2000) { st = 'clip'; label = 'Zu laut!'; }
     else if (MT.hold > 0.71) { st = 'hot'; label = 'Laut'; }
     else if (MT.hold > 0.01) { st = 'ok'; label = 'Gut'; }
@@ -4074,7 +4140,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     renderSensHint();
     $('#engine-info').textContent = E.mode ? (E.mode === 'worklet' ? 'AudioWorklet' : 'Kompatibilitätsmodus') + ' · ' + fmt1.format(E.sr / 1000) + ' kHz' : '–';
     openDialog($('#dlg-settings'));
-    listDevices();
+    renderInNote();
+    scanDevices();
     if (focusTiming) $('#g-timing').scrollIntoView({ block: 'start' });
   }
 
@@ -4110,13 +4177,26 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     render();
   }
 
-  async function listDevices() {
+  // Chrome auf Android-Handys nennt keine echten Mikrofone, sondern „Gesprächsgeräte“ (Lautsprecher und Mikrofon
+  // als Paar). Die Wahl stellt nur dieses Gesprächsgerät um. Ohne Echo-Unterdrückung des Browsers entscheidet
+  // Android selbst, welcher Eingang aufnimmt: mit USB-Gerät oder Headset dessen Eingang, sonst das Handy-Mikrofon.
+  // Eine Liste hätte hier also keine Wirkung (mit Echo-Unterdrückung zöge sie die Wiedergabe mit um).
+  const COMM_DEV = ['Speakerphone', 'Wired headset', 'Headset earpiece', 'Bluetooth headset', 'USB audio'];
+
+  /** Geräte abfragen: USB-Gerät vorhanden? Mikrofon-Liste in den Einstellungen (nur wo die Wahl wirkt). */
+  async function scanDevices() {
     const row = $('#dev-row'), sel = $('#dev');
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
     let devs = [];
     try { devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId); } catch (e) { return; }
-    row.hidden = devs.length < 2;
-    if (devs.length < 2) return;
+    const named = devs.filter((d) => d.deviceId !== 'default' && d.deviceId !== 'communications');
+    IN.comm = named.length > 0 && named.every((d) => COMM_DEV.includes(d.label));
+    const usb = devs.some((d) => /usb/i.test(d.label || ''));
+    if (usb !== IN.usb) { IN.usb = usb; renderCoach(); }
+    renderInNote();
+    if (IN.comm && S.deviceId) { S.deviceId = ''; saveSettings(); } // frühere Wahl war wirkungslos; gilt ab dem nächsten Öffnen
+    row.hidden = devs.length < 2 || IN.comm;
+    if (row.hidden) return;
     sel.textContent = '';
     devs.forEach((d, k) => {
       const o = document.createElement('option');
@@ -4164,7 +4244,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     ui.idle();
     if (p.cancel) { ui.say('Abgebrochen. Der bisherige Pegel bleibt: ' + dbText(S.inGainDb) + '.'); return { ok: false, why: 'cancel' }; }
     if (p.beats < 10) { ui.say('Der Ton war pausiert, deshalb ließ sich nichts messen. Bitte erneut versuchen.', 'warn'); return { ok: false, why: 'paused' }; }
-    if (p.max < 0.003) { ui.say('Kein Signal erkannt. Ist das Mikrofon frei und nah genug an der Klangquelle?', 'warn'); return { ok: false, why: 'silent' }; }
+    if (p.max < DEAD_LVL) { ui.say(noSignalText(), 'warn'); return { ok: false, why: 'silent' }; }
+    if (p.max < 0.003) { ui.say('Kein Signal erkannt. Ist das Mikrofon frei und nah genug an der Klangquelle?' + (usbAndroid() ? ' Achtung: Mit angeschlossenem USB-Gerät nimmt Android über dessen Eingang auf.' : ''), 'warn'); return { ok: false, why: 'silent' }; }
     S.inGainDb = clamp(Math.round(20 * Math.log10(0.5 / p.max)), -24, 24);
     saveSettings();
     applyGain();
@@ -4285,7 +4366,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const measured = !!res && res.level != null;
       const why = !res ? 'stalled' : measured && res.why === 'silent' && res.level < 3e-5 ? 'nosignal' : res.why;
       const db = (v) => String(v > 1e-6 ? Math.round(20 * Math.log10(v)) : -120).replace('-', '−') + ' dB';
-      ui.say((CALIB_WHY[why] || CALIB_WHY.unclear) +
+      let txt = CALIB_WHY[why] || CALIB_WHY.unclear;
+      if (why === 'nosignal') txt = noSignalText();
+      else if (why === 'silent' && usbAndroid()) txt += ' Mit angeschlossenem USB-Gerät nimmt Android über dessen Eingang auf. Hat es ein eigenes Mikrofon, filtert es seinen eigenen Ton oft heraus.';
+      ui.say(txt +
         (measured && why !== 'nosignal' ? ' Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Schicht dazu spielst.' : '') +
         (measured ? ` (Messwerte: Töne ${db(res.level)}, Ruhe ${db(res.noise)}, erkannt ${res.found || 0} von 5)` : ''), why === 'cancel' ? '' : 'warn');
       if (why !== 'cancel') toast = 'Latenz-Messung nicht geklappt. Details in den Einstellungen.';
@@ -4570,6 +4654,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       $('#app').inert = false;
       document.title = 'Loopstation';
       render();
+      scanDevices();                     // USB-Gerät angeschlossen? (übernimmt auf Android den Eingang)
       setTimeout(() => { if (S.rtlMs === null) applyLatency(); }, 1200);
       if (S.setupOnStart) openSetup();   // zuerst Eingangspegel und Timing einrichten
       updateResume();                    // danach: liegt ein Pause-Hinweis an, kommt er obenauf
@@ -4693,8 +4778,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       saveSettings(); applyRec(); renderDubHint(); render();
     }));
     $('#dev').addEventListener('change', () => { S.deviceId = $('#dev').value; saveSettings(); restartMic(); resetEcho(true); });
-    // Kopfhörer oder Bluetooth-Lautsprecher an- oder abgesteckt: anderer Klangweg
-    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (E.ready) resetEcho(true); });
+    // Kopfhörer, USB- oder Bluetooth-Lautsprecher an- oder abgesteckt: anderer Klangweg, womöglich anderer Eingang
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (E.ready) { resetEcho(true); scanDevices(); } });
+    $('#in-note-help').addEventListener('click', () => {
+      closeDialog($('#dlg-settings'));
+      openDialog($('#dlg-help'));
+      $('#help-usb').scrollIntoView({ block: 'start' });
+    });
     $('#lat').addEventListener('input', () => setLatencyManual(+$('#lat').value));
     $('#lat-minus').addEventListener('click', () => setLatencyManual(rtlMs() - 1));
     $('#lat-plus').addEventListener('click', () => setLatencyManual(rtlMs() + 1));
