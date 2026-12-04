@@ -282,6 +282,7 @@
 
     /** Alle Werte am Ziel (nichts gleitet)? Nur dann haben zwei gleiche EQs dieselben Koeffizienten. */
     steady() {
+      if (this.idle) return true;                     // untätig: Werte am Ziel und neutral
       for (let i = 0; i < EQ_N; i++) if (this.B[i].dirty) return false;
       return true;
     }
@@ -612,6 +613,7 @@
       this.minFirst = Math.round(0.25 * sr);
       this.maxLen = Math.round(180 * sr);           // max. 3 Minuten pro Aufnahme
       this.budget = 36e6;                           // max. Samples aller Schichten (≈ 144 MB)
+      this.fullEq = false;                          // Speicher voll, weil nur Schichten mit verschiedenem EQ übrig sind
       this.tracks = [];
       for (let i = 0; i < NT; i++) this.tracks.push(new Track(i));
       this.L = 0; this.origin = 0; this.playing = false;
@@ -688,9 +690,10 @@
           const t = this.tracks[ti];
           const ly = t && (t.layers.find((l) => l.id === m.id) || t.redo.find((l) => l.id === m.id));
           if (ly) {
-            if (ly.merging) this.flush(t);              // Zusammenführen erst abschließen: Es setzt gleiche EQs voraus
-            this.setLayerEq(ly, m.eq);
-            if (m.commit) this.emitState();
+            // Läuft gerade das Zusammenführen (setzt gleiche EQs voraus): merken, danach anwenden – nicht den ganzen
+            // Auftrag in diesem Audio-Block erzwingen (Aussetzer)
+            if (ly.merging) ly.eqWait = m.eq;
+            else { this.setLayerEq(ly, m.eq); if (m.commit) this.emitState(); }
           }
           break;
         }
@@ -777,7 +780,7 @@
     startTransport() { this.playing = true; this.origin = this.f; this.playX = this.f; }
 
     newLayer(len) {
-      return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0, eqp: null, eq: null, eqv: 0 };
+      return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0, eqp: null, eq: null, eqv: 0, eqWait: null };
     }
 
     /** EQ einer Schicht (bereinigt). Ein Filter entsteht erst, wenn der EQ zum ersten Mal etwas bewirkt. */
@@ -813,7 +816,7 @@
     startDub(t, x) {
       if (x < this.origin) x = this.origin;
       this.flush(t);
-      if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event('full', t.i); return; }
+      if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return; }
       const ly = this.newLayer(t.len);
       t.layers.push(ly);
       const op = this.newOp('dub', t, x);
@@ -1495,15 +1498,16 @@
       for (const t of this.tracks) t.redo.length = 0;
       this.trash = null;
       let used = this.memUsed();
+      this.fullEq = false;
       while (used + need > this.budget) {
         let best = null;
         for (const t of this.tracks) {
           for (let k = 0; k + 1 < t.layers.length; k++) {
             const a = t.layers[k], b = t.layers[k + 1];
             if (a.muted || b.muted || !(a.vol > 0) || !(b.vol > 0) || a.merging || b.merging || a.next || b.next) continue;
-            if (!eqSame(a.eqp, b.eqp)) continue;          // nur gleich klingende EQs: dann ist die Summe dieselbe
-            if ((a.eq && !a.eq.steady()) || (b.eq && !b.eq.steady())) continue;  // EQ gleitet gerade
             if (this.ops.some((o) => o.layer === a || o.layer === b)) continue;
+            // Nur gleich klingende EQs (dann ist die Summe dieselbe), und keiner gleitet gerade
+            if (!eqSame(a.eqp, b.eqp) || (a.eq && !a.eq.steady()) || (b.eq && !b.eq.steady())) { this.fullEq = true; continue; }
             if (!best || t.layers.length > best.t.layers.length) best = { t, a, b };
             break;
           }
@@ -1582,7 +1586,7 @@
     /** Schicht b in Schicht a verschieben (Summe bleibt in jedem Moment gleich, auch mit Lautstärken), dann b entfernen. */
     mergeStep(j, budget) {
       const t = j.t, A = j.a, B = j.b;
-      if (t.layers.indexOf(A) < 0 || t.layers.indexOf(B) < 0) { A.merging = B.merging = false; return true; }
+      if (t.layers.indexOf(A) < 0 || t.layers.indexOf(B) < 0) { A.merging = B.merging = false; this.eqLater(A); this.eqLater(B); return true; }
       const a = A.buf, b = B.buf, len = a.length, r = j.r;
       while (budget > 0 && j.done < len) {
         let p = j.start + j.done;
@@ -1601,11 +1605,15 @@
         else { B.g = 0; t.fading.push(B); }
       }
       A.merging = B.merging = false;
+      this.eqLater(A); B.eqWait = null;               // B gibt es nicht mehr
       A.ver++;
       this.queuePeaks(t, A);
       this.emitState();
       return true;
     }
+
+    /** Während des Zusammenführens gemerkte EQ-Änderung jetzt anwenden. */
+    eqLater(ly) { if (ly.eqWait) { const v = ly.eqWait; ly.eqWait = null; this.setLayerEq(ly, v); } }
 
     queuePeaks(t, ly) {
       this.jobs = this.jobs.filter((j) => !(j.kind === 'peaks' && j.ly === ly));
