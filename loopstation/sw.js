@@ -11,7 +11,7 @@
  * sie nach der Übernahme einmal neu geladen.
  */
 'use strict';
-const VERSION = '1.0.44e5b0a';
+const VERSION = '1.0.f24c6db';
 const SCOPE = new URL(self.registration.scope).pathname;
 const PREFIX = 'loopstation@' + SCOPE + '@';
 const CACHE = PREFIX + VERSION;
