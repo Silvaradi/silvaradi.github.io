@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-gBHDTBhAFgP+OI4TiLLbsCtfBrRap2dAphPPkKyh0LQ=' 'self' blob:; style-src 'sha256-JP+2ZbImuEo8oihX8zs2oswKnk1yexALPHxfi8VkviU='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-8fwLy9AY4c2i0gvv6mXSWdc8c5k+Kr7RF/CfLOSrAKk=' 'self' blob:; style-src 'sha256-PRaKzxhJ2fc19GtVb1SrkXIvPmOoPXqxTwwgYcun1Ks='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -414,7 +414,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .brand { grid-column: 1; grid-row: 1; height: 48px; }
   .meter { grid-column: 2; grid-row: 1; align-self: center; height: 38px; }
   .top-actions { grid-column: 3; grid-row: 1; align-self: center; }
-  .coach { grid-column: 1 / -1; height: 36px; }
+  .sec { grid-column: 1; grid-row: 2; align-self: center; margin: 0; }
+  .sec-b { height: 34px; font-size: 15px; padding: 0 12px; }
+  .coach { grid-column: 2 / -1; grid-row: 2; height: 36px; }
   .coach-text { -webkit-line-clamp: 1; font-size: 13.5px; }
   .toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -422,7 +424,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ───────────── Ansicht: ein großer Knopf, der Loop als Balken, Schichten als Balken ───────────── */
+/* ───────────── Ansicht: ein großer Knopf, der Loop als Balken, Spuren als Balken ───────────── */
 :root {
   --l1: #30d158; --l2: #64d2ff; --l3: #bf5af2; --l4: #ffd60a;
   --l5: #ff9f0a; --l6: #ff6482; --l7: #8c88ff; --l8: #66d4cf;
@@ -458,11 +460,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .s-bar[data-st="wait"] .s-bar-l { color: var(--dub); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes s-pulse { 50% { background: color-mix(in srgb, var(--rec) 8%, var(--panel)); } }
 
-.s-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 2px 4px 0; }
-#s-count { font-size: 15px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
-.s-hint { font-size: 13.5px; color: var(--ink-3); text-align: right; }
 
-/* Schichten: neueste oben – oben die Wellenform (antippen: an/aus), darunter der Lautstärke-Regler */
+/* Spuren: neueste oben – oben die Wellenform (antippen: an/aus), darunter der Lautstärke-Regler */
 .s-list { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
 .s-layer {
   --lc: var(--l1);
@@ -547,6 +546,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .s-btn:disabled { opacity: .35; cursor: default; }
 .s-btn:not(:disabled):active { background: var(--line); }
 .s-foot { display: flex; justify-content: space-between; gap: 12px; }
+/* Master: nur Abspielen/Stopp – Aufnehmen und Spuren entfernen gehören zu „Spuren“ */
+.app[data-page="1"] .s-main, .app[data-page="1"] #s-undo { display: none; }
+.app[data-page="1"] .s-row { grid-template-columns: minmax(0, 1fr); }
 .s-link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; touch-action: manipulation; }
 .s-link:disabled { opacity: .35; text-decoration: none; cursor: default; }
 
@@ -574,18 +576,24 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .s-btn { min-height: 48px; }
 }
 
-/* ───────────── Seiten: Schichten | Master-EQ – wischen oder oben antippen ───────────── */
-.s-head { align-items: center; padding: 0; margin: -4px 0 -6px; }
-.pg-tabs { display: flex; gap: 2px; margin-left: -8px; min-width: 0; }
-.pg-tab {
-  position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 10px;
-  border: 0; border-radius: 10px; background: none; color: var(--ink-2); font-size: 15px; font-weight: 700; white-space: nowrap;
-  touch-action: manipulation;
+/* ───────────── Bereiche: Spuren | Master – direkt unter der Kopfzeile; wischen geht auch ───────────── */
+.sec {
+  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; margin: 0 0 10px; padding: 4px;
+  border-radius: 15px; background: var(--panel); border: 1px solid var(--line);
 }
-.pg-tab #s-count { color: inherit; font-size: inherit; }
-.pg-tab[aria-selected="true"] { color: var(--ink); }
-.pg-tab::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--ink); transform: scaleX(0); transition: transform .18s ease-out; }
-.pg-tab[aria-selected="true"]::after { transform: scaleX(1); }
+.sec-b {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: 42px; padding: 0 10px;
+  border: 0; border-radius: 11px; background: transparent; color: var(--ink-2); font-size: 16px; font-weight: 700; white-space: nowrap;
+  touch-action: manipulation; transition: background-color .15s, color .15s;
+}
+.sec-b svg { width: 20px; height: 20px; flex: none; }
+.sec-b[aria-selected="true"] { background: var(--ink); color: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+.sec-n {
+  min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--line-2); color: var(--ink);
+  font-size: 13px; font-weight: 750; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums;
+}
+.sec-b[aria-selected="true"] .sec-n { background: color-mix(in srgb, var(--bg) 24%, transparent); color: var(--bg); }
+@media (max-height: 680px) { .sec { margin-bottom: 8px; } .sec-b { height: 38px; } }
 .pg-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--play); box-shadow: 0 0 0 3px color-mix(in srgb, var(--play) 22%, transparent); }
 .pager {
   flex: 1; min-height: 0; display: flex; margin: 0 -2px; overflow-x: auto; overflow-y: hidden;
@@ -603,7 +611,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 #eq-title:focus { outline: none; }
 .eq-top .switch { padding: 0; align-items: center; }
 #pg-master > .eq { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-#pg-master .eq-graph { flex: 1 1 auto; height: auto; min-height: 110px; max-height: 280px; }
+#pg-master .eq-graph { flex: 1 1 auto; height: auto; min-height: 110px; max-height: 360px; }
 .eq-graph {
   position: relative; height: clamp(150px, 46vw, 230px); border-radius: 14px; overflow: hidden;
   background: var(--bg-2); border: 1px solid var(--line);
@@ -648,10 +656,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   min-width: 0; min-height: 38px; padding: 0 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--panel-2);
   color: var(--ink-2); font-size: clamp(13px, 3.6vw, 14.5px); font-weight: 650; line-height: 1.15; touch-action: manipulation;
 }
-/* gewählt: getönt mit Rand in der Farbe der Schicht – Schrift bleibt in Hell und Dunkel gut lesbar */
+/* gewählt: getönt mit Rand in der Farbe der Spur – Schrift bleibt in Hell und Dunkel gut lesbar */
 .eq-pre button[aria-pressed="true"] { background: color-mix(in srgb, var(--acc) 24%, var(--panel-2)); border-color: var(--acc); color: var(--ink); }
 
-/* EQ-Knopf in der Schicht: zeigt die Kurve, sobald der EQ etwas bewirkt */
+/* EQ-Knopf in der Spur: zeigt die Kurve, sobald der EQ etwas bewirkt */
 .s-eq {
   flex: none; display: grid; place-items: center; width: 52px; height: 30px; margin-left: 2px; padding: 0;
   border: 1px solid var(--line-2); border-radius: 9px; background: var(--panel-2); color: var(--ink-2);
@@ -685,11 +693,21 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 @media (orientation: landscape) and (max-height: 330px) {
   .eq-pre button { min-height: 30px; }
 }
-/* Master-Seite auf kurzen Bildschirmen: Die Hinweiszeile macht Platz. Der große Knopf bleibt, wo er ist (Muskelgedächtnis). */
+/* Master-Seite auf kurzen Bildschirmen: Die Hinweiszeile macht Platz. */
 @media (max-height: 760px) {
   .app[data-page="1"] .coach { display: none; }
   .app[data-page="1"] .meter { margin-bottom: 8px; }
   #pg-master .eq-graph { min-height: 80px; }
+}
+@media (max-height: 600px) {
+  .s-bar { height: 46px; }
+  .s-btn { min-height: 48px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .app[data-page="1"] .meter { margin-bottom: 0; }      /* steht im Querformat in der Kopfzeile */
+  /* Master: Der EQ bekommt die Breite, rechts bleibt eine schmale Spalte für Abspielen/Stopp */
+  .app[data-page="1"] .simple { grid-template-columns: minmax(0, 1fr) minmax(180px, 26%); }
+  .app[data-page="1"] .s-foot { flex-direction: column; align-items: center; gap: 0; }
 }
 </style>
 </head>
@@ -728,6 +746,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     </div>
   </header>
 
+  <nav class="sec" role="tablist" aria-label="Bereiche">
+    <button class="sec-b" type="button" role="tab" id="tab-layers" aria-controls="pg-layers" aria-selected="true"><svg aria-hidden="true"><use href="#i-layers"/></svg><span>Spuren</span><span class="sec-n" id="s-count" aria-hidden="true" hidden></span></button>
+    <button class="sec-b" type="button" role="tab" id="tab-master" aria-controls="pg-master" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-eq"/></svg><span>Master</span><span class="pg-dot" id="m-dot" hidden></span></button>
+  </nav>
+
   <button class="meter" id="meter" type="button" aria-label="Eingangspegel – öffnet die Pegel-Einstellungen">
     <svg class="meter-ico" aria-hidden="true"><use href="#i-mic"/></svg>
     <span class="meter-bar" aria-hidden="true"><span class="meter-fill"></span><span class="meter-hold"></span></span>
@@ -744,18 +767,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     </div>
   </div>
 
-  <section class="simple" id="simple" aria-label="Loop und Schichten">
+  <section class="simple" id="simple" aria-label="Loop und Spuren">
     <div class="s-view">
     <div class="s-bar" id="s-bar" data-st="empty" aria-hidden="true">
       <span class="s-fill"></span><span class="s-ph"></span>
       <span class="s-bar-l" id="s-bar-l"></span><span class="s-bar-r" id="s-bar-r">Noch kein Loop</span>
-    </div>
-    <div class="s-head">
-      <div class="pg-tabs" role="tablist" aria-label="Ansicht">
-        <button class="pg-tab" type="button" role="tab" id="tab-layers" aria-controls="pg-layers" aria-selected="true"><span id="s-count">Schichten</span></button>
-        <button class="pg-tab" type="button" role="tab" id="tab-master" aria-controls="pg-master" aria-selected="false" tabindex="-1"><span>Master-EQ</span><span class="pg-dot" id="m-dot" hidden></span></button>
-      </div>
-      <span class="s-hint" id="s-hint"></span>
     </div>
     <div class="pager" id="pager">
       <div class="page" id="pg-layers" role="tabpanel" aria-labelledby="tab-layers">
@@ -763,7 +779,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
           <ol class="s-empty" id="s-empty">
             <li><span class="led rec" aria-hidden="true"></span><span><b>Großen Knopf antippen</b> und losspielen.</span></li>
             <li><span class="led play" aria-hidden="true"></span><span><b>Nochmal antippen:</b> Dein Loop läuft.</span></li>
-            <li><span class="led dub" aria-hidden="true"></span><span><b>Wieder antippen:</b> Eine neue Schicht kommt dazu.</span></li>
+            <li><span class="led dub" aria-hidden="true"></span><span><b>Wieder antippen:</b> Eine neue Spur kommt dazu.</span></li>
           </ol>
         </div>
       </div>
@@ -778,7 +794,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <span class="s-main-txt"><b id="s-main-title">Aufnehmen</b><small id="s-main-sub">Tippe und spiel los</small></span>
     </button>
     <div class="s-row">
-      <button class="s-btn" id="s-undo" type="button" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Letzte Schicht&nbsp;weg</span></button>
+      <button class="s-btn" id="s-undo" type="button" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Letzte Spur&nbsp;weg</span></button>
       <button class="s-btn" id="s-stop" type="button" disabled><svg aria-hidden="true"><use href="#i-stop"/></svg><span>Stopp</span></button>
     </div>
     <div class="s-foot">
@@ -804,7 +820,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <circle class="ia-dot" cx="100" cy="100" r="17"/>
     </svg>
     <h1 id="intro-title">Loopstation</h1>
-    <p class="lead">Nimm Loops auf, schichte sie übereinander und spiel dazu. Direkt im Browser, auf deinem Handy.</p>
+    <p class="lead">Nimm Loops auf, leg Spuren übereinander und spiel dazu. Direkt im Browser, auf deinem Handy.</p>
     <ol class="steps">
       <li><span class="led rec" aria-hidden="true"></span><span><b>Tippen und losspielen</b> – die Aufnahme startet mit deinem ersten Ton</span></li>
       <li><span class="led play" aria-hidden="true"></span><span><b>Nochmal tippen</b> – der Loop läuft</span></li>
@@ -911,7 +927,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
           <label><input type="radio" name="dubend" value="replace"><span>Neu aufnehmen</span></label>
         </div>
         <p class="hint" id="dubend-hint"></p>
-        <label class="switch"><input type="checkbox" id="echofix"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Lautsprecher-Echo herausrechnen</b><small>Ohne Kopfhörer nimmt das Mikrofon die laufenden Schichten mit auf. Nach jeder Aufnahme wird dieser Anteil herausgerechnet, dein eigenes Spiel bleibt. Mit Kopfhörern bleibt alles unverändert.</small></span></label>
+        <label class="switch"><input type="checkbox" id="echofix"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Lautsprecher-Echo herausrechnen</b><small>Ohne Kopfhörer nimmt das Mikrofon die laufenden Spuren mit auf. Nach jeder Aufnahme wird dieser Anteil herausgerechnet, dein eigenes Spiel bleibt. Mit Kopfhörern bleibt alles unverändert.</small></span></label>
       </section>
 
       <section class="group" id="g-timing" aria-labelledby="g-time">
@@ -924,13 +940,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
           <button class="ibtn" type="button" id="lat-plus" aria-label="Latenzausgleich erhöhen">+</button>
         </div>
         <button class="btn primary" type="button" id="btn-calib"><svg aria-hidden="true"><use href="#i-timer"/></svg><span>Automatisch messen</span></button>
-        <p class="hint" id="calib-msg">Lautsprecher an, Kopfhörer ab, kurz still sein. Es ertönen fünf kurze Gleittöne, das dauert etwa 5 Sekunden. Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Schicht dazu spielst.</p>
+        <p class="hint" id="calib-msg">Lautsprecher an, Kopfhörer ab, kurz still sein. Es ertönen fünf kurze Gleittöne, das dauert etwa 5 Sekunden. Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Spur dazu spielst.</p>
         <button class="linkbtn" type="button" id="btn-lat-auto">Auf Schätzwert zurücksetzen</button>
       </section>
 
       <section class="group" aria-labelledby="g-out">
         <h3 id="g-out">Ausgang</h3>
-        <p class="hint">Der Schutz vor Übersteuern ist immer aktiv: Ein Limiter hält Wiedergabe und Export unter −1 dBFS, auch wenn sich viele Schichten addieren.</p>
+        <p class="hint">Der Schutz vor Übersteuern ist immer aktiv: Ein Limiter hält Wiedergabe und Export unter −1 dBFS, auch wenn sich viele Spuren addieren.</p>
       </section>
 
       <section class="group" aria-labelledby="g-priv">
@@ -957,36 +973,37 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <ol class="help-steps">
         <li><span class="led rec" aria-hidden="true"></span><p><b>Antippen und losspielen:</b> Die Aufnahme startet mit deinem ersten Ton. Spiel deine Phrase.</p></li>
         <li><span class="led play" aria-hidden="true"></span><p><b>Nochmal antippen:</b> Der Loop schließt sich und läuft endlos weiter.</p></li>
-        <li><span class="led dub" aria-hidden="true"></span><p><b>Wieder antippen und losspielen:</b> Die neue Schicht beginnt mit deinem ersten Ton und endet nach einer Runde von selbst.</p></li>
+        <li><span class="led dub" aria-hidden="true"></span><p><b>Wieder antippen und losspielen:</b> Die neue Spur beginnt mit deinem ersten Ton und endet nach einer Runde von selbst.</p></li>
       </ol>
       <h3>Bedienung</h3>
       <dl class="legend">
-        <div><dt><svg aria-hidden="true"><use href="#i-plus"/></svg></dt><dd>Der große Knopf sagt immer, was als Nächstes passiert: aufnehmen, Loop fertig, neue Schicht, Schicht fertig.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg></dt><dd>Jede Aufnahme ist ein eigener Balken. Antippen schaltet die Schicht aus und wieder an.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-eq"/></svg></dt><dd>„EQ“ in einer Schicht öffnet ihren Equalizer. Wischen oder „Master-EQ“ oben zeigt den EQ für alle Schichten.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Der Regler unter jeder Schicht stellt ihre Lautstärke ein, jederzeit, auch während der Loop läuft (0 bis 150 %, bei 100 % rastet er ein). Zum Verstellen den Knopf waagerecht ziehen.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>„Letzte Schicht weg“ entfernt die oberste Schicht. Über die Meldung unten holst du sie zurück.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-plus"/></svg></dt><dd>Der große Knopf sagt immer, was als Nächstes passiert: aufnehmen, Loop fertig, neue Spur, Spur fertig.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg></dt><dd>Jede Aufnahme ist ein eigener Balken. Antippen schaltet die Spur aus und wieder an.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-eq"/></svg></dt><dd>„EQ“ in einer Spur öffnet ihren Equalizer. Oben wechselst du zwischen „Spuren“ und „Master“, dem EQ für alle Spuren.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Der Regler unter jeder Spur stellt ihre Lautstärke ein, jederzeit, auch während der Loop läuft (0 bis 150 %, bei 100 % rastet er ein). Zum Verstellen den Knopf waagerecht ziehen.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>„Letzte Spur weg“ entfernt die oberste Spur. Über die Meldung unten holst du sie zurück.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-download"/></svg></dt><dd>„Als Datei speichern“ speichert den Mix als WAV-Datei auf deinem Gerät, mit den eingestellten Lautstärken und EQs.</dd></div>
       </dl>
-      <p class="hint">Fußpedal: Viele Bluetooth-Notenblätterer senden Pfeil- oder Bildtasten. Rechts bzw. unten löst den großen Knopf aus, links bzw. oben entfernt die letzte Schicht.</p>
-      <h3>Schichten und Runden</h3>
+      <p class="hint">Fußpedal: Viele Bluetooth-Notenblätterer senden Pfeil- oder Bildtasten. Rechts bzw. unten löst den großen Knopf aus, links bzw. oben entfernt die letzte Spur. Das Pedal wirkt auch unter Master.</p>
+      <h3>Spuren und Runden</h3>
       <ul class="plain">
         <li>Jede Aufnahme wartet nach dem Tippen auf deinen ersten Ton, auch die erste. Das Geräusch des Tippens und der Lautsprecher zählen nicht. Wie leise ein Ton sein darf, stellst du unter Einstellungen › Aufnahme › Empfindlichkeit ein.</li>
-        <li>Eine Schicht ist höchstens so lang wie dein Loop.</li>
+        <li>Eine Spur ist höchstens so lang wie dein Loop.</li>
         <li>In den Einstellungen unter Aufnahme wählst du, was am Ende der Runde passiert: <b>Aufnahme stoppen</b>, oder <b>Neu aufnehmen</b>: Spielst du weiter, ersetzt jede neue Runde die vorige, bis du tippst.</li>
       </ul>
       <h3>Equalizer (EQ)</h3>
       <ul class="plain">
-        <li>Jede Schicht hat einen eigenen EQ: Tippe in der Schicht auf <b>EQ</b>. Wisch nach links oder tippe oben auf <b>Master-EQ</b>: Der wirkt auf alle Schichten zusammen.</li>
+        <li>Jede Spur hat einen eigenen EQ: Tippe in der Spur auf <b>EQ</b>. Oben unter der Kopfzeile wechselst du zwischen <b>Spuren</b> und <b>Master</b> (oder wisch zur Seite). Der EQ unter Master wirkt auf alle Spuren zusammen. Dort gibt es nur <b>Abspielen</b> und <b>Stopp</b>; aufgenommen wird unter Spuren.</li>
         <li>Vier Bereiche von 20 Hz bis 20 kHz: <b>Bass</b>, <b>Wärme</b>, <b>Mitten</b>, <b>Höhen</b>. Zieh einen Bereich nach oben für mehr, nach unten für weniger. Doppeltipp setzt ihn zurück.</li>
-        <li>Schnell zum Ziel mit den Voreinstellungen, etwa <b>Klarer</b> oder <b>Wärmer</b>. Tipp: <b>Weniger Bass</b> bei Schichten ohne Bass hält den Loop sauber, wenn viele Schichten übereinanderliegen.</li>
+        <li>Schnell zum Ziel mit den Voreinstellungen, etwa <b>Klarer</b> oder <b>Wärmer</b>. Tipp: <b>Weniger Bass</b> bei Spuren ohne Bass hält den Loop sauber, wenn viele Spuren übereinanderliegen.</li>
         <li>Die Aufnahmen selbst bleiben unverändert. Der EQ wirkt beim Abspielen und beim Speichern als Datei. Mit dem Schalter oben vergleichst du mit und ohne EQ.</li>
+        <li><b>Alles löschen</b> setzt auch den Master-EQ zurück. „Rückgängig“ in der Meldung holt Spuren und EQs wieder.</li>
         <li>Tastatur: Mit <kbd>Tab</kbd> einen Bereich wählen, dann <kbd>↑</kbd> <kbd>↓</kbd> mehr oder weniger, <kbd>←</kbd> <kbd>→</kbd> anderer Bereich, <kbd>Entf</kbd> zurück auf 0.</li>
       </ul>
       <h3>Gutes Timing, sauberer Klang</h3>
       <ul class="plain">
         <li>Beim Start führt die App durch Eingangspegel und Timing. Am besten liegt das Handy dabei schon dort, wo du spielst. Erneut starten oder abschalten: Einstellungen › Einrichtung.</li>
-        <li>Mit gemessener Latenz sitzen Overdubs exakt. Ohne Kopfhörer misst die App sie auch selbst, sobald du eine Schicht dazu spielst, und rückt diese Schicht passend zurecht.</li>
+        <li>Mit gemessener Latenz sitzen Overdubs exakt. Ohne Kopfhörer misst die App sie auch selbst, sobald du eine Spur dazu spielst, und rückt diese Spur passend zurecht.</li>
         <li>Achte auf die Pegelanzeige oben. Bei „Zu laut!“ den Eingang leiser stellen. Die Wiedergabe ist durch einen Limiter gegen Übersteuern geschützt.</li>
         <li>Ohne Kopfhörer rechnet die Loopstation nach jeder Aufnahme heraus, was der Lautsprecher ins Mikrofon gespielt hat. Am besten klappt das, wenn das Handy beim Aufnehmen ruhig liegt.</li>
         <li>Mit Kopfhörern gelangt die Wiedergabe gar nicht erst ins Mikrofon.</li>
@@ -996,7 +1013,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <p class="hint">iPhone: in Safari auf Teilen und dann „Zum Home-Bildschirm“. Android: im Chrome-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“. Danach startet die Loopstation wie eine App und funktioniert auch offline.</p>
       <button class="btn install-help" id="btn-install-help" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg><span>Als App installieren</span></button>
       <h3>Tastatur</h3>
-      <p class="hint"><kbd>Leertaste</kbd> großer Knopf · <kbd>←</kbd> letzte Schicht weg. Auf einem Lautstärke-Regler: <kbd>←</kbd> <kbd>→</kbd> leiser und lauter.</p>
+      <p class="hint"><kbd>Leertaste</kbd> großer Knopf · <kbd>←</kbd> letzte Spur weg. Auf einem Lautstärke-Regler: <kbd>←</kbd> <kbd>→</kbd> leiser und lauter.</p>
     </div>
   </div>
 </dialog>
@@ -1013,7 +1030,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         <button class="btn primary" type="button" id="btn-dl" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Herunterladen</span></button>
         <button class="btn" type="button" id="btn-share" disabled hidden><svg aria-hidden="true"><use href="#i-share"/></svg><span>Teilen</span></button>
       </div>
-      <p class="hint">Die Datei entsteht nur auf deinem Gerät: eine nahtlose Runde aller eingeschalteten Schichten mit ihren Lautstärken und EQs, dazu der Master-EQ, geschützt vor Übersteuern. Ausgeschaltete Schichten fehlen in der Datei.</p>
+      <p class="hint">Die Datei entsteht nur auf deinem Gerät: eine nahtlose Runde aller eingeschalteten Spuren mit ihren Lautstärken und EQs, dazu der Master-EQ, geschützt vor Übersteuern. Ausgeschaltete Spuren fehlen in der Datei.</p>
     </div>
   </div>
 </dialog>
@@ -3798,7 +3815,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.511b7fc';
+  const VERSION = '1.0.9bb99f5';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -4113,7 +4130,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const sr = m.sr || E.sr, lag = Math.round(res.lag || 0);
       let tuned = 0;
       // Das Echo zeigt, wann der Lautsprecher wirklich im Mikrofon ankommt. Weicht das von der
-      // eingestellten Latenz ab, wird die Schicht passend verschoben und die Latenz übernommen.
+      // eingestellten Latenz ab, wird die Spur passend verschoben und die Latenz übernommen.
       if ((res.sig || 0) >= 12 && Math.abs(lag) >= Math.round(0.002 * sr)) {
         rotate(res.buf, lag);
         tuned = autoLatency(m, lag, sr);
@@ -4123,8 +4140,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (res.h) post({ type: 'efir', h: res.h, d: res.d, rtl: m.rtl, ig: m.ig, gen: m.gen }, [res.h.buffer]);  // für die Klangerkennung
       // Bestätigen – aber nie eine andere Meldung (z. B. „Rückgängig“) verdrängen
       if ($('#toast').hidden) {
-        if (tuned) showToast('Timing automatisch eingemessen: ' + tuned + ' ms. Die neue Schicht sitzt jetzt im Takt.');
-        else if (!EQ.told && res.erle >= 1) { EQ.told = true; showToast('Lautsprecher-Echo aus der neuen Schicht herausgerechnet.'); }
+        if (tuned) showToast('Timing automatisch eingemessen: ' + tuned + ' ms. Die neue Spur sitzt jetzt im Takt.');
+        else if (!EQ.told && res.erle >= 1) { EQ.told = true; showToast('Lautsprecher-Echo aus der neuen Spur herausgerechnet.'); }
       }
     }
     setTimeout(nextEcho, 0);
@@ -4156,11 +4173,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   function onEvent(name) {
     if (name === 'short') showToast('Zu kurz, Aufnahme verworfen. Zum Beenden etwas später tippen.');
     else if (name === 'max') showToast('Maximale Länge von 3 Minuten erreicht.');
-    else if (name === 'undone') showToast('Letzte Schicht entfernt.', 'Wiederherstellen', () => post({ type: 'redo', t: 0 }));
+    else if (name === 'undone') showToast('Letzte Spur entfernt.', 'Wiederherstellen', () => post({ type: 'redo', t: 0 }));
     else if (name === 'cleared') showToast('Aufnahme gelöscht.', 'Rückgängig', () => post({ type: 'restore' }), true);
-    else if (name === 'merged') showToast('Speicher wird knapp: Die ältesten Schichten wurden zusammengeführt.');
-    else if (name === 'full') showToast('Speicher voll. Lösche Schichten oder speichere den Mix als Datei.');
-    else if (name === 'fullEq') showToast('Speicher voll. Schichten mit verschiedenem EQ lassen sich nicht zusammenfassen: Stell ihren EQ gleich (etwa Neutral) oder lösche Schichten.');
+    else if (name === 'merged') showToast('Speicher wird knapp: Die ältesten Spuren wurden zusammengeführt.');
+    else if (name === 'full') showToast('Speicher voll. Lösche Spuren oder speichere den Mix als Datei.');
+    else if (name === 'fullEq') showToast('Speicher voll. Spuren mit verschiedenem EQ lassen sich nicht zusammenfassen: Stell ihren EQ gleich (etwa Neutral) oder lösche Spuren.');
     else if (name === 'restoreFail') showToast('Wiederherstellen nicht möglich, es wurde inzwischen neu aufgenommen.');
   }
 
@@ -4195,7 +4212,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     return true;
   }
 
-  /** Der große Knopf: aufnehmen, Loop schließen, neue Schicht, Schicht fertig, abspielen. */
+  /** Der große Knopf: aufnehmen, Loop schließen, neue Spur, Spur fertig, abspielen. */
   function mainTap(ts) {
     if (!audioReady()) return;
     const x = timelineAt(ts);
@@ -4241,15 +4258,24 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   }
 
   function coachText() {
+    if (PG.i === 1) return masterCoach();
     if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf den großen Knopf, um es wieder einzuschalten.';
     const o = ST.open;
     if (o && o.arm) return waitLong() ? WAIT_LONG : 'Spiel los: Die Aufnahme startet mit deinem ersten Ton. Antippen bricht ab.';
     if (o && o.k === 'rec') return 'Aufnahme läuft. Spiel deine Phrase und tippe am Ende auf den großen Knopf.';
-    if (o && o.k === 'dub') return o.mode === 'replace' ? 'Jede Runde ersetzt die vorige. Tippe auf den großen Knopf, sobald eine Runde gepasst hat.' : 'Neue Schicht wird aufgenommen. Sie endet nach einer Runde von selbst.';
-    if (PG.i === 1) return 'Master-EQ: Er wirkt auf alle Schichten zusammen. Zieh einen Bereich hoch oder runter.';
+    if (o && o.k === 'dub') return o.mode === 'replace' ? 'Jede Runde ersetzt die vorige. Tippe auf den großen Knopf, sobald eine Runde gepasst hat.' : 'Neue Spur wird aufgenommen. Sie endet nach einer Runde von selbst.';
     if (!ST.L) return S.autoStart ? 'Tippe auf den großen Knopf und spiel los. Die Aufnahme startet mit deinem ersten Ton.' : 'Tippe auf den großen Knopf und spiel los.';
     if (!ST.playing) return 'Gestoppt. Der große Knopf spielt alles von vorne ab.';
-    return 'Dein Loop läuft. Schicht antippen: aus/an. Regler darunter: Lautstärke.';
+    return 'Dein Loop läuft. Spur antippen: aus/an. Regler darunter: Lautstärke.';
+  }
+
+  /** Hinweis auf der Master-Seite: Dort gibt es nur den EQ und Abspielen/Stopp. */
+  function masterCoach() {
+    const o = ST.open;
+    if (o && o.arm) return waitLong() ? WAIT_LONG : 'Die Aufnahme startet mit deinem ersten Ton. „Stopp“ bricht ab.';
+    if (o && (o.k === 'rec' || o.mode === 'replace')) return 'Aufnahme läuft. Beenden: „Stopp“ oder unter „Spuren“ der große Knopf.';
+    if (o) return 'Neue Spur wird aufgenommen. Sie endet nach einer Runde von selbst.';
+    return 'Master: Dieser EQ wirkt auf alle Spuren zusammen. Zieh einen Bereich hoch oder runter.';
   }
 
   function renderCoach() {
@@ -4261,7 +4287,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (c.textContent !== txt) c.textContent = txt;
   }
 
-  // Wellenform-Daten je Schicht (ID → Spitzenwerte) und ihre Versionen
+  // Wellenform-Daten je Spur (ID → Spitzenwerte) und ihre Versionen
   const PK = new Map(), PV = new Map();
   function setPeaks(id, p) {
     PK.set(id, p);
@@ -4274,8 +4300,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     for (const id of PK.keys()) if (!live.has(id)) { PK.delete(id); PV.delete(id); }
   }
 
-  // ───────────── Ansicht: ein großer Knopf, der Loop als Balken, Schichten als Balken ─────────────
-  const SV = { rows: new Map(), mainKey: '', bar: { st: '', l: '', r: '' }, run: '' };
+  // ───────────── Ansicht: ein großer Knopf, der Loop als Balken, Spuren als Balken ─────────────
+  const SV = { rows: new Map(), mainKey: '', bar: { st: '', l: '', r: '' }, run: '', stopPlay: false };
   const layerColor = (k) => 'var(--l' + ((k % 8) + 1) + ')';
 
   /** Was der große Knopf als Nächstes tut – in Worten. */
@@ -4283,25 +4309,25 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const t = ST.tracks[0], o = ST.open;
     if (o && o.arm) return { k: 'wait', ico: 'i-mic', title: 'Spiel los', sub: 'Startet mit deinem ersten Ton · Tippen bricht ab' };
     if (o && o.k === 'rec') return { k: 'rec', ico: 'i-stop', title: 'Loop fertig', sub: 'Tippe am Ende deiner Phrase' };
-    if (o && o.k === 'dub') return { k: 'dub', ico: 'i-stop', title: 'Schicht fertig', sub: o.mode === 'replace' ? 'Tippe, sobald eine Runde gepasst hat' : 'Endet nach einer Runde von selbst' };
+    if (o && o.k === 'dub') return { k: 'dub', ico: 'i-stop', title: 'Spur fertig', sub: o.mode === 'replace' ? 'Tippe, sobald eine Runde gepasst hat' : 'Endet nach einer Runde von selbst' };
     if (!t.len) return { k: 'idle', ico: 'i-rec', title: 'Aufnehmen', sub: S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel los' };
     if (!ST.playing) return { k: 'play', ico: 'i-play', title: 'Abspielen', sub: 'Dein Loop startet von vorne' };
-    return { k: 'add', ico: 'i-plus', title: 'Neue Schicht', sub: S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel etwas dazu' };
+    return { k: 'add', ico: 'i-plus', title: 'Neue Spur', sub: S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel etwas dazu' };
   }
 
-  /** Zeilen der Liste: neueste Schicht oben. */
+  /** Zeilen der Liste: neueste Spur oben. */
   function layerRows() {
     const rows = [], o = ST.open, ls = ST.tracks[0].layers || [];
-    if (o && o.k === 'rec') rows.push({ key: 'rec', kind: 'rec', label: 'Schicht 1', color: 0, rec: true, wait: !!o.arm, vol: 1 });
+    if (o && o.k === 'rec') rows.push({ key: 'rec', kind: 'rec', label: 'Spur 1', color: 0, rec: true, wait: !!o.arm, vol: 1 });
     for (let k = ls.length - 1; k >= 0; k--) {
       const l = ls[k];
       const mine = !!(o && o.k === 'dub' && o.id === l.id);
-      rows.push({ key: 'L' + l.id, kind: 'layer', id: l.id, label: 'Schicht ' + (k + 1), color: k, muted: l.muted, vol: l.vol == null ? 1 : l.vol, eq: EQS.id === l.id && EQS.p ? EQS.p : l.eq || null, rec: mine, wait: mine && !!o.arm });
+      rows.push({ key: 'L' + l.id, kind: 'layer', id: l.id, label: 'Spur ' + (k + 1), color: k, muted: l.muted, vol: l.vol == null ? 1 : l.vol, eq: EQS.id === l.id && EQS.p ? EQS.p : l.eq || null, rec: mine, wait: mine && !!o.arm });
     }
     return rows;
   }
 
-  // ───────────── Lautstärke je Schicht ─────────────
+  // ───────────── Lautstärke je Spur ─────────────
   // Eigener Regler statt <input type="range">: Er springt beim Antippen nicht (wichtig beim Scrollen
   // durch die Liste) und bewegt sich erst, wenn man waagerecht zieht. Bei 100 % rastet er leicht ein.
   const VOL_MAX = 150;                                         // Prozent; Verstärkung = (Prozent/100)², also bis +7 dB
@@ -4414,7 +4440,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     return el;
   }
 
-  /** EQ-Knopf einer Schicht: „EQ“, oder die Kurve, sobald der EQ etwas bewirkt. */
+  /** EQ-Knopf einer Spur: „EQ“, oder die Kurve, sobald der EQ etwas bewirkt. */
   function drawEqButton(el, row) {
     const p = row.kind === 'layer' && row.eq ? row.eq : null, on = !!p && !Tools.eqFlat(p);
     const key = on ? JSON.stringify(p.b) : '';
@@ -4460,11 +4486,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     });
     for (const [k, el] of SV.rows) if (!seen.has(k)) { el.b.remove(); SV.rows.delete(k); }
     const n = (ST.tracks[0].layers || []).length;
-    $('#s-count').textContent = n ? (n === 1 ? '1 Schicht' : n + ' Schichten') : 'Schichten';
-    $('#s-hint').textContent = n && PG.i === 0 ? 'Antippen: an/aus' : '';
+    const cnt = $('#s-count');
+    cnt.textContent = String(n);
+    cnt.hidden = !n;
+    $('#tab-layers').setAttribute('aria-label', n ? 'Spuren: ' + n : 'Spuren');
   }
 
-  /** Lineare Wellenform einer Schicht – gleiche Breite wie der Loop-Balken, Höhe folgt der Lautstärke. */
+  /** Lineare Wellenform einer Spur – gleiche Breite wie der Loop-Balken, Höhe folgt der Lautstärke. */
   function drawRow(el) {
     const row = el.row, cv = el.wave;
     const w = cv.clientWidth, h = cv.clientHeight;
@@ -4494,7 +4522,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     g.globalAlpha = 1;
   }
 
-  // ───────────── Equalizer: je Schicht (Fenster) und für den Master (zweite Seite) ─────────────
+  // ───────────── Equalizer: je Spur (Fenster) und für den Master (zweite Seite) ─────────────
   // Bewusst einfach: vier feste Bereiche von Bass bis Höhen, gleichmäßig über 20 Hz – 20 kHz verteilt. Jeder wird
   // nur lauter oder leiser (±12 dB); Frequenz, Breite und Form sind fest und musikalisch abgestimmt (Vorgabe im Kern).
   // Die Kurve zeigt den echten Frequenzgang – dieselben Koeffizienten, mit denen der Audio-Kern filtert.
@@ -4528,7 +4556,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     return parts.length ? parts.join(', ') : 'neutral';
   }
 
-  /** Kleine Kurve für den EQ-Knopf einer Schicht (w × h, ±9 dB – auch kleine Änderungen sichtbar). */
+  /** Kleine Kurve für den EQ-Knopf einer Spur (w × h, ±9 dB – auch kleine Änderungen sichtbar). */
   function miniCurve(p, w, h) {
     const n = 24, fr = new Float64Array(n);
     for (let j = 0; j < n; j++) fr[j] = Math.exp(LF0 + (j / (n - 1)) * (LF1 - LF0));
@@ -4586,7 +4614,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       let gh = '';
       for (let i = 1; i < EQ_K; i++) { const x = ((i * W) / EQ_K).toFixed(1); gh += '<line class="c" x1="' + x + '" x2="' + x + '" y1="0" y2="' + H + '"/>'; }
       for (const g of [12, 6, 0, -6, -12]) { const y = yOf(g).toFixed(1); gh += '<line' + (g ? '' : ' class="z"') + ' x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '"/>'; }
-      gh += '<text x="5" y="' + (yOf(12) - 3).toFixed(1) + '">+12</text><text x="5" y="' + (yOf(-12) + 11).toFixed(1) + '">−12</text>';
+      gh += '<text x="5" y="' + (yOf(12) - 3).toFixed(1) + '">+12</text>';
+      if (H - 5 - (yOf(-12) + 11) >= 11) gh += '<text x="5" y="' + (yOf(-12) + 11).toFixed(1) + '">−12</text>';   // sehr flach: nicht über „20 Hz“
       gh += '<text x="5" y="' + (H - 5) + '">20 Hz</text><text x="' + (W - 5) + '" y="' + (H - 5) + '" text-anchor="end">20 kHz</text>';
       grid.innerHTML = gh;
       return true;
@@ -4746,7 +4775,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     };
   }
 
-  // ───────────── EQ einer Schicht: Fenster ─────────────
+  // ───────────── EQ einer Spur: Fenster ─────────────
   const EQS = { id: 0, p: null, ed: null };
   function openLayerEq(id) {
     const ls = ST.tracks[0].layers || [], k = ls.findIndex((l) => l.id === id);
@@ -4755,7 +4784,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     EQS.p = eqFix(ls[k].eq);
     EQS.ed.setAccent(layerColor(k));
     EQS.ed.set(EQS.p);
-    $('#eq-title').textContent = 'EQ · Schicht ' + (k + 1);
+    $('#eq-title').textContent = 'EQ · Spur ' + (k + 1);
     openDialog($('#dlg-eq'));
     $('#eq-title').focus({ preventScroll: true });             // nicht der Schließen-Knopf: Pedal (Leertaste/Enter) steuert den Loop
     EQS.ed.draw();
@@ -4768,12 +4797,12 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (E.ready) post({ type: 'leq', t: 0, id: EQS.id, eq: p, commit: !!commit });
     renderRows();
   }
-  /** Nach jedem Zustand: Gibt es die Schicht noch? Nummer aktuell halten. */
+  /** Nach jedem Zustand: Gibt es die Spur noch? Nummer aktuell halten. */
   function syncLayerEq() {
     if (!EQS.id) return;
     const ls = ST.tracks[0].layers || [], k = ls.findIndex((l) => l.id === EQS.id);
     if (k < 0) { closeDialog($('#dlg-eq')); EQS.id = 0; EQS.p = null; return; }
-    const t = 'EQ · Schicht ' + (k + 1);
+    const t = 'EQ · Spur ' + (k + 1);
     if ($('#eq-title').textContent !== t) { $('#eq-title').textContent = t; EQS.ed.setAccent(layerColor(k)); }
   }
 
@@ -4785,15 +4814,23 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (commit) saveSettings();
     renderMasterDot();
   }
+  /** Master-EQ von außen setzen (Alles löschen, Rückgängig): Anzeige, Kern und Speicher. */
+  function setMasterEq(p) {
+    S.meq = eqFix(p);
+    MQ.ed.set(S.meq);
+    if (E.ready) post({ type: 'meq', eq: S.meq });
+    saveSettings();
+    renderMasterDot();
+  }
   function renderMasterDot() {
     const flat = Tools.eqFlat(S.meq);
     $('#m-dot').hidden = flat;
-    $('#tab-master').setAttribute('aria-label', flat ? 'Master-EQ' : 'Master-EQ, aktiv');
+    $('#tab-master').setAttribute('aria-label', flat ? 'Master' : 'Master: EQ aktiv');
   }
 
   // ───────────── Seiten: wischen oder Register antippen ─────────────
   // Die Register folgen dem Wischen sofort; die Aufteilung des Bildschirms (data-page) erst, wenn die Seite steht.
-  // Zurück-Taste oder -Geste auf der Master-Seite führt zu den Schichten, statt die App zu verlassen (und mit ihr
+  // Zurück-Taste oder -Geste auf der Master-Seite führt zu den Spuren, statt die App zu verlassen (und mit ihr
   // die Aufnahmen, die nur im Arbeitsspeicher liegen).
   const PG = { i: 0, raf: 0, settle: 0, popped: false, lock: null, touch: 0 };
   const onMasterState = () => !!(history.state && history.state.lsPage);
@@ -4808,7 +4845,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     renderCoach();
   }
   /**
-   * Seite steht: Bildschirm-Aufteilung (Master auf kurzen Bildschirmen: kompakter großer Knopf) und Verlauf.
+   * Seite steht: Bildschirm-Aufteilung (Master: ohne großen Knopf, „Stopp“ spielt auch ab) und Verlauf.
    * Erst hier, nicht schon beim Wischen über die Mitte – sonst überholten sich Einträge und Zurück-Ereignisse.
    */
   function settlePage() {
@@ -4820,7 +4857,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       setPage(Math.round(pg.scrollLeft / Math.max(1, pg.clientWidth)) ? 1 : 0);
     }
     const app = $('#app'), v = String(PG.i);
-    if (app.dataset.page !== v) { app.dataset.page = v; requestAnimationFrame(() => MQ.ed.draw()); }
+    if (app.dataset.page !== v) { app.dataset.page = v; renderMain(); requestAnimationFrame(() => MQ.ed.draw()); }
     if (PG.i === 1 && !onMasterState()) { try { history.pushState({ lsPage: 1 }, ''); } catch (e) { /* egal */ } }
     else if (PG.i === 0 && onMasterState() && !PG.popped) history.back();
     PG.popped = false;
@@ -4883,13 +4920,20 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     }
     const any = ST.tracks[0].len > 0;
     $('#s-undo').disabled = !any && !ST.open;
-    $('#s-stop').disabled = !ST.playing && !ST.open;
+    // Master hat keinen großen Knopf: Dort spielt der Stopp-Knopf den Loop auch ab
+    const stop = $('#s-stop'), play = $('#app').dataset.page === '1' && !ST.playing && !ST.open;
+    stop.disabled = play ? !ST.L : !ST.playing && !ST.open;
+    if (SV.stopPlay !== play) {
+      SV.stopPlay = play;
+      $('use', stop).setAttribute('href', play ? '#i-play' : '#i-stop');
+      $('span', stop).textContent = play ? 'Abspielen' : 'Stopp';
+    }
     $('#s-clear').disabled = !any && !ST.open;
     $('#s-export').disabled = !any;
     renderRows();
   }
 
-  /** Pro Bild: Abspielposition im Loop-Balken und in allen Schicht-Balken. */
+  /** Pro Bild: Abspielposition im Loop-Balken und in allen Spur-Balken. */
   function tickBar(H) {
     const o = ST.open, bar = $('#s-bar');
     let st, l = '', r = '', ph = 0;
@@ -4903,7 +4947,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (o && o.arm) l = 'Wartet auf deinen Ton …';
       else if (o && o.k === 'dub') {
         const rd = Math.floor((H - o.x0) / ST.L) + 1;
-        l = o.mode === 'replace' && rd > 1 ? '● Runde ' + rd + ' ersetzt' : '● Neue Schicht';
+        l = o.mode === 'replace' && rd > 1 ? '● Runde ' + rd + ' ersetzt' : '● Neue Spur';
       } else l = fmtSec(Math.floor(((ph * ST.L) / E.sr) * 10) / 10);
       r = fmtSec(ST.L / E.sr);
     }
@@ -5045,7 +5089,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   function renderDubHint() {
     $('#dubend-hint').textContent = S.dubEnd === 'replace'
       ? 'Spielst du weiter, ersetzt jede neue Runde die vorige. Tippe, sobald eine Runde gepasst hat. Tippst du kurz nach Rundenbeginn, bleibt die vorige Runde erhalten.'
-      : 'Eine Schicht ist höchstens so lang wie dein Loop: Nach einer Runde endet sie von selbst.';
+      : 'Eine Spur ist höchstens so lang wie dein Loop: Nach einer Runde endet sie von selbst.';
   }
 
   function renderLatency() {
@@ -5242,7 +5286,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const why = !res ? 'stalled' : measured && res.why === 'silent' && res.level < 3e-5 ? 'nosignal' : res.why;
       const db = (v) => String(v > 1e-6 ? Math.round(20 * Math.log10(v)) : -120).replace('-', '−') + ' dB';
       ui.say((CALIB_WHY[why] || CALIB_WHY.unclear) +
-        (measured && why !== 'nosignal' ? ' Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Schicht dazu spielst.' : '') +
+        (measured && why !== 'nosignal' ? ' Ohne Kopfhörer misst die App die Latenz außerdem selbst, sobald du eine Spur dazu spielst.' : '') +
         (measured ? ` (Messwerte: Töne ${db(res.level)}, Ruhe ${db(res.noise)}, erkannt ${res.found || 0} von 5)` : ''), why === 'cancel' ? '' : 'warn');
       if (why !== 'cancel') toast = 'Latenz-Messung nicht geklappt. Details in den Einstellungen.';
       out = { ok: false, why };
@@ -5383,14 +5427,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       do { r = it.next(); } while (!r.done && performance.now() - t0 < 12);
       if (!r.done) { setTimeout(step, 0); return; }
       const out = r.value;
-      if (!out) { $('#exp-info').textContent = 'Alle Schichten sind aus oder auf 0 %, es gibt nichts zu exportieren.'; return; }
+      if (!out) { $('#exp-info').textContent = 'Alle Spuren sind aus oder auf 0 %, es gibt nichts zu exportieren.'; return; }
       const wav = Tools.encodeWav(out, m.sr);
       const d = new Date(), z = (n) => String(n).padStart(2, '0');
       const name = `Loopstation_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}.wav`;
       try { E.exportFile = new File([wav], name, { type: 'audio/wav' }); } catch (e) { E.exportFile = Object.assign(new Blob([wav], { type: 'audio/wav' }), { name }); }
       const used = m.layers.length;
       const mb = wav.byteLength / 1048576;
-      $('#exp-info').textContent = `${fmtSec(out.length / m.sr)} · ${used} ${used === 1 ? 'Schicht' : 'Schichten'} · WAV ${fmt1.format(m.sr / 1000)} kHz/16 Bit · ${mb < 1 ? Math.max(1, Math.round(mb * 1024)) + ' KB' : fmt1.format(mb) + ' MB'}`;
+      $('#exp-info').textContent = `${fmtSec(out.length / m.sr)} · ${used} ${used === 1 ? 'Spur' : 'Spuren'} · WAV ${fmt1.format(m.sr / 1000)} kHz/16 Bit · ${mb < 1 ? Math.max(1, Math.round(mb * 1024)) + ' KB' : fmt1.format(mb) + ' MB'}`;
       $('#btn-dl').disabled = false;
       $('#btn-share').disabled = false;
     };
@@ -5625,8 +5669,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     $('#s-undo').addEventListener('click', () => post({ type: 'undo', t: 0 }));
     onPress($('#s-stop'), playPress);
     $('#s-clear').addEventListener('click', () => {
+      // Alles löschen setzt auch den Master-EQ zurück (die EQs der Spuren gehen mit den Spuren); „Rückgängig“ holt beides
+      const meq = S.meq, wasSet = !Tools.eqFlat(meq);
       post({ type: 'clearAll' });
-      showToast('Alles gelöscht.', 'Rückgängig', () => post({ type: 'restore' }), true);
+      setMasterEq(eqMake([0, 0, 0, 0], true));
+      showToast(wasSet ? 'Alles gelöscht, Master-EQ zurückgesetzt.' : 'Alles gelöscht.', 'Rückgängig', () => { post({ type: 'restore' }); setMasterEq(meq); }, true);
     });
     $('#s-export').addEventListener('click', openExport);
     $('#dlg-resume').addEventListener('click', resumeAudio); // überall tippen setzt fort (Nutzergeste)
@@ -5679,7 +5726,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       $$('[data-close]', d).forEach((b) => b.addEventListener('click', () => closeDialog(d)));
     });
 
-    // Großer Knopf und „Letzte Schicht weg“ – auch per Bluetooth-Fußpedal (Pfeil-/Bildtasten)
+    // Großer Knopf und „Letzte Spur weg“ – auch per Bluetooth-Fußpedal (Pfeil-/Bildtasten)
     document.addEventListener('keydown', (e) => {
       if (!E.ready || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const dlg = $$('dialog[open]');                 // offenes EQ-Fenster: Pedal steuert trotzdem den Loop
