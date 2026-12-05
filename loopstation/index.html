@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-1Qb5q1GNidbBe6f9+4ir3lcjRNF65B/3+f6PTLUr3fI=' 'self' blob:; style-src 'sha256-2jEQ5oXygB6LR4zGaiy3zceWePpb8m2vqHi9hTuCTuI='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-1CTctO858oxg2A5cUGmIiQc5GBwBhw1fqYSHCKXe3Pc=' 'self' blob:; style-src 'sha256-2jEQ5oXygB6LR4zGaiy3zceWePpb8m2vqHi9hTuCTuI='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -3854,7 +3854,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.f9c996a';
+  const VERSION = '1.0.956315a';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -5239,6 +5239,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const p = E.probe = { max: 0, clip: false, beats: 0, cancel: false, ui };
     if (!E.micOn && !(await reopenMic())) {
       E.probe = null;
+      if (p.cancel) { ui.say('Einpegeln abgebrochen.'); return { ok: false, why: 'cancel' }; } // etwa App im Hintergrund
       ui.say('Das Mikrofon ist nicht verfügbar. Bitte den Mikrofonzugriff erlauben und erneut versuchen.', 'warn');
       return { ok: false, why: 'nomic' };
     }
@@ -5485,7 +5486,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     d.addEventListener('cancel', (e) => { e.preventDefault(); closeSetup(false); }); // Zurück-Geste, Esc
     $('#su-later').addEventListener('click', () => closeSetup(false));
     $('#su-level-go').addEventListener('click', () => { if (SU.level && SU.level.ok) setupStep(2); else setupLevel(); });
-    $('#su-level-skip').addEventListener('click', () => { if (SU.level && SU.level.ok) setupLevel(); else setupStep(2); });
+    // Überspringen beendet eine laufende Messung – sonst setzte sie den Pegel noch, und „Latenz messen“ bliebe bis dahin stumm
+    $('#su-level-skip').addEventListener('click', () => { if (SU.level && SU.level.ok) setupLevel(); else { stopProbe(SU_LEVEL); setupStep(2); } });
     $('#su-lat-go').addEventListener('click', () => { if (SU.lat && SU.lat.ok) closeSetup(true); else setupLatency(); });
     $('#su-lat-skip').addEventListener('click', () => { if (SU.lat && SU.lat.ok) setupLatency(); else closeSetup(SU.level && SU.level.ok); });
     $('#btn-setup').addEventListener('click', () => {
