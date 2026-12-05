@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-8fwLy9AY4c2i0gvv6mXSWdc8c5k+Kr7RF/CfLOSrAKk=' 'self' blob:; style-src 'sha256-PRaKzxhJ2fc19GtVb1SrkXIvPmOoPXqxTwwgYcun1Ks='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-onHemQVz3n7ms+xqbX2GvXkJBtcbInJNqS/Uu3TgLNo=' 'self' blob:; style-src 'sha256-6NJHNA+5r/TwhkCaPf99seWyCOZiReCG5TWSearQlsE='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -409,15 +409,20 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .toast { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .app { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr auto; column-gap: 14px; }
+  /* Kopfzeile: Logo | Pegel | Knöpfe; darunter Bereichsleiste | Hinweis. Die Leiste reicht in die Pegel-Spalte,
+     damit Spalte 1 so breit bleibt wie das Logo und der Pegel nicht schrumpft, wenn die Zahl der Spuren wächst. */
+  .app { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr auto; column-gap: 14px; }
   .top { display: contents; }
   .brand { grid-column: 1; grid-row: 1; height: 48px; }
   .meter { grid-column: 2; grid-row: 1; align-self: center; height: 38px; }
-  .top-actions { grid-column: 3; grid-row: 1; align-self: center; }
-  .sec { grid-column: 1; grid-row: 2; align-self: center; margin: 0; }
-  .sec-b { height: 34px; font-size: 15px; padding: 0 12px; }
-  .coach { grid-column: 2 / -1; grid-row: 2; height: 36px; }
-  .coach-text { -webkit-line-clamp: 1; font-size: 13.5px; }
+  .app > .meter { grid-column: 2 / 4; }
+  .top-actions { grid-column: 4; grid-row: 1; align-self: center; }
+  .sec { grid-column: 1 / 3; grid-row: 2; align-self: center; }
+  .coach { grid-column: 3 / -1; grid-row: 2; height: 42px; }      /* so hoch wie die Bereichsleiste */
+  .coach-text { -webkit-line-clamp: 2; font-size: 13px; line-height: 1.3; }
+  .nudge { font-size: 13px; }
+  .nudge > svg { display: none; }
+  .nudge > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; }
   .toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -495,6 +500,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   position: absolute; top: 50%; transform: translateY(-50%);
   display: flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 99px;
   background: color-mix(in srgb, var(--bg) 80%, transparent); font-size: 15px; font-weight: 700; white-space: nowrap;
+  pointer-events: none;   /* nur Anzeige: Berührungen gehen an den Knopf darunter */
 }
 .s-chip.l { left: 10px; }
 .s-chip.l::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--lc); }
@@ -549,6 +555,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 /* Master: nur Abspielen/Stopp – Aufnehmen und Spuren entfernen gehören zu „Spuren“ */
 .app[data-page="1"] .s-main, .app[data-page="1"] #s-undo { display: none; }
 .app[data-page="1"] .s-row { grid-template-columns: minmax(0, 1fr); }
+/* Meldungen auf Master ganz unten, über „Alles löschen“/„Als Datei speichern“ statt über den Voreinstellungen */
+.app[data-page="1"] ~ .toast { bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
 .s-link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; touch-action: manipulation; }
 .s-link:disabled { opacity: .35; text-decoration: none; cursor: default; }
 
@@ -589,12 +597,20 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .sec-b svg { width: 20px; height: 20px; flex: none; }
 .sec-b[aria-selected="true"] { background: var(--ink); color: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
 .sec-n {
-  min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--line-2); color: var(--ink);
+  flex: none; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--line-2); color: var(--ink);
   font-size: 13px; font-weight: 750; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums;
 }
 .sec-b[aria-selected="true"] .sec-n { background: color-mix(in srgb, var(--bg) 24%, transparent); color: var(--bg); }
 @media (max-height: 680px) { .sec { margin-bottom: 8px; } .sec-b { height: 38px; } }
+@media (max-width: 319px) { .sec-b svg { display: none; } }
 .pg-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--play); box-shadow: 0 0 0 3px color-mix(in srgb, var(--play) 22%, transparent); }
+/* Punkt auf dem gewählten (hellen bzw. dunklen) Register: genug Kontrast */
+.sec-b[aria-selected="true"] .pg-dot { background: color-mix(in srgb, var(--play) 70%, var(--bg)); box-shadow: none; }
+/* Kontrastmodus (Windows): Farben fallen weg – das gewählte Register ist unterstrichen, der Punkt bleibt grün */
+@media (forced-colors: active) {
+  .sec-b[aria-selected="true"] > span:first-of-type { text-decoration-line: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+  .pg-dot { forced-color-adjust: none; }
+}
 .pager {
   flex: 1; min-height: 0; display: flex; margin: 0 -2px; overflow-x: auto; overflow-y: hidden;
   scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
@@ -693,9 +709,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 @media (orientation: landscape) and (max-height: 330px) {
   .eq-pre button { min-height: 30px; }
 }
-/* Master-Seite auf kurzen Bildschirmen: Die Hinweiszeile macht Platz. */
+/* Master-Seite auf kurzen Bildschirmen: Die Hinweiszeile macht Platz – Screenreader lesen sie weiter vor
+   (dort sagt sonst nichts, dass gerade aufgenommen wird); der Mess-Hinweis mit seinen Knöpfen fällt ganz weg. */
 @media (max-height: 760px) {
-  .app[data-page="1"] .coach { display: none; }
+  .app[data-page="1"] .coach { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app[data-page="1"] .nudge { display: none; }
   .app[data-page="1"] .meter { margin-bottom: 8px; }
   #pg-master .eq-graph { min-height: 80px; }
 }
@@ -704,6 +722,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .s-btn { min-height: 48px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
+  .sec { margin: 0; padding: 3px; }                     /* kompakter (erst hier, nach den Grundregeln, wirksam) */
+  .sec-b { height: 34px; font-size: 15px; padding: 0 12px; }
   .app[data-page="1"] .meter { margin-bottom: 0; }      /* steht im Querformat in der Kopfzeile */
   /* Master: Der EQ bekommt die Breite, rechts bleibt eine schmale Spalte für Abspielen/Stopp */
   .app[data-page="1"] .simple { grid-template-columns: minmax(0, 1fr) minmax(180px, 26%); }
@@ -746,7 +766,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     </div>
   </header>
 
-  <nav class="sec" role="tablist" aria-label="Bereiche">
+  <nav class="sec" role="tablist" aria-label="Ansicht">
     <button class="sec-b" type="button" role="tab" id="tab-layers" aria-controls="pg-layers" aria-selected="true"><svg aria-hidden="true"><use href="#i-layers"/></svg><span>Spuren</span><span class="sec-n" id="s-count" aria-hidden="true" hidden></span></button>
     <button class="sec-b" type="button" role="tab" id="tab-master" aria-controls="pg-master" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-eq"/></svg><span>Master</span><span class="pg-dot" id="m-dot" hidden></span></button>
   </nav>
@@ -836,7 +856,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <button class="btn" id="btn-install" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg><span>Als App installieren</span></button>
       <p class="install-hint" id="install-hint" hidden></p>
     </div>
-    <p class="intro-tip"><svg aria-hidden="true"><use href="#i-headphones"/></svg><span>Mit Kopfhörern klingen Overdubs am saubersten.</span></p>
+    <p class="intro-tip"><svg aria-hidden="true"><use href="#i-headphones"/></svg><span>Mit Kopfhörern klingen neue Spuren am saubersten.</span></p>
   </div>
 </section>
 
@@ -872,7 +892,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <span class="su-ico" aria-hidden="true"><svg><use href="#i-timer"/></svg></span>
       <h2 id="su-lat-t">Timing</h2>
       <p class="lead">Lass das Handy genau dort liegen. Lautsprecher an, Kopfhörer ab, Lautstärke wie beim Spielen. Dann kurz still sein: Es ertönen fünf kurze Gleittöne.</p>
-      <p class="su-tip"><svg aria-hidden="true"><use href="#i-help"/></svg><span>Warum am Spielort? Gemessen wird der Weg vom Lautsprecher zum Mikrofon. Damit landen Overdubs exakt im Takt und das Lautsprecher-Echo lässt sich sauber herausrechnen. Spielst du über einen Bluetooth- oder externen Lautsprecher, miss mit genau diesem.</span></p>
+      <p class="su-tip"><svg aria-hidden="true"><use href="#i-help"/></svg><span>Warum am Spielort? Gemessen wird der Weg vom Lautsprecher zum Mikrofon. Damit landen neue Spuren exakt im Takt und das Lautsprecher-Echo lässt sich sauber herausrechnen. Spielst du über einen Bluetooth- oder externen Lautsprecher, miss mit genau diesem.</span></p>
       <p class="hint" id="su-lat-msg" role="status"></p>
       <div class="su-actions">
         <button class="btn primary big" id="su-lat-go" type="button"><svg aria-hidden="true"><use href="#i-timer"/></svg><span>Latenz messen</span></button>
@@ -932,7 +952,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
       <section class="group" id="g-timing" aria-labelledby="g-time">
         <h3 id="g-time">Timing</h3>
-        <p class="hint">Gleicht die Verzögerung von Mikrofon und Lautsprecher aus, damit Overdubs exakt im Takt landen. Eine Messung hilft auch beim Herausrechnen des Lautsprecher-Echos.</p>
+        <p class="hint">Gleicht die Verzögerung von Mikrofon und Lautsprecher aus, damit neue Spuren exakt im Takt landen. Eine Messung hilft auch beim Herausrechnen des Lautsprecher-Echos.</p>
         <div class="field"><label for="lat">Latenzausgleich</label><output id="lat-out" for="lat">–</output></div>
         <div class="lat-row">
           <button class="ibtn" type="button" id="lat-minus" aria-label="Latenzausgleich verringern">−</button>
@@ -978,7 +998,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <h3>Bedienung</h3>
       <dl class="legend">
         <div><dt><svg aria-hidden="true"><use href="#i-plus"/></svg></dt><dd>Der große Knopf sagt immer, was als Nächstes passiert: aufnehmen, Loop fertig, neue Spur, Spur fertig.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg></dt><dd>Jede Aufnahme ist ein eigener Balken. Antippen schaltet die Spur aus und wieder an.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg></dt><dd>Jede Spur ist ein eigener Balken. Antippen schaltet sie aus und wieder an.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-eq"/></svg></dt><dd>„EQ“ in einer Spur öffnet ihren Equalizer. Oben wechselst du zwischen „Spuren“ und „Master“, dem EQ für alle Spuren.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Der Regler unter jeder Spur stellt ihre Lautstärke ein, jederzeit, auch während der Loop läuft (0 bis 150 %, bei 100 % rastet er ein). Zum Verstellen den Knopf waagerecht ziehen.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>„Letzte Spur weg“ entfernt die oberste Spur. Über die Meldung unten holst du sie zurück.</dd></div>
@@ -993,17 +1013,17 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       </ul>
       <h3>Equalizer (EQ)</h3>
       <ul class="plain">
-        <li>Jede Spur hat einen eigenen EQ: Tippe in der Spur auf <b>EQ</b>. Oben unter der Kopfzeile wechselst du zwischen <b>Spuren</b> und <b>Master</b> (oder wisch zur Seite). Der EQ unter Master wirkt auf alle Spuren zusammen. Dort gibt es nur <b>Abspielen</b> und <b>Stopp</b>; aufgenommen wird unter Spuren.</li>
+        <li>Jede Spur hat einen eigenen EQ: Tippe in der Spur auf <b>EQ</b>. Oben unter der Kopfzeile wechselst du zwischen <b>Spuren</b> und <b>Master</b> (oder wisch zur Seite). Der EQ unter Master wirkt auf alle Spuren zusammen. Dort startest und stoppst du den Loop mit <b>Abspielen</b> und <b>Stopp</b>; neue Spuren nimmst du unter Spuren auf oder mit dem Fußpedal.</li>
         <li>Vier Bereiche von 20 Hz bis 20 kHz: <b>Bass</b>, <b>Wärme</b>, <b>Mitten</b>, <b>Höhen</b>. Zieh einen Bereich nach oben für mehr, nach unten für weniger. Doppeltipp setzt ihn zurück.</li>
         <li>Schnell zum Ziel mit den Voreinstellungen, etwa <b>Klarer</b> oder <b>Wärmer</b>. Tipp: <b>Weniger Bass</b> bei Spuren ohne Bass hält den Loop sauber, wenn viele Spuren übereinanderliegen.</li>
         <li>Die Aufnahmen selbst bleiben unverändert. Der EQ wirkt beim Abspielen und beim Speichern als Datei. Mit dem Schalter oben vergleichst du mit und ohne EQ.</li>
-        <li><b>Alles löschen</b> setzt auch den Master-EQ zurück. „Rückgängig“ in der Meldung holt Spuren und EQs wieder.</li>
+        <li><b>Alles löschen</b> setzt auch den Master-EQ zurück. Mit <b>Rückgängig</b> in der Meldung holst du Spuren und EQs zurück.</li>
         <li>Tastatur: Mit <kbd>Tab</kbd> einen Bereich wählen, dann <kbd>↑</kbd> <kbd>↓</kbd> mehr oder weniger, <kbd>←</kbd> <kbd>→</kbd> anderer Bereich, <kbd>Entf</kbd> zurück auf 0.</li>
       </ul>
       <h3>Gutes Timing, sauberer Klang</h3>
       <ul class="plain">
         <li>Beim Start führt die App durch Eingangspegel und Timing. Am besten liegt das Handy dabei schon dort, wo du spielst. Erneut starten oder abschalten: Einstellungen › Einrichtung.</li>
-        <li>Mit gemessener Latenz sitzen Overdubs exakt. Ohne Kopfhörer misst die App sie auch selbst, sobald du eine Spur dazu spielst, und rückt diese Spur passend zurecht.</li>
+        <li>Mit gemessener Latenz sitzen neue Spuren exakt im Takt. Ohne Kopfhörer misst die App die Latenz auch selbst, sobald du eine Spur dazu spielst, und rückt diese Spur passend zurecht.</li>
         <li>Achte auf die Pegelanzeige oben. Bei „Zu laut!“ den Eingang leiser stellen. Die Wiedergabe ist durch einen Limiter gegen Übersteuern geschützt.</li>
         <li>Ohne Kopfhörer rechnet die Loopstation nach jeder Aufnahme heraus, was der Lautsprecher ins Mikrofon gespielt hat. Am besten klappt das, wenn das Handy beim Aufnehmen ruhig liegt.</li>
         <li>Mit Kopfhörern gelangt die Wiedergabe gar nicht erst ins Mikrofon.</li>
@@ -3815,7 +3835,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.9bb99f5';
+  const VERSION = '1.0.56e6bc6';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -4247,7 +4267,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     else if (!armed && waitSince) { waitSince = 0; clearTimeout(waitTimer); }
   }
   const waitLong = () => waitSince > 0 && performance.now() - waitSince > 8000;
-  const WAIT_LONG = 'Noch kein Ton erkannt. Spiel etwas lauter, stell die Wiedergabe leiser oder schalte „Start beim ersten Ton“ in den Einstellungen aus.';
+  const WAIT_LONG = 'Kein Ton erkannt. Spiel lauter oder schalte „Start beim ersten Ton“ aus (Einstellungen).';
 
   function render() {
     trackWait();
@@ -4269,12 +4289,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     return 'Dein Loop läuft. Spur antippen: aus/an. Regler darunter: Lautstärke.';
   }
 
-  /** Hinweis auf der Master-Seite: Dort gibt es nur den EQ und Abspielen/Stopp. */
+  /** Hinweis auf der Master-Seite: Dort gibt es den EQ und Abspielen/Stopp, aber keinen großen Knopf. */
   function masterCoach() {
     const o = ST.open;
-    if (o && o.arm) return waitLong() ? WAIT_LONG : 'Die Aufnahme startet mit deinem ersten Ton. „Stopp“ bricht ab.';
-    if (o && (o.k === 'rec' || o.mode === 'replace')) return 'Aufnahme läuft. Beenden: „Stopp“ oder unter „Spuren“ der große Knopf.';
+    const halt = ST.playing ? ' und hält den Loop an.' : '.';
+    if (o && o.arm) return waitLong() ? WAIT_LONG : 'Die Aufnahme startet mit deinem ersten Ton. „Stopp“ bricht ab' + halt;
+    if (o && (o.k === 'rec' || o.mode === 'replace')) return 'Aufnahme läuft. „Stopp“ beendet sie' + halt;
     if (o) return 'Neue Spur wird aufgenommen. Sie endet nach einer Runde von selbst.';
+    if (!ST.L) return 'Zum Aufnehmen oben auf „Spuren“ tippen.';
     return 'Master: Dieser EQ wirkt auf alle Spuren zusammen. Zieh einen Bereich hoch oder runter.';
   }
 
@@ -4470,7 +4492,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (el.l.textContent !== row.label) el.l.textContent = row.label;
       const word = row.wait ? 'wartet' : row.rec ? 'nimmt auf' : row.muted ? 'aus' : 'an';
       if (el.r.textContent !== word) el.r.textContent = word;
-      el.ico.setAttribute('href', row.wait ? '#i-mic' : row.rec ? '#i-rec' : row.muted ? '#i-mute' : '#i-speaker');
+      // Nur bei Änderung: Neu setzen baut das Symbol neu, und eine darauf begonnene Berührung ginge verloren
+      const ico = row.wait ? '#i-mic' : row.rec ? '#i-rec' : row.muted ? '#i-mute' : '#i-speaker';
+      if (el.ico.getAttribute('href') !== ico) el.ico.setAttribute('href', ico);
       el.tog.disabled = !!row.rec;
       el.tog.setAttribute('aria-pressed', String(!row.muted));
       el.tog.setAttribute('aria-label', row.label + ': ' + (row.wait ? 'wartet auf deinen ersten Ton' : row.rec ? 'wird gerade aufgenommen' : row.muted ? 'aus. Tippen schaltet sie ein.' : 'an. Tippen schaltet sie aus.'));
@@ -4485,7 +4509,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       drawRow(el);
     });
     for (const [k, el] of SV.rows) if (!seen.has(k)) { el.b.remove(); SV.rows.delete(k); }
-    const n = (ST.tracks[0].layers || []).length;
+    const n = rows.length;                                     // wie die Liste: auch die erste, noch offene Aufnahme
     const cnt = $('#s-count');
     cnt.textContent = String(n);
     cnt.hidden = !n;
@@ -4832,7 +4856,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   // Die Register folgen dem Wischen sofort; die Aufteilung des Bildschirms (data-page) erst, wenn die Seite steht.
   // Zurück-Taste oder -Geste auf der Master-Seite führt zu den Spuren, statt die App zu verlassen (und mit ihr
   // die Aufnahmen, die nur im Arbeitsspeicher liegen).
-  const PG = { i: 0, raf: 0, settle: 0, popped: false, lock: null, touch: 0 };
+  const PG = { i: 0, raf: 0, settle: 0, popped: false, lock: null, touch: 0, cw: null };
   const onMasterState = () => !!(history.state && history.state.lsPage);
   function setPage(i) {
     if (PG.i === i) return;
@@ -4861,11 +4885,33 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (PG.i === 1 && !onMasterState()) { try { history.pushState({ lsPage: 1 }, ''); } catch (e) { /* egal */ } }
     else if (PG.i === 0 && onMasterState() && !PG.popped) history.back();
     PG.popped = false;
+    guardMaster();
+  }
+  /**
+   * Android: Die Zurück-Geste auf Master fängt ein Schließ-Wächter ab, bevor der Browser im Verlauf zurückgeht.
+   * Sonst überspränge Chrome nach einem „Zurück“ beim nächsten nur gewischten Besuch den Spuren-Eintrag
+   * (Wischen zählt nicht als Nutzeraktion), und die App wäre samt Aufnahmen weg. Den Verlaufseintrag räumt
+   * settlePage danach selbst ab; Browser ohne Wächter (und die Zurück-Taste am Rechner) nutzen ihn wie bisher.
+   */
+  function guardMaster() {
+    if (!('CloseWatcher' in window)) return;
+    if (PG.i === 1 && E.ready && !PG.cw) {
+      try {
+        const w = new CloseWatcher();
+        w.onclose = () => { if (PG.cw === w) PG.cw = null; if (PG.i === 1) goPage(0, true); };
+        PG.cw = w;
+      } catch (e) { PG.cw = null; }
+    } else if (PG.i === 0 && PG.cw) {
+      const w = PG.cw;
+      PG.cw = null;
+      w.destroy();
+    }
   }
   function goPage(i, smooth) {
     const pg = $('#pager');
     const anim = smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     PG.lock = anim ? i : null;                               // während des Bildlaufs nicht zwischendurch umschalten
+    PG.touch = 0;                                            // Register, Zurück: kein Finger auf der Seite (sonst rastete sie nie ein)
     pg.scrollTo({ left: i * pg.clientWidth, behavior: anim ? 'smooth' : 'auto' });
     setPage(i);
     clearTimeout(PG.settle);
@@ -4891,9 +4937,12 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       t.addEventListener('mousedown', (e) => e.preventDefault());
       t.addEventListener('click', () => goPage(k, true));
       t.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const j = { ArrowLeft: 0, Home: 0, ArrowRight: 1, End: 1 }[e.key];
+        if (j === undefined) {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.stopPropagation();   // waagerechte Register: nicht als Pedal
+          return;
+        }
         e.preventDefault(); e.stopPropagation();
-        const j = e.key === 'ArrowRight' ? 1 : 0;
         goPage(j, true);
         [$('#tab-layers'), $('#tab-master')][j].focus();
       });
@@ -4939,7 +4988,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     let st, l = '', r = '', ph = 0;
     if (o && o.k === 'rec' && !o.arm) { st = 'rec'; l = '● Aufnahme'; r = fmtSec(Math.floor((Math.max(0, H - o.x0) / E.sr) * 10) / 10); }
     else if (o && o.arm && !ST.L) { st = 'wait'; l = 'Wartet auf deinen Ton …'; }
-    else if (!ST.L) { st = 'empty'; r = 'Noch kein Loop'; }
+    else if (!ST.L) { st = 'empty'; r = PG.i === 1 ? 'Aufnehmen unter „Spuren“' : 'Noch kein Loop'; }
     else if (!ST.playing) { st = 'stop'; l = 'Gestoppt'; r = fmtSec(ST.L / E.sr); }
     else {
       ph = H <= ST.origin ? 0 : ((H - ST.origin) % ST.L) / ST.L;
@@ -5024,8 +5073,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
   // ───────────── Meldungen ─────────────
   let toastTimer = 0, toastTrash = false, toastMs = 0, toastHold = false;
+  let clearMeq = null;                 // Master-EQ vor „Alles löschen“, solange dessen „Rückgängig“ angeboten wird
   function showToast(msg, act, fn, trash) {
     const el = $('#toast'), b = $('#toast-act');
+    clearMeq = null;
     clearTimeout(toastTimer);
     if (toastTrash && !trash) post({ type: 'dropTrash' });
     toastTrash = !!trash;
@@ -5047,6 +5098,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   }
   function hideToast(acted) {
     clearTimeout(toastTimer);
+    clearMeq = null;
     toastHold = false;
     $('#toast').hidden = true;
     if (toastTrash && !acted) post({ type: 'dropTrash' });
@@ -5299,7 +5351,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       applyLatency();
       applyRec();
       resetEcho();
-      ui.say('Gemessen: ' + ms + ' ms. Overdubs landen jetzt exakt im Takt.', 'ok');
+      ui.say('Gemessen: ' + ms + ' ms. Neue Spuren landen jetzt exakt im Takt.', 'ok');
       toast = 'Latenz gemessen: ' + ms + ' ms.';
       out = { ok: true, ms };
     }
@@ -5581,6 +5633,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       document.title = 'Loopstation';
       render();
       MQ.ed.draw();                      // Kurve mit der echten Abtastrate
+      guardMaster();                     // nach Neuladen auf Master: Zurück-Geste führt zu den Spuren
       setTimeout(() => { if (S.rtlMs === null) applyLatency(); }, 1200);
       if (S.setupOnStart) openSetup();   // zuerst Eingangspegel und Timing einrichten
       updateResume();                    // danach: liegt ein Pause-Hinweis an, kommt er obenauf
@@ -5669,11 +5722,21 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     $('#s-undo').addEventListener('click', () => post({ type: 'undo', t: 0 }));
     onPress($('#s-stop'), playPress);
     $('#s-clear').addEventListener('click', () => {
-      // Alles löschen setzt auch den Master-EQ zurück (die EQs der Spuren gehen mit den Spuren); „Rückgängig“ holt beides
-      const meq = S.meq, wasSet = !Tools.eqFlat(meq);
+      // Alles löschen setzt auch den Master-EQ zurück (die EQs der Spuren gehen mit den Spuren); „Rückgängig“ holt beides.
+      // Ohne fertige Spur behält der Kern den Papierkorb eines noch angebotenen „Rückgängig“ – dann gehört dessen Master-EQ dazu.
+      $('#s-clear').disabled = true;                            // Doppelklick: erst der neue Stand gibt ihn wieder frei
+      const meq = clearMeq && !ST.tracks[0].len ? clearMeq : S.meq;
+      const wasSet = eqGains(meq).some((g) => g !== 0);         // auch ein ausgeschalteter EQ verliert seine Kurve
       post({ type: 'clearAll' });
       setMasterEq(eqMake([0, 0, 0, 0], true));
-      showToast(wasSet ? 'Alles gelöscht, Master-EQ zurückgesetzt.' : 'Alles gelöscht.', 'Rückgängig', () => { post({ type: 'restore' }); setMasterEq(meq); }, true);
+      showToast(wasSet ? 'Alles gelöscht, Master-EQ zurückgesetzt.' : 'Alles gelöscht.', 'Rückgängig', () => {
+        // Den Master-EQ nur zurückholen, wenn der Kern auch die Spuren zurückholt (wie dessen restore)
+        // und niemand ihn seit dem Löschen verstellt hat
+        const ok = !ST.open && !ST.tracks[0].len, untouched = S.meq.on && !eqGains(S.meq).some(Boolean);
+        post({ type: 'restore' });
+        if (ok && untouched) setMasterEq(meq);
+      }, true);
+      clearMeq = meq;
     });
     $('#s-export').addEventListener('click', openExport);
     $('#dlg-resume').addEventListener('click', resumeAudio); // überall tippen setzt fort (Nutzergeste)
@@ -5685,6 +5748,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     $('#meter').addEventListener('click', () => openSettings(false));
     $('#nudge-go').addEventListener('click', () => { openSettings(true); calibrate(UI_CAL); });
     $('#nudge-x').addEventListener('click', () => { S.nudgeOff = true; saveSettings(); render(); });
+    // Nach Antippen keinen Fokus behalten: Sonst öffnete das Fußpedal (Leertaste/Enter) nach dem Schließen das Fenster erneut
+    ['#btn-help', '#btn-settings', '#meter', '#nudge-go', '#s-undo', '#s-clear', '#s-export']
+      .forEach((s) => $(s).addEventListener('mousedown', (e) => e.preventDefault()));
 
     $('#gain').addEventListener('input', () => { S.inGainDb = +$('#gain').value; applyGain(); saveSettings(); });
     $('#btn-autolevel').addEventListener('click', () => autoLevel(UI_LEVEL));
