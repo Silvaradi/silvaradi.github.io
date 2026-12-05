@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-YEbg5eD/IjXnkYruvXQumIcH33CRnsYq/H0a1/39m7c=' 'self' blob:; style-src 'sha256-T+msM2rQBAWEaDS5cN9GVB2/Q9X2k9MA6vAIwBsn5Tc='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-3GFs8yGHDRBYBgzCrc6zHpB26p0nBFWJ4PP7RojsUCE=' 'self' blob:; style-src 'sha256-T+msM2rQBAWEaDS5cN9GVB2/Q9X2k9MA6vAIwBsn5Tc='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -3844,7 +3844,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.c9adb44';
+  const VERSION = '1.0.683bd99';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -4206,7 +4206,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     else if (name === 'cleared') showToast('Aufnahme gelöscht.', 'Rückgängig', () => post({ type: 'restore' }), true);
     else if (name === 'merged') showToast('Speicher wird knapp: Die ältesten Spuren wurden zusammengeführt.');
     else if (name === 'full') showToast('Speicher voll. Lösche Spuren oder speichere den Mix als Datei.');
-    else if (name === 'fullEq') showToast('Speicher voll. Spuren mit verschiedenem EQ lassen sich nicht zusammenfassen: Stell ihren EQ gleich (etwa Neutral) oder lösche Spuren.');
+    else if (name === 'fullEq') showToast('Speicher voll. Stell den EQ der Spuren gleich (etwa Neutral) oder lösche Spuren.');
     else if (name === 'restoreFail') showToast('Wiederherstellen nicht möglich, es wurde inzwischen neu aufgenommen.');
   }
 
@@ -4902,26 +4902,31 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
    * Sonst überspränge Chrome nach einem „Zurück“ beim nächsten nur gewischten Besuch den Spuren-Eintrag
    * (Wischen zählt nicht als Nutzeraktion), und die App wäre samt Aufnahmen weg. Den Verlaufseintrag räumt
    * settlePage danach selbst ab; Browser ohne Wächter (und die Zurück-Taste am Rechner) nutzen ihn wie bisher.
-   * Der Wächter entsteht schon beim Umschalten der Register: Ein Fenster, das gleich danach aufgeht, ist so
-   * jünger und schließt zuerst (sonst ginge die erste Zurück-Geste hinter dem offenen Fenster an die Spuren).
+   * Der Wächter entsteht schon beim Umschalten der Register – aber nur, solange kein Fenster offen ist: Ein offenes
+   * Fenster schließt mit seinem eigenen Wächter zuerst, danach entsteht der für Master neu. Sonst ginge die erste
+   * Zurück-Geste hinter dem Fenster an die Spuren, wenn die Register erst nach dem Öffnen umspringen (kurzes
+   * Wischen) oder ein Fenster ohne Nutzeraktion aufgeht („Ton pausiert“) und mit dem Wächter eine Gruppe bildet.
    */
   function guardMaster() {
     if (!('CloseWatcher' in window)) return;
-    if (PG.i === 1 && E.ready && !PG.cw) {
+    const dlg = !!document.querySelector('dialog[open]');
+    if (PG.i === 1 && E.ready && !dlg && !PG.cw) {
       try {
         const w = new CloseWatcher();
         w.onclose = () => { if (PG.cw === w) PG.cw = null; if (PG.i === 1) leaveMaster(); };
         PG.cw = w;
       } catch (e) { PG.cw = null; }
-    } else if (PG.i === 0 && PG.cw) {
+    } else if ((PG.i === 0 || dlg) && PG.cw) {
       const w = PG.cw;
       PG.cw = null;
       w.destroy();
     }
   }
-  // Zurück/Esc auf Master: Der Tastatur-Fokus geht mit auf das Register „Spuren“, statt mit der Seite zu verschwinden
+  // Zurück/Esc auf Master: Der Tastatur-Fokus (auf der Seite oder ihrem Register) geht mit auf das Register „Spuren“,
+  // statt mit der Seite zu verschwinden oder auf dem abgewählten Register zu bleiben
   function leaveMaster() {
-    if ($('#pg-master').contains(document.activeElement)) $('#tab-layers').focus();
+    const a = document.activeElement;
+    if (a === $('#tab-master') || $('#pg-master').contains(a)) $('#tab-layers').focus();
     goPage(0, true);
   }
   function goPage(i, smooth) {
@@ -4970,6 +4975,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     renderMasterDot();
     EQS.ed = makeEq($('#eq-layer'), { title: 'EQ', onChange: onLayerEq });
     $('#dlg-eq').addEventListener('close', () => { EQS.id = 0; EQS.p = null; renderRows(); });
+    $$('dialog').forEach((d) => d.addEventListener('close', guardMaster));   // Fenster zu: Master-Wächter wieder da
     if (onMasterState()) goPage(1, false);                      // nach Neuladen auf der Master-Seite: dort bleiben
   }
 
@@ -5126,6 +5132,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   function openDialog(d) {
     if (d.open) return;
     if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+    guardMaster();                                             // Fenster vor Master schließen (siehe dort)
   }
   function closeDialog(d) { if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); }
 
