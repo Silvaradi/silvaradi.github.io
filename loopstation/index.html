@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-onHemQVz3n7ms+xqbX2GvXkJBtcbInJNqS/Uu3TgLNo=' 'self' blob:; style-src 'sha256-6NJHNA+5r/TwhkCaPf99seWyCOZiReCG5TWSearQlsE='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-YEbg5eD/IjXnkYruvXQumIcH33CRnsYq/H0a1/39m7c=' 'self' blob:; style-src 'sha256-T+msM2rQBAWEaDS5cN9GVB2/Q9X2k9MA6vAIwBsn5Tc='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -454,7 +454,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .s-bar .s-ph { display: none; }
 .s-bar[data-st="empty"] .s-fill, .s-bar[data-st="rec"] .s-fill { display: none; }
 .s-fill { box-shadow: inset -3px 0 0 color-mix(in srgb, var(--ink) 70%, transparent); }
-.s-bar[data-st="empty"] .s-bar-r { left: 0; right: 0; text-align: center; color: var(--ink-3); font-weight: 600; }
+.s-bar[data-st="empty"] .s-bar-r { left: 0; right: 0; padding: 0 8px; text-align: center; color: var(--ink-3); font-weight: 600; white-space: normal; line-height: 1.15; text-wrap: balance; }   /* bei Zoom lieber zwei Zeilen als abgeschnitten */
 .s-bar[data-st="rec"] { border-color: var(--rec); background: color-mix(in srgb, var(--rec) 20%, var(--panel)); animation: s-pulse 1.1s ease-in-out infinite; }
 .s-bar[data-st="rec"] .s-bar-l { color: var(--rec); }
 .s-bar[data-st="dub"] .s-fill { background: color-mix(in srgb, var(--dub) 28%, transparent); }
@@ -603,6 +603,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .sec-b[aria-selected="true"] .sec-n { background: color-mix(in srgb, var(--bg) 24%, transparent); color: var(--bg); }
 @media (max-height: 680px) { .sec { margin-bottom: 8px; } .sec-b { height: 38px; } }
 @media (max-width: 319px) { .sec-b svg { display: none; } }
+/* Schmales Querformat: ohne Symbole bleibt dem Hinweis daneben Platz für zwei ganze Zeilen */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 639px) { .sec-b svg { display: none; } }
 .pg-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--play); box-shadow: 0 0 0 3px color-mix(in srgb, var(--play) 22%, transparent); }
 /* Punkt auf dem gewählten (hellen bzw. dunklen) Register: genug Kontrast */
 .sec-b[aria-selected="true"] .pg-dot { background: color-mix(in srgb, var(--play) 70%, var(--bg)); box-shadow: none; }
@@ -610,6 +612,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 @media (forced-colors: active) {
   .sec-b[aria-selected="true"] > span:first-of-type { text-decoration-line: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
   .pg-dot { forced-color-adjust: none; }
+  .sec-b[aria-selected="true"] .pg-dot { background: var(--play); }   /* das Register ist hier hell bzw. dunkel wie der Grund */
 }
 .pager {
   flex: 1; min-height: 0; display: flex; margin: 0 -2px; overflow-x: auto; overflow-y: hidden;
@@ -728,6 +731,12 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   /* Master: Der EQ bekommt die Breite, rechts bleibt eine schmale Spalte für Abspielen/Stopp */
   .app[data-page="1"] .simple { grid-template-columns: minmax(0, 1fr) minmax(180px, 26%); }
   .app[data-page="1"] .s-foot { flex-direction: column; align-items: center; gap: 0; }
+  /* Meldungen auf Master: unten in dieser Spalte (über den Links) statt mittig über den Voreinstellungen.
+     Für Text und Knopf in einer Zeile ist sie zu schmal – der Knopf rückt darunter. */
+  .app[data-page="1"] ~ .toast {
+    left: calc((100% + min(100%, 1000px)) / 2 - var(--gutter-r) - max(180px, (min(100%, 1000px) - var(--gutter) - var(--gutter-r)) * .26) / 2);
+    max-width: max(180px, (min(100%, 1000px) - var(--gutter) - var(--gutter-r)) * .26); flex-wrap: wrap;
+  }
 }
 </style>
 </head>
@@ -3835,7 +3844,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.56e6bc6';
+  const VERSION = '1.0.c9adb44';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -4867,6 +4876,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (i === 1) MQ.ed.draw();
     renderRows();
     renderCoach();
+    guardMaster();                                             // gleich mit den Registern, nicht erst beim Einrasten
   }
   /**
    * Seite steht: Bildschirm-Aufteilung (Master: ohne großen Knopf, „Stopp“ spielt auch ab) und Verlauf.
@@ -4892,13 +4902,15 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
    * Sonst überspränge Chrome nach einem „Zurück“ beim nächsten nur gewischten Besuch den Spuren-Eintrag
    * (Wischen zählt nicht als Nutzeraktion), und die App wäre samt Aufnahmen weg. Den Verlaufseintrag räumt
    * settlePage danach selbst ab; Browser ohne Wächter (und die Zurück-Taste am Rechner) nutzen ihn wie bisher.
+   * Der Wächter entsteht schon beim Umschalten der Register: Ein Fenster, das gleich danach aufgeht, ist so
+   * jünger und schließt zuerst (sonst ginge die erste Zurück-Geste hinter dem offenen Fenster an die Spuren).
    */
   function guardMaster() {
     if (!('CloseWatcher' in window)) return;
     if (PG.i === 1 && E.ready && !PG.cw) {
       try {
         const w = new CloseWatcher();
-        w.onclose = () => { if (PG.cw === w) PG.cw = null; if (PG.i === 1) goPage(0, true); };
+        w.onclose = () => { if (PG.cw === w) PG.cw = null; if (PG.i === 1) leaveMaster(); };
         PG.cw = w;
       } catch (e) { PG.cw = null; }
     } else if (PG.i === 0 && PG.cw) {
@@ -4906,6 +4918,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       PG.cw = null;
       w.destroy();
     }
+  }
+  // Zurück/Esc auf Master: Der Tastatur-Fokus geht mit auf das Register „Spuren“, statt mit der Seite zu verschwinden
+  function leaveMaster() {
+    if ($('#pg-master').contains(document.activeElement)) $('#tab-layers').focus();
+    goPage(0, true);
   }
   function goPage(i, smooth) {
     const pg = $('#pager');
@@ -4932,7 +4949,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     pg.addEventListener('touchcancel', lift, { passive: true });
     // Größe geändert (Drehen, kompakte Aufteilung): auf der aktuellen Seite bleiben
     if ('ResizeObserver' in window) new ResizeObserver(() => { pg.scrollLeft = PG.i * pg.clientWidth; }).observe(pg);
-    window.addEventListener('popstate', () => { if (PG.i === 1) { PG.popped = true; goPage(0, true); } });
+    window.addEventListener('popstate', () => { if (PG.i === 1) { PG.popped = true; leaveMaster(); } });
     [$('#tab-layers'), $('#tab-master')].forEach((t, k) => {
       t.addEventListener('mousedown', (e) => e.preventDefault());
       t.addEventListener('click', () => goPage(k, true));
@@ -5726,7 +5743,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       // Ohne fertige Spur behält der Kern den Papierkorb eines noch angebotenen „Rückgängig“ – dann gehört dessen Master-EQ dazu.
       $('#s-clear').disabled = true;                            // Doppelklick: erst der neue Stand gibt ihn wieder frei
       const meq = clearMeq && !ST.tracks[0].len ? clearMeq : S.meq;
-      const wasSet = eqGains(meq).some((g) => g !== 0);         // auch ein ausgeschalteter EQ verliert seine Kurve
+      // Meldung: Was jetzt zurückgesetzt wird oder was „Rückgängig“ zurückholt (auch ein ausgeschalteter EQ hat eine Kurve)
+      const wasSet = [meq, S.meq].some((p) => eqGains(p).some((g) => g !== 0));
       post({ type: 'clearAll' });
       setMasterEq(eqMake([0, 0, 0, 0], true));
       showToast(wasSet ? 'Alles gelöscht, Master-EQ zurückgesetzt.' : 'Alles gelöscht.', 'Rückgängig', () => {
