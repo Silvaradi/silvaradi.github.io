@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-wkSA9aHTNyzVZUCE5+4JLBhb+HcZUxCXap2Z2CMdOT8=' 'self' blob:; style-src 'sha256-KW2dtzLx+Kkyq+pWVgwr0UojkjwcK+lJTSLw6GgnMI8='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Czvqp+Lj9pnXy68471iF1Ewf5mPzyPsz/DHv1bgRQIM=' 'sha256-1Qb5q1GNidbBe6f9+4ir3lcjRNF65B/3+f6PTLUr3fI=' 'self' blob:; style-src 'sha256-2jEQ5oXygB6LR4zGaiy3zceWePpb8m2vqHi9hTuCTuI='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -201,9 +201,11 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
 input[type="range"]:disabled { opacity: .35; }
 
 /* ───────────── Meldungen ───────────── */
+/* Ganz unten über „Alles löschen“/„Als Datei speichern“: Der große Knopf, „Letzte Spur weg“ und Stopp bleiben frei –
+   sonst läge etwa „Wiederherstellen“ auf dem großen Knopf, und „Neue Spur“ direkt nach „Letzte Spur weg“ holte die Spur zurück. */
 .toast {
   position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
-  bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   display: flex; align-items: center; gap: 10px;
   width: max-content; max-width: min(520px, calc(100vw - 32px));
   padding: 8px 8px 8px 16px; min-height: 48px;
@@ -406,12 +408,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 @media (min-width: 760px) {
   dialog.sheet { margin: auto; }
   .sheet-in { border-radius: 22px; border-bottom: 1px solid var(--line); max-height: 86dvh; }
-  .toast { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
 }
-/* Niedrige Fenster: Der große Knopf wird flacher und rückt nach unten. Meldungen deshalb ganz unten über den Links –
-   sonst läge „Wiederherstellen“ auf ihm, und „Neue Spur“ direkt nach „Letzte Spur weg“ holte die Spur zurück. */
-@media (max-height: 700px) {
-  .toast { bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+/* Schmale Fenster: Meldungen etwas breiter und kleiner, damit sie höchstens zwei Zeilen hoch sind –
+   eine dritte Zeile reichte in „Letzte Spur weg“ und Stopp hinein (vor dem Querformat-Block, der die Breite neu setzt). */
+@media (max-width: 359px) {
+  .toast { max-width: calc(100vw - 16px); font-size: 13.5px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   /* Kopfzeile: Logo | Pegel | Knöpfe; darunter Bereichsleiste | Hinweis. Die Leiste reicht in die Pegel-Spalte,
@@ -566,8 +567,6 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 /* Master: nur Abspielen/Stopp – Aufnehmen und Spuren entfernen gehören zu „Spuren“ */
 .app[data-page="1"] .s-main, .app[data-page="1"] #s-undo { display: none; }
 .app[data-page="1"] .s-row { grid-template-columns: minmax(0, 1fr); }
-/* Meldungen auf Master ganz unten, über „Alles löschen“/„Als Datei speichern“ statt über den Voreinstellungen */
-.app[data-page="1"] ~ .toast { bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
 .s-link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; touch-action: manipulation; }
 .s-link:disabled { opacity: .35; text-decoration: none; cursor: default; }
 
@@ -3855,7 +3854,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.2e1922c';
+  const VERSION = '1.0.f9c996a';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -5245,11 +5244,12 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     }
     for (let s = 4; s > 0 && !p.cancel; s--) {
       ui.busy('Hört zu … ' + s, 'Jetzt spielen oder singen, so laut wie beim Aufnehmen.');
-      await sleep(1000);
+      await new Promise((res) => { p.tick = res; setTimeout(res, 1000); }); // stopProbe() weckt sofort
     }
     E.probe = null;
     ui.idle();
-    if (p.cancel) { ui.say('Abgebrochen. Der bisherige Pegel bleibt: ' + dbText(S.inGainDb) + '.'); return { ok: false, why: 'cancel' }; }
+    // Ohne Zahl: Die Einrichtung kann den Pegel danach noch ändern, und die Zeile bliebe stehen.
+    if (p.cancel) { ui.say('Einpegeln abgebrochen.'); return { ok: false, why: 'cancel' }; }
     if (p.beats < 10) { ui.say('Der Ton war pausiert, deshalb ließ sich nichts messen. Bitte erneut versuchen.', 'warn'); return { ok: false, why: 'paused' }; }
     if (p.max < 0.003) { ui.say('Kein Signal erkannt. Ist das Mikrofon frei und nah genug an der Klangquelle?', 'warn'); return { ok: false, why: 'silent' }; }
     S.inGainDb = clamp(Math.round(20 * Math.log10(0.5 / p.max)), -24, 24);
@@ -5261,6 +5261,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     }
     ui.say('Fertig: Eingang auf ' + dbText(S.inGainDb) + ' gesetzt. Deine lautesten Stellen liegen jetzt bei etwa −6 dB.', 'ok');
     return { ok: true, db: S.inGainDb };
+  }
+
+  /** Laufende Pegelmessung sofort beenden (nur die von ui; ohne ui jede), damit eine neue gleich starten kann. */
+  function stopProbe(ui) {
+    const p = E.probe;
+    if (!p || (ui && p.ui !== ui)) return;
+    p.cancel = true;
+    if (p.tick) p.tick();
   }
 
   // ───────────── Latenz-Messung ─────────────
@@ -5416,7 +5424,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   }
 
   function closeSetup(finished) {
-    if (E.probe && E.probe.ui === SU_LEVEL) E.probe.cancel = true;
+    stopProbe(SU_LEVEL);
     if (E.calibrating && CAL.ui === SU_CAL) calibEnd(CAL.id, { why: 'cancel' });
     closeDialog($('#dlg-setup'));
     if (finished) showToast('Eingerichtet: Eingang ' + dbText(S.inGainDb) + ', Timing ' + rtlMs() + ' ms.');
@@ -5482,7 +5490,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     $('#su-lat-skip').addEventListener('click', () => { if (SU.lat && SU.lat.ok) setupLatency(); else closeSetup(SU.level && SU.level.ok); });
     $('#btn-setup').addEventListener('click', () => {
       // Laufende Messungen der Einstellungen enden hier – sonst ignorierte die Einrichtung ihre eigenen
-      if (E.probe && E.probe.ui === UI_LEVEL) E.probe.cancel = true;
+      stopProbe(UI_LEVEL);
       if (E.calibrating && CAL.ui === UI_CAL) calibEnd(CAL.id, { why: 'cancel' });
       closeDialog($('#dlg-settings'));
       openSetup();
@@ -5605,7 +5613,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (!E.ready) return;
     post({ type: 'commit' });
     if (E.calibrating) calibEnd(CAL.id, { why: 'hidden' });
-    if (E.probe) E.probe.cancel = true;
+    stopProbe();
     E.micWanted = E.micOn || E.micWanted;
     E.micGen++; // laufende Mikrofon-Anfragen verfallen lassen
     // Kurz offen lassen, damit eine gerade beendete Aufnahme ihr letztes Stück (Latenz + Blende) erhält.
