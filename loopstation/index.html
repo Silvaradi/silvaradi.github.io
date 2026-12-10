@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9X76TrDfmUt3ldS+CSEg4I9z40UMxfnUnUBEpQQtCbs=' 'sha256-xHC07KGwCDoxHTPuYCgtTwjGxHTYif0pojxJU+OPbs0=' 'self' blob:; style-src 'sha256-gKtIjvdPla0mjcu7h4acJzY8MBlZwBQ/Rve+m6MTHsQ='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9X76TrDfmUt3ldS+CSEg4I9z40UMxfnUnUBEpQQtCbs=' 'sha256-N39pOBSskm1y52oaqhN/NuzzaFtS/YIehmvBnNLDXkk=' 'self' blob:; style-src 'sha256-UXPdu6T8QZkUJZyuNkgopkE2u1db6VKjRo3LpJ2qw94='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -480,9 +480,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     max-width: min(520px, var(--colw));
   }
   /* Meldungen liegen über dem Ende der Liste: Platz unter der untersten Spur, damit sie sich (samt X) darüber scrollen
-     lässt. Immer da, nicht nur mit Meldung – sonst sprängen die Spuren, wenn die Meldung verschwindet. Nicht in der
-     leeren Liste: Die Anleitung bleibt mittig. */
+     lässt. Immer da, nicht nur mit Meldung – sonst sprängen die Spuren, wenn die Meldung verschwindet. In der leeren
+     Liste nur der Streifen, den eine Meldung verdeckt, und nachgiebig: Die Anleitung steht darüber, springt nicht und
+     bleibt oben, wenn sie nicht ganz passt (sie wird dann nicht weiter scrollbar). */
   .s-arr:not([data-n="0"]) .s-list::after { content: ""; flex: none; height: 64px; }
+  .s-arr[data-n="0"] .s-list::after { content: ""; flex: 0 1 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -4384,7 +4386,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.0325ef9';
+  const VERSION = '1.0.acc6425';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
