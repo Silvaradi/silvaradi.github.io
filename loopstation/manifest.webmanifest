@@ -1,7 +1,7 @@
 {
-  "name": "Loopstation",
-  "short_name": "Loopstation",
-  "description": "Mehrspur-Looper im Browser. Privat, offline, ohne Konto.",
+  "name": "TinyDAW",
+  "short_name": "TinyDAW",
+  "description": "Mehrspur-Aufnahme im Browser, mit oder ohne Loop. Privat, offline, ohne Konto.",
   "lang": "de",
   "dir": "ltr",
   "id": "./",
