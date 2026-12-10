@@ -792,9 +792,11 @@
       t.endAt = null;
       if (!t.layers.length) this.startRec(t, x);
       else if (!this.playing) {
-        this.startTransport(this.pos);
         // „Aufnehmen“ im Stand: Die Wiedergabe startet ab der Linie, und eine neue Schicht nimmt ab dort auf (läuft noch
-        // eine Ausblende, erst nach dem Sprung – process)
+        // eine Ausblende, erst nach dem Sprung – process). Kann keine beginnen (Speicher voll, ohne Loop am Ende),
+        // startet auch die Wiedergabe nicht – sonst liefe sie, ohne dass aufgenommen wird.
+        if (rec && !this.canDub(t, this.pos)) { this.emitState(); return; }
+        this.startTransport(this.pos);
         if (rec) { if (this.seekTo !== null) this.tapQ = { ti, x: this.f }; else this.startDub(t, this.f); }
       } else if (this.seekTo !== null) {
         // Sprung läuft noch (Ausblende): Die neue Schicht braucht den neuen Ursprung – nach dem Sprung beginnen (process)
@@ -1019,8 +1021,18 @@
     }
 
     /** Overdub: legt eine neue, leere Schicht an und nimmt in sie hinein auf. */
+    /** Kann im Stand ab Position pos eine neue Schicht beginnen? Sonst Meldung (ohne Loop am Ende, Speicher voll). */
+    canDub(t, pos) {
+      if (!this.loop && t.len - pos <= this.XF) { this.event('atEnd', t.i); return false; }
+      this.flush(t);
+      if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return false; }
+      return true;
+    }
+
     startDub(t, x) {
       if (x < this.segX) x = this.segX;                       // Tipp vor dem Start/Sprung: ab dort
+      // Ohne Loop ganz am Ende: nichts mehr aufzunehmen – keine leere Spur (die Wiedergabe endet gleich)
+      if (!this.loop && this.origin + t.len - x <= this.XF) { this.event('endNoRec', t.i); return; }
       this.flush(t);
       if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return; }
       const ly = this.newLayer(t.len);
