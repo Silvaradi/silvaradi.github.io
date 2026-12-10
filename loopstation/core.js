@@ -1682,7 +1682,7 @@
       const fi = t.fading.indexOf(ly);
       if (fi >= 0) t.fading.splice(fi, 1); else { ly.g = 0; if (ly.eq) ly.eq.settle(); }
       t.layers.push(ly);
-      this.sendPeaks(t, ly);
+      this.backPeaks(t, ly);
       this.emitState();
     }
 
@@ -1695,12 +1695,14 @@
       const t = this.tracks[ti];
       if (!t || this.open || !t.layers.some((l) => l.id === id)) return;
       t.endAt = null;
-      this.finishOpsOf(t);                            // eine eben beendete Aufnahme schreibt nicht mehr hinein
       this.flush(t);                                  // Einsetzen und Zusammenführen erst abschließen
       const k = t.layers.findIndex((l) => l.id === id);
       if (k < 0) return;                              // beim Zusammenführen in einer anderen aufgegangen
       if (t.layers.length <= 1) { this.clearAll(); this.event('cleared', ti); return; }
       const ly = t.layers[k];
+      // Nur eine eben beendete Aufnahme dieser Schicht endet hier (mit Ausblende); andere Spuren sammeln ihren
+      // Nachlauf weiter ein
+      for (const o of this.ops.slice()) if (o.layer === ly) this.cut(o);
       t.layers.splice(k, 1);
       t.fading.push(ly);
       this.ltrash = { t, ly, k };
@@ -1708,21 +1710,31 @@
       this.event('deleted', ti);
     }
 
-    /** Die zuletzt entfernte Schicht an ihren Platz zurückholen (beendet eine laufende Aufnahme, wie „Wiederherstellen“). */
+    /**
+     * Die zuletzt entfernte Schicht an ihren Platz zurückholen. Eine laufende Aufnahme läuft weiter (sie schreibt in
+     * ihre eigene Schicht). Wurde die Schicht inzwischen für Speicher verworfen: Meldung statt stillem Nichts.
+     */
     undelLayer() {
       const tr = this.ltrash;
       this.ltrash = null;
-      if (!tr) return;
+      if (!tr) { this.event('restoreFail', 0); return; }
       const t = tr.t, ly = tr.ly;
       if (!t.layers.length || ly.buf.length !== t.len) { this.event('restoreFail', t.i); return; }
-      t.endAt = null;
-      this.finishOpsOf(t);
       this.flush(t);
       const fi = t.fading.indexOf(ly);
       if (fi >= 0) t.fading.splice(fi, 1); else { ly.g = 0; if (ly.eq) ly.eq.settle(); }
       t.layers.splice(Math.min(tr.k, t.layers.length), 0, ly);
-      this.sendPeaks(t, ly);
+      this.backPeaks(t, ly);
       this.emitState();
+    }
+
+    /**
+     * Eine zurückgeholte Schicht zeigt sofort ihre Wellenform; wurde deren Berechnung verworfen, während die Schicht
+     * fehlte (z. B. nach der Echo-Bereinigung), wird sie neu berechnet.
+     */
+    backPeaks(t, ly) {
+      this.sendPeaks(t, ly);
+      if (ly.pstale) this.queuePeaks(t, ly);
     }
 
     snap(t) {
@@ -1734,7 +1746,7 @@
       t.fading = t.fading.filter((ly) => d.layers.indexOf(ly) < 0);
       for (const ly of t.layers) { ly.hold = false; if (ly.eq) ly.eq.settle(); }
       t.state = 'play'; t.g = 0; t.endAt = null;
-      for (const ly of t.layers) this.sendPeaks(t, ly);
+      for (const ly of t.layers) this.backPeaks(t, ly);
     }
 
     /** Alles löschen – die Schichten blenden kurz aus statt hart abzubrechen; „Rückgängig“ holt sie zurück. */
@@ -1744,6 +1756,7 @@
       const any = this.tracks.some((t) => t.layers.length);
       this.ops.length = 0; this.open = null;
       this.ltrash = null;                             // eine einzeln entfernte Spur kommt nicht in ein leeres Projekt zurück
+      for (const j of this.jobs) if (j.kind === 'peaks') j.ly.pstale = true;
       this.jobs = this.jobs.filter((j) => j.kind === 'export');
       this.esnap = null;
       if (any) {
@@ -1818,15 +1831,24 @@
     // ───────────────────────── Hintergrund-Aufträge (portionsweise) ─────────────────────────
     runJobs(all) {
       for (let k = 0; k < this.jobs.length; k++) {
-        if (this.stepJob(this.jobs[k], all)) { this.jobs.splice(k, 1); k--; }
+        const j = this.jobs[k];
+        if (this.stepJob(j, all)) k = this.unjob(j, k);
       }
+    }
+
+    /** Erledigten Auftrag entfernen – nach Identität: queuePeaks kann davor liegende Aufträge entfernt haben. */
+    unjob(j, k) {
+      const i = this.jobs.indexOf(j);
+      if (i < 0) return k - 1;
+      this.jobs.splice(i, 1);
+      return i - 1;
     }
 
     /** Laufende Einsetz- und Zusammenführ-Aufträge sofort abschließen (selten nötig). */
     flush(t) {
       for (let k = 0; k < this.jobs.length; k++) {
         const j = this.jobs[k];
-        if ((j.kind === 'fill' || j.kind === 'merge') && (!t || j.t === t)) { this.stepJob(j, true); this.jobs.splice(k, 1); k--; }
+        if ((j.kind === 'fill' || j.kind === 'merge') && (!t || j.t === t)) { this.stepJob(j, true); k = this.unjob(j, k); }
       }
     }
 
@@ -1906,13 +1928,14 @@
     eqLater(ly) { if (ly.eqWait) { const v = ly.eqWait; ly.eqWait = null; this.setLayerEq(ly, v); } }
 
     queuePeaks(t, ly) {
+      ly.pstale = false;
       this.jobs = this.jobs.filter((j) => !(j.kind === 'peaks' && j.ly === ly));
       this.jobs.push({ kind: 'peaks', t, ly, buf: ly.buf, k: 0, acc: new Float32Array(BINS) });
     }
 
     peaksStep(j, budget) {
       const b = j.buf;
-      if (j.t.layers.indexOf(j.ly) < 0) return true;
+      if (j.t.layers.indexOf(j.ly) < 0) { j.ly.pstale = true; return true; } // kommt sie zurück: neu berechnen
       const len = b.length;
       while (budget > 0 && j.k < BINS) {
         const a = Math.floor((j.k * len) / BINS), e = Math.floor(((j.k + 1) * len) / BINS);

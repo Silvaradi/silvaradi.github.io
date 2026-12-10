@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-g1xekGsOR3yR5/8RFU0SEyfu+znw8zSbVNbzciu4xl4=' 'sha256-DtbAASiUQIiE3KvFV64Blk0357Oc7MQrC8R5TGLUhwk=' 'self' blob:; style-src 'sha256-O1rQc6CU5+48hKloUQO+WTRO97B/epGzj/AET/TYuY4='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9X76TrDfmUt3ldS+CSEg4I9z40UMxfnUnUBEpQQtCbs=' 'sha256-AASZobu8RTxozE7n0aP6qDPYFHc6ClpN06KvZbyRVJM=' 'self' blob:; style-src 'sha256-Kvf9Jklg5sYv0CFP9WmfWgV+orunLWw0gySefxz4x6Q='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -479,6 +479,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     left: calc((100% - min(100%, 1000px)) / 2 + var(--gutter) + var(--colw) / 2);
     max-width: min(520px, var(--colw));
   }
+  /* Solange eine Meldung über dem Ende der Liste liegt: Platz darunter, damit sich die unterste Spur (und ihr X)
+     über die Meldung scrollen lässt */
+  .app[data-toast] .s-list::after { content: ""; flex: none; height: 64px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -627,14 +630,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 /* Lange gedrückt: Spur rot umrandet, im Spurkopf das rote X zum Entfernen (der Rest des Kopfs tritt zurück) */
 .s-layer { -webkit-touch-callout: none; }
 .s-layer[data-sel]::after { content: ""; position: absolute; inset: 0; z-index: 4; border: 2px solid var(--rec); pointer-events: none; }
-.s-layer[data-sel] .s-head > :not(.s-del) { opacity: .2; }
+.s-layer[data-sel] .s-head > :not(.s-del):not(.s-hn) { opacity: .2; }   /* der Name bleibt lesbar */
 .s-del {
-  position: absolute; z-index: 2; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+  position: absolute; z-index: 2; right: 2px; top: 50%; width: 46px; height: 46px; margin-top: -23px;   /* über Lautsprecher und EQ */
   display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
   background: var(--rec); color: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); touch-action: manipulation;
   animation: s-pop .14s ease-out;
 }
-.s-del svg { width: 24px; height: 24px; stroke-width: 2.6; }
+.s-del svg { width: 24px; height: 24px; }
 .s-del:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 @keyframes s-pop { from { transform: scale(.6); opacity: 0; } }
 
@@ -749,6 +752,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .tp-play[aria-pressed="true"] .tp-i, .tp-rec[data-st="rec"] .tp-i { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .s-ph, .s-knob, .s-lph, .s-cyc { forced-color-adjust: none; background: CanvasText; }
   .s-ct { forced-color-adjust: none; }   /* Titel auf der gemalten Titelleiste: eigene Farbe, kein Hintergrund-Kasten */
+  .s-del { border: 2px solid ButtonText; }   /* das rote X: ohne seine Farbe wenigstens als Knopf erkennbar */
 }
 .pager {
   flex: 1; min-height: 0; display: flex; margin: 0 -2px; overflow-x: auto; overflow-y: hidden;
@@ -1180,7 +1184,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg></dt><dd>Jede <b>Spur</b> ist eine Zeile: rechts ihre Aufnahme als farbiger Clip mit Wellenform, links ihr Kopf mit Name, Lautsprecher, Lautstärke und EQ. Spur 1 steht oben, neue kommen unten dazu.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-eq"/></svg></dt><dd>„EQ“ im Kopf einer Spur öffnet ihren Equalizer. Oben wechselst du zwischen „Spuren“ und „Master“, dem EQ für alle Spuren.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Der <b>Lautsprecher</b> im Kopf einer Spur schaltet sie aus und wieder an (aus: Lautsprecher durchgestrichen, Spur grau). Darunter stellt der Balken mit der Prozentzahl ihre <b>Lautstärke</b> ein, jederzeit, auch während der Wiedergabe: waagerecht ziehen (0 bis 150 %, bei 100 % rastet er ein).</dd></div>
-        <div><dt class="lg-del"><svg aria-hidden="true"><use href="#i-close"/></svg></dt><dd><b>Eine Spur entfernen:</b> Lange auf die Spur drücken (am Rechner: Rechtsklick, oder <kbd>Entf</kbd>). Sie wird rot umrandet, das rote ''' + X + ''' im Spurkopf entfernt sie. Woanders tippen bricht ab. „Rückgängig“ in der Meldung holt sie zurück.</dd></div>
+        <div><dt class="lg-del"><svg aria-hidden="true"><use href="#i-close"/></svg></dt><dd><b>Eine Spur entfernen:</b> Lange auf die Spur drücken (am Rechner: Rechtsklick oder <kbd>Entf</kbd>). Sie wird rot umrandet, das rote <span class="ico x"><svg aria-hidden="true"><use href="#i-close"/></svg><span class="vh">X</span></span> im Spurkopf entfernt sie. Woanders tippen bricht ab. „Rückgängig“ in der Meldung holt sie zurück.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>„Letzte Spur weg“ entfernt die neueste, unterste Spur. Über die Meldung unten holst du sie zurück.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-download"/></svg></dt><dd>„Als Datei speichern“ speichert den Mix als WAV-Datei auf deinem Gerät, mit den eingestellten Lautstärken und EQs. Ohne Loop von Anfang bis Ende, mit Loop als nahtlose Runde.</dd></div>
       </dl>
@@ -1215,7 +1219,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <p class="hint">iPhone: in Safari auf Teilen und dann „Zum Home-Bildschirm“. Android: im Chrome-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“. Danach startet TinyDAW wie eine App und funktioniert auch offline.</p>
       <button class="btn install-help" id="btn-install-help" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg><span>Als App installieren</span></button>
       <h3>Tastatur</h3>
-      <p class="hint"><kbd>Leertaste</kbd> Abspielen/Pause · <kbd>Enter</kbd> Aufnehmen · <kbd>←</kbd> letzte Spur weg · <kbd>Pos1</kbd> zum Anfang · <kbd>Entf</kbd> auf einer Spur: entfernen (<kbd>Esc</kbd> bricht ab). Im Lineal: <kbd>←</kbd> <kbd>→</kbd> eine Sekunde zurück und vor (mit <kbd>⇧</kbd> fünf). Auf einem Lautstärke-Balken: <kbd>←</kbd> <kbd>→</kbd> leiser und lauter.</p>
+      <p class="hint"><kbd>Leertaste</kbd> Abspielen/Pause · <kbd>Enter</kbd> Aufnehmen · <kbd>←</kbd> letzte Spur weg · <kbd>Pos1</kbd> zum Anfang · <kbd>Entf</kbd> (Mac: <kbd>⌫</kbd>) auf einer Spur, dann <kbd>Enter</kbd>: entfernen (<kbd>Esc</kbd> bricht ab). Im Lineal: <kbd>←</kbd> <kbd>→</kbd> eine Sekunde zurück und vor (mit <kbd>⇧</kbd> fünf). Auf einem Lautstärke-Balken: <kbd>←</kbd> <kbd>→</kbd> leiser und lauter.</p>
     </div>
   </div>
 </dialog>
@@ -2933,7 +2937,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const fi = t.fading.indexOf(ly);
       if (fi >= 0) t.fading.splice(fi, 1); else { ly.g = 0; if (ly.eq) ly.eq.settle(); }
       t.layers.push(ly);
-      this.sendPeaks(t, ly);
+      this.backPeaks(t, ly);
       this.emitState();
     }
 
@@ -2946,12 +2950,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const t = this.tracks[ti];
       if (!t || this.open || !t.layers.some((l) => l.id === id)) return;
       t.endAt = null;
-      this.finishOpsOf(t);                            // eine eben beendete Aufnahme schreibt nicht mehr hinein
       this.flush(t);                                  // Einsetzen und Zusammenführen erst abschließen
       const k = t.layers.findIndex((l) => l.id === id);
       if (k < 0) return;                              // beim Zusammenführen in einer anderen aufgegangen
       if (t.layers.length <= 1) { this.clearAll(); this.event('cleared', ti); return; }
       const ly = t.layers[k];
+      // Nur eine eben beendete Aufnahme dieser Schicht endet hier (mit Ausblende); andere Spuren sammeln ihren
+      // Nachlauf weiter ein
+      for (const o of this.ops.slice()) if (o.layer === ly) this.cut(o);
       t.layers.splice(k, 1);
       t.fading.push(ly);
       this.ltrash = { t, ly, k };
@@ -2959,21 +2965,31 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       this.event('deleted', ti);
     }
 
-    /** Die zuletzt entfernte Schicht an ihren Platz zurückholen (beendet eine laufende Aufnahme, wie „Wiederherstellen“). */
+    /**
+     * Die zuletzt entfernte Schicht an ihren Platz zurückholen. Eine laufende Aufnahme läuft weiter (sie schreibt in
+     * ihre eigene Schicht). Wurde die Schicht inzwischen für Speicher verworfen: Meldung statt stillem Nichts.
+     */
     undelLayer() {
       const tr = this.ltrash;
       this.ltrash = null;
-      if (!tr) return;
+      if (!tr) { this.event('restoreFail', 0); return; }
       const t = tr.t, ly = tr.ly;
       if (!t.layers.length || ly.buf.length !== t.len) { this.event('restoreFail', t.i); return; }
-      t.endAt = null;
-      this.finishOpsOf(t);
       this.flush(t);
       const fi = t.fading.indexOf(ly);
       if (fi >= 0) t.fading.splice(fi, 1); else { ly.g = 0; if (ly.eq) ly.eq.settle(); }
       t.layers.splice(Math.min(tr.k, t.layers.length), 0, ly);
-      this.sendPeaks(t, ly);
+      this.backPeaks(t, ly);
       this.emitState();
+    }
+
+    /**
+     * Eine zurückgeholte Schicht zeigt sofort ihre Wellenform; wurde deren Berechnung verworfen, während die Schicht
+     * fehlte (z. B. nach der Echo-Bereinigung), wird sie neu berechnet.
+     */
+    backPeaks(t, ly) {
+      this.sendPeaks(t, ly);
+      if (ly.pstale) this.queuePeaks(t, ly);
     }
 
     snap(t) {
@@ -2985,7 +3001,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       t.fading = t.fading.filter((ly) => d.layers.indexOf(ly) < 0);
       for (const ly of t.layers) { ly.hold = false; if (ly.eq) ly.eq.settle(); }
       t.state = 'play'; t.g = 0; t.endAt = null;
-      for (const ly of t.layers) this.sendPeaks(t, ly);
+      for (const ly of t.layers) this.backPeaks(t, ly);
     }
 
     /** Alles löschen – die Schichten blenden kurz aus statt hart abzubrechen; „Rückgängig“ holt sie zurück. */
@@ -2995,6 +3011,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const any = this.tracks.some((t) => t.layers.length);
       this.ops.length = 0; this.open = null;
       this.ltrash = null;                             // eine einzeln entfernte Spur kommt nicht in ein leeres Projekt zurück
+      for (const j of this.jobs) if (j.kind === 'peaks') j.ly.pstale = true;
       this.jobs = this.jobs.filter((j) => j.kind === 'export');
       this.esnap = null;
       if (any) {
@@ -3069,15 +3086,24 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     // ───────────────────────── Hintergrund-Aufträge (portionsweise) ─────────────────────────
     runJobs(all) {
       for (let k = 0; k < this.jobs.length; k++) {
-        if (this.stepJob(this.jobs[k], all)) { this.jobs.splice(k, 1); k--; }
+        const j = this.jobs[k];
+        if (this.stepJob(j, all)) k = this.unjob(j, k);
       }
+    }
+
+    /** Erledigten Auftrag entfernen – nach Identität: queuePeaks kann davor liegende Aufträge entfernt haben. */
+    unjob(j, k) {
+      const i = this.jobs.indexOf(j);
+      if (i < 0) return k - 1;
+      this.jobs.splice(i, 1);
+      return i - 1;
     }
 
     /** Laufende Einsetz- und Zusammenführ-Aufträge sofort abschließen (selten nötig). */
     flush(t) {
       for (let k = 0; k < this.jobs.length; k++) {
         const j = this.jobs[k];
-        if ((j.kind === 'fill' || j.kind === 'merge') && (!t || j.t === t)) { this.stepJob(j, true); this.jobs.splice(k, 1); k--; }
+        if ((j.kind === 'fill' || j.kind === 'merge') && (!t || j.t === t)) { this.stepJob(j, true); k = this.unjob(j, k); }
       }
     }
 
@@ -3157,13 +3183,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     eqLater(ly) { if (ly.eqWait) { const v = ly.eqWait; ly.eqWait = null; this.setLayerEq(ly, v); } }
 
     queuePeaks(t, ly) {
+      ly.pstale = false;
       this.jobs = this.jobs.filter((j) => !(j.kind === 'peaks' && j.ly === ly));
       this.jobs.push({ kind: 'peaks', t, ly, buf: ly.buf, k: 0, acc: new Float32Array(BINS) });
     }
 
     peaksStep(j, budget) {
       const b = j.buf;
-      if (j.t.layers.indexOf(j.ly) < 0) return true;
+      if (j.t.layers.indexOf(j.ly) < 0) { j.ly.pstale = true; return true; } // kommt sie zurück: neu berechnen
       const len = b.length;
       while (budget > 0 && j.k < BINS) {
         const a = Math.floor((j.k * len) / BINS), e = Math.floor(((j.k + 1) * len) / BINS);
@@ -4356,7 +4383,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.bd8ce52';
+  const VERSION = '1.0.6494978';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -4739,7 +4766,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     else if (name === 'fullEq') showToast('Speicher voll. Stell die EQs der Spuren gleich (etwa Neutral) oder lösche Spuren.');
     else if (name === 'restoreFail') showToast('Wiederherstellen nicht möglich, es wurde inzwischen neu aufgenommen.');
     else if (name === 'endNoRec') infoToast('Ende erreicht. Es wurde nichts aufgenommen.');
-    else if (name === 'deleted') showToast((SEL.label || 'Spur') + ' entfernt.', 'Rückgängig', () => post({ type: 'lundel', t: 0 }), true);
+    else if (name === 'deleted') showToast((DEL.label || 'Spur') + ' entfernt.', 'Rückgängig', () => post({ type: 'lundel', t: 0 }), true);
     else if (name === 'atEnd') infoToast('Die Linie steht am Ende. Wähle eine Stelle weiter vorne oder tippe auf [stop].');
   }
 
@@ -4869,7 +4896,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
   function coachText() {
     if (PG.i === 1) return masterCoach();
-    if (SEL.key) return SEL.name + ' markiert: Das rote X entfernt sie. Woanders tippen bricht ab.';
+    if (SEL.key) { const el = SV.rows.get(SEL.key); return (el && el.row ? el.row.label : 'Spur') + ' markiert: Das rote X entfernt sie. Woanders tippen bricht ab.'; }
     if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf [rec], um es wieder einzuschalten.';
     const o = ST.open;
     if (o && o.arm) return waitLong() ? WAIT_LONG : 'Spiel los: Die Aufnahme startet mit deinem ersten Ton. [rec] bricht ab.';
@@ -4900,7 +4927,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
   function renderCoach() {
     // Mess-Hinweis nur während der Wiedergabe: Im Stand steht hier die Anleitung (Abspielen, Stelle wählen)
-    const nudge = E.ready && ST.L > 0 && ST.playing && !ST.open && !S.calibrated && !S.nudgeOff && !E.calibrating;
+    const nudge = E.ready && ST.L > 0 && ST.playing && !ST.open && !S.calibrated && !S.nudgeOff && !E.calibrating && !SEL.key;   // Markierung: deren Hinweis zählt
     $('#nudge').hidden = !nudge;
     const c = $('#coach');
     c.hidden = nudge;
@@ -5047,7 +5074,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       '<button class="s-del" type="button" hidden><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>' +
       '<div class="s-lane"><canvas class="s-lwave" aria-hidden="true"></canvas><span class="s-ct" aria-hidden="true" hidden></span><span class="s-grab" aria-hidden="true"></span></div>';
     const el = {
-      b, hn: $('.s-hn', b), mute: $('.s-mute', b), ico: $('.s-mute use', b), lane: $('.s-lane', b), wave: $('.s-lwave', b), ct: $('.s-ct', b), grab: $('.s-grab', b), del: $('.s-del', b), eat: false,
+      b, hn: $('.s-hn', b), mute: $('.s-mute', b), ico: $('.s-mute use', b), lane: $('.s-lane', b), wave: $('.s-lwave', b), ct: $('.s-ct', b), grab: $('.s-grab', b), del: $('.s-del', b), eat: false, eatUntil: 0, cancelPress: null,
       fader: $('.fader', b), volv: $('.s-volv', b), eqb: $('.s-eq', b), eqp: $('.s-eq path', b), eqKey: '',
       row: null, drawKey: '', pct: -1, drag: false, pend: null, pendT: 0,
     };
@@ -5073,42 +5100,63 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     makeFader(el);
     holdToSelect(el);
     el.del.addEventListener('mousedown', (e) => e.preventDefault());
-    el.del.addEventListener('click', () => delRow(el));
+    el.del.addEventListener('click', (e) => delRow(el, e.detail !== 0));
     return el;
   }
 
   // ───────────── Spur entfernen: lange drücken (am Rechner auch Rechtsklick oder Entf), dann das rote X ─────────────
   // Lange drücken markiert die Spur (rot umrandet) und zeigt im Spurkopf ein rotes X; das X entfernt sie, „Rückgängig“ in
   // der Meldung holt sie an ihren Platz zurück. Woanders tippen oder Esc bricht ab. Nicht während einer Aufnahme.
-  const SEL = { key: null, name: '', label: '' };
+  const SEL = { key: null };
+  // Zuletzt per X entfernt: ihr Name für die Meldung (vom Moment des Entfernens) und ein kurzer Schutz vor dem zweiten
+  // Klick eines Doppelklicks – die Spur darunter rückt an ihren Platz
+  const DEL = { label: '', until: 0, eat: false };
   const canSel = (el) => E.ready && !ST.open && !!el.row && el.row.kind === 'layer' && !el.row.rec;
+  /** Spur in Meldungen: der Dateiname zuerst (so passt auch ein langer Name in zwei Zeilen), dann die Nummer. */
+  const rowTitle = (row) => (row.name ? '„' + plainTok(shortTitle(row.name)) + '“ (' + row.label + ')' : row.label);
 
   function holdToSelect(el) {
     const b = el.b;
-    let lp = null;
+    let lp = null, noHold = false, lastType = '';
     const off = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+    const eatNext = () => { el.eat = true; el.eatUntil = Infinity; };   // bis zum Loslassen, dann noch kurz
+    // Lautstärke-Balken, die Linie in der Spur und das X: Halten (etwa vor dem Ziehen) markiert nichts
+    const holdless = (e) => !!e.target.closest('.fader, .s-del') || !!(TL.pend && TL.pend.el === el && TL.pend.id === e.pointerId);
     b.addEventListener('pointerdown', (e) => {
       off();
       el.eat = false;
-      if ((e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.fader, .s-del') || !canSel(el)) return;
-      lp = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(() => { lp = null; el.eat = true; selectRow(el); }, 500) };
+      lastType = e.pointerType;
+      noHold = holdless(e);
+      if ((e.pointerType === 'mouse' && e.button !== 0) || noHold || !canSel(el)) return;
+      lp = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(() => { lp = null; eatNext(); selectRow(el); }, 500) };
     });
     b.addEventListener('pointermove', (e) => { if (lp && e.pointerId === lp.id && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) off(); });
-    b.addEventListener('pointerup', off);
-    b.addEventListener('pointercancel', off);
-    // Nach dem langen Drücken: Der Klick beim Loslassen schaltet nichts (Lautsprecher, EQ, Sprung in der Spur)
-    b.addEventListener('click', (e) => { if (el.eat) { el.eat = false; e.preventDefault(); e.stopPropagation(); } }, true);
-    b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (canSel(el)) selectRow(el); });
+    const up = () => { off(); if (el.eat) el.eatUntil = performance.now() + 600; };
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    // Nach dem langen Drücken: Der Klick beim Loslassen schaltet nichts (Lautsprecher, EQ, Sprung in der Spur, das X).
+    // Nur dieser Klick des Zeigers – ein späterer per Tastatur (detail 0) wirkt wie sonst.
+    b.addEventListener('click', (e) => {
+      if (!el.eat) return;
+      el.eat = false;
+      if (e.detail !== 0 && performance.now() < el.eatUntil) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    // Rechtsklick am Rechner; am Handy kommt langes Drücken auch so – dort nicht auf Lautstärke, Linie oder X
+    b.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (noHold && (e.pointerType || lastType) !== 'mouse') return;
+      if (canSel(el)) selectRow(el);
+    });
     b.addEventListener('keydown', (e) => {
       if ((e.key === 'Delete' || e.key === 'Backspace') && !e.repeat && canSel(el)) { e.preventDefault(); e.stopPropagation(); selectRow(el, true); }
     });
+    // Druck auf die markierte Spur neben dem X (siehe document-pointerdown): hebt nur die Markierung auf
+    el.cancelPress = (e) => { off(); lastType = e.pointerType; noHold = true; eatNext(); };
   }
 
   function selectRow(el, focusX) {
     if (!canSel(el)) return;
     const row = el.row;
-    SEL.name = row.label;
-    SEL.label = row.name ? row.label + ' („' + plainTok(shortTitle(row.name)) + '“)' : row.label;
     if (SEL.key !== row.key) {
       SEL.key = row.key;
       try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* nicht unterstützt */ }
@@ -5127,9 +5175,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (back) el.mute.focus();                                  // Tastatur: zurück auf die Spur
   }
 
-  function delRow(el) {
+  function delRow(el, byPointer) {
     if (!canSel(el) || SEL.key !== el.row.key) return;
     const focused = document.activeElement === el.del;
+    DEL.label = rowTitle(el.row);                               // Nummern rücken gleich nach: jetzt festhalten
+    if (byPointer) DEL.until = performance.now() + 500;
     SEL.key = null;
     post({ type: 'ldel', t: 0, id: el.row.id });
     renderRows();
@@ -5157,8 +5207,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   function renderRows() {
     const list = $('#s-list'), rows = layerRows(), now = performance.now();
     $('#s-empty').hidden = rows.length > 0;
-    // Markierung gilt nur für eine vorhandene, fertige Spur und nicht während einer Aufnahme
-    if (SEL.key && (ST.open || !rows.some((r) => r.key === SEL.key && r.kind === 'layer' && !r.rec))) SEL.key = null;
+    // Markierung gilt nur für eine vorhandene, fertige Spur und nicht während einer Aufnahme. Hatte ihr X den
+    // Tastatur-Fokus, geht er zurück auf die Spur (bzw. die letzte, sonst Aufnehmen) statt verloren
+    let refocus = null;
+    if (SEL.key && (ST.open || !rows.some((r) => r.key === SEL.key && r.kind === 'layer' && !r.rec))) {
+      const o = SV.rows.get(SEL.key);
+      if (o && document.activeElement === o.del) refocus = o;
+      SEL.key = null;
+    }
     // Erst entfernte Zeilen weg, dann ordnen: So müssen verbliebene Zeilen nicht im DOM wandern (verlören sonst den Fokus)
     const seen = new Set(rows.map((r) => r.key));
     let lost = false, added = null;
@@ -5215,6 +5271,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     cnt.hidden = !n;
     $('#tab-layers').setAttribute('aria-label', n ? 'Spuren: ' + n : 'Spuren');
     if (lost) endDrag(false);   // die gezogene Zeile ist weg (Rückgängig, Zusammenführen): nichts übernehmen, Zeitleiste wieder frei
+    if (refocus) {
+      const last = list.lastElementChild, lm = last && last.classList.contains('s-layer') ? $('.s-mute', last) : null;
+      const m = refocus.b.isConnected ? refocus.mute : lm;
+      (m && !m.disabled ? m : $('#t-rec')).focus();
+    }
   }
 
   /** Abgerundetes Rechteck als Pfad (ohne roundRect, das ältere Browser nicht kennen). */
@@ -6140,6 +6201,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     b.onclick = null;
     if (act) { b.textContent = act; b.onclick = () => { hideToast(true); fn(); }; }
     el.hidden = false;
+    $('#app').toggleAttribute('data-toast', true);
     el.style.animation = 'none';
     void el.offsetWidth;
     el.style.animation = '';
@@ -6160,6 +6222,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     clearMeq = null;
     toastHold = false;
     $('#toast').hidden = true;
+    $('#app').toggleAttribute('data-toast', false);
     if (toastTrash && !acted) post({ type: 'dropTrash' });
     toastTrash = false;
   }
@@ -7124,12 +7187,26 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (k === 'Home' && !dlg.length) { e.preventDefault(); seekUi(0); }   // zum Anfang (nicht während einer Aufnahme)
     });
 
-    // Markierte Spur: Eine Berührung außerhalb ihres roten X hebt die Markierung auf (und wirkt danach wie sonst)
+    // Markierte Spur: Eine Berührung außerhalb ihres roten X hebt die Markierung auf. Auf der markierten Spur selbst tut
+    // sie sonst nichts (die abgedunkelten Knöpfe schalten nicht), anderswo wirkt sie danach wie sonst.
+    // Kurz nach dem Entfernen per X: Berührungen der Liste zählen nicht – der zweite Klick eines Doppelklicks träfe die
+    // Spur, die an ihren Platz rückt (Lautstärke, Lautsprecher, EQ).
     document.addEventListener('pointerdown', (e) => {
+      const tg = e.target;
+      if (performance.now() < DEL.until && tg && tg.closest && tg.closest('#s-list')) {
+        DEL.eat = true; e.preventDefault(); e.stopPropagation(); return;
+      }
+      DEL.eat = false;
       if (!SEL.key) return;
       const el = SV.rows.get(SEL.key);
-      if (el && el.del.contains(e.target)) return;
+      if (el && el.del.contains(tg)) return;
+      if (el && el.b.contains(tg)) { e.stopPropagation(); el.cancelPress(e); }
       clearSel();
+    }, true);
+    document.addEventListener('click', (e) => {
+      if (!DEL.eat) return;
+      DEL.eat = false;
+      if (e.detail !== 0) { e.preventDefault(); e.stopPropagation(); }
     }, true);
 
     document.addEventListener('visibilitychange', () => { if (document.hidden) onHidden(); else onVisible(); });
