@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jPRpsPxmwkAiEQ4tOGyRYG9lOVtKYXj5ZGHKIKbbAp8=' 'sha256-Nj292tHzYc46USaOZkL5q8fxBkQYXku1va4ojSLf7M4=' 'self' blob:; style-src 'sha256-uLEZB3ubQ/w+d7ZtjqIbuw1pFyLr5zvOW3Sf1rbF0sY='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kuhNLwC1xsG+WL4CYJR2/4j2+eaMfpY3wEyrLOio+kc=' 'sha256-PkdGZkIlCYJLWNHmrRLRHz6IZxkzZn8DRDwBO7DHbYA=' 'self' blob:; style-src 'sha256-eNV95dvKqFxbM1/gVsq1A9DO5wkRO/SXl+rAI384ZjY='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -89,6 +89,16 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* Symbol einer Taste der Bedienleiste im Text („Tippe auf ●“); Screenreader lesen den Namen (.vh) */
+.ico {
+  position: relative; display: inline-grid; place-items: center; width: 1.6em; height: 1.3em; margin: 0 .08em; vertical-align: -.3em;
+  border: 1px solid var(--line-2); border-radius: .42em; background: var(--panel-2); color: var(--ink-2); line-height: 1;
+}
+.ico svg { width: 1.15em; height: 1.15em; }
+.ico.rec { color: var(--rec); }
+.ico.play { color: var(--play); }
+.toast .ico { background: transparent; border-color: currentColor; color: inherit; }
+.toast .ico.rec { color: var(--rec); }
 .vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0; pointer-events: none; }
 .lg-base { stroke: var(--ink); stroke-opacity: .2; }
 .lg-arc { stroke: var(--play); }
@@ -220,7 +230,7 @@ input[type="range"]:disabled { opacity: .35; }
 
 /* ───────────── Meldungen ───────────── */
 /* Ganz unten über „Alles löschen“/„Als Datei speichern“: Der große Knopf, „Letzte Spur weg“ und Stopp bleiben frei –
-   sonst läge etwa „Wiederherstellen“ auf dem großen Knopf, und „Neue Spur“ direkt nach „Letzte Spur weg“ holte die Spur zurück. */
+   sonst läge etwa „Wiederherstellen“ auf der Bedienleiste, und ein Tipp dort direkt nach „Letzte Spur weg“ holte die Spur zurück. */
 .toast {
   position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
   bottom: calc(4px + env(safe-area-inset-bottom, 0px));
@@ -262,6 +272,7 @@ input[type="range"]:disabled { opacity: .35; }
 .lead { margin: -4px 0 0; font-size: 17px; color: var(--ink-2); }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 .steps li { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.steps .ico, .s-steps .ico, .help-steps .ico { flex: none; margin: 0; font-size: 17px; }
 .led { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--c, var(--idle)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--idle)) 22%, transparent); }
 .led.rec { --c: var(--rec); }
 .led.play { --c: var(--play); }
@@ -469,9 +480,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ───────────── Ansicht: ein großer Knopf, der Loop als Balken, Spuren als Balken ───────────── */
+/* ───────────── Ansicht: Zeitleiste, Spuren als Balken, Bedienleiste wie bei einem Aufnahmegerät ───────────── */
 :root {
-  --tli: 12px;   /* Innenrand der Zeitleiste (Leiste und Spuren gleich): Position 0 liegt so weit vom Rand */
+  --tli: 12px;   /* Innenrand der Zeitachse (Lineal und Spuren gleich): Position 0 liegt so weit vom Rand */
+  --clip-ink: #0b0c0e;   /* Schrift auf der Titelleiste eines Clips (helle Spurfarben) */
   --l1: #30d158; --l2: #64d2ff; --l3: #bf5af2; --l4: #ffd60a;
   --l5: #ff9f0a; --l6: #ff6482; --l7: #8c88ff; --l8: #66d4cf;
 }
@@ -479,141 +491,165 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   :root {
     --l1: #12a046; --l2: #0a7fc0; --l3: #9a3fd0; --l4: #a88400;
     --l5: #d27400; --l6: #d12f55; --l7: #4b48d6; --l8: #138f87;
+    --clip-ink: #ffffff;
   }
 }
 .simple { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
-.s-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.s-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }   /* Lineal und Spuren ohne Abstand */
 .s-controls { flex: none; display: flex; flex-direction: column; gap: 10px; }
 
-/* Der Loop als Balken – läuft wie bei einem Musikspieler von links nach rechts */
-.s-bar { position: relative; flex: none; height: 64px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
-.s-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--tli) + var(--ph, 0) * (100% - 2 * var(--tli))); background: color-mix(in srgb, var(--play) 24%, transparent); }
-.s-ph { position: absolute; top: 0; bottom: 0; left: calc(var(--tli) + var(--ph, 0) * (100% - 2 * var(--tli))); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); pointer-events: none; }
-.s-bar-l, .s-bar-r { position: absolute; top: 50%; transform: translateY(-50%); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.s-bar-l { left: 16px; }
-.s-bar-r { right: 16px; color: var(--ink-2); }
-.s-bar[data-ph="0"] .s-ph { display: none; }
-.s-bar[data-st="empty"] .s-fill, .s-bar[data-st="rec"] .s-fill { display: none; }
-/* Zeitleiste: tippen oder ziehen wählt die Stelle (die Linie mit dem Griff); auch per Tastatur (role=slider) */
-.s-bar { touch-action: none; -webkit-touch-callout: none; }
-.s-bar[data-seek="1"] { cursor: pointer; }
-.s-bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* Griff oben an der Linie */
-.s-knob {
-  position: absolute; top: 5px; left: calc(var(--tli) + var(--ph, 0) * (100% - 2 * var(--tli))); width: 13px; height: 13px; margin-left: -6.5px;
-  border-radius: 50%; background: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .4); transition: transform .1s ease-out; pointer-events: none;
-}
-.s-bar.drag .s-knob { transform: scale(1.3); }
-.s-bar[data-seek="0"] .s-knob, .s-bar[data-ph="0"] .s-knob { display: none; }
-.s-bar-l, .s-bar-r { pointer-events: none; }
-.s-bar[data-st="empty"] .s-bar-r { left: 0; right: 0; padding: 0 8px; text-align: center; color: var(--ink-3); font-weight: 600; white-space: normal; line-height: 1.15; text-wrap: balance; }   /* bei Zoom lieber zwei Zeilen als abgeschnitten */
-.s-bar[data-st="rec"] { border-color: var(--rec); background: color-mix(in srgb, var(--rec) 20%, var(--panel)); animation: s-pulse 1.1s ease-in-out infinite; }
-.s-bar[data-st="rec"] .s-bar-l { color: var(--rec); }
-.s-bar[data-st="dub"] .s-fill { background: color-mix(in srgb, var(--dub) 28%, transparent); }
-.s-bar[data-st="dub"] .s-bar-l { color: var(--dub); }
-.s-bar[data-st="stop"] .s-fill { background: color-mix(in srgb, var(--play) 13%, transparent); }
-.s-bar[data-st="wait"] { border-color: var(--dub); border-style: dashed; }
-.s-bar[data-st="wait"] .s-fill { background: color-mix(in srgb, var(--dub) 14%, transparent); }
-.s-bar[data-st="wait"] .s-bar-l { color: var(--dub); animation: pulse 1.6s ease-in-out infinite; }
-@keyframes s-pulse { 50% { background: color-mix(in srgb, var(--rec) 8%, var(--panel)); } }
-
-
-/* Spuren: neueste oben – oben die Wellenform (antippen: an/aus), darunter der Lautstärke-Regler */
-.s-list { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 2px; scrollbar-width: none; }
-.s-list::-webkit-scrollbar { display: none; }   /* ein Scrollbalken machte die Spuren schmaler als die Zeitleiste: Linien lägen versetzt */
-.s-layer {
-  --lc: var(--l1);
-  position: relative; flex: none; display: flex; flex-direction: column; width: 100%;
+/* ───── Arrangement wie in einer DAW: oben das Zeitlineal, darunter die Spuren als Zeilen ─────
+   Links der Spurkopf (Name, Lautsprecher, Lautstärke, EQ), rechts der Clip mit der Wellenform – nur dort, wo
+   aufgenommen wurde. Eine Linie geht durch Lineal und Spuren. --hw: Breite der Spurköpfe; darüber die Zeitanzeige. */
+.s-view { --hw: clamp(118px, 37%, 210px); }
+.s-top {
+  position: relative; flex: none; display: grid; grid-template-columns: var(--hw) minmax(0, 1fr); height: 44px;
   border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden;
 }
-.s-tog {
-  position: relative; display: block; flex: none; width: 100%; height: 48px; padding: 0;
-  border: 0; background: transparent; color: var(--ink); text-align: left; touch-action: manipulation;
+.app[data-page="0"] .s-top { border-radius: 14px 14px 0 0; }   /* Spuren: Das Lineal sitzt direkt auf den Spuren */
+.s-time {
+  display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 8px 0 13px;
+  background: var(--panel-2); border-right: 1px solid var(--line); line-height: 1.12; white-space: nowrap;
 }
-.s-tog:disabled { cursor: default; }
-.s-vol { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px 0 2px; border-top: 1px solid var(--line); }
-.s-volv { flex: none; min-width: 50px; text-align: right; font-size: 14px; font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.s-bar-l, .s-bar-r { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.s-bar-l { font-size: 17px; font-weight: 750; letter-spacing: -.01em; }
+.s-bar-r { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.s-bar-r:empty { display: none; }
+.s-top[data-st="empty"] .s-bar-l { color: var(--ink-3); }
+.s-top[data-st="rec"] .s-time > span, .s-top[data-st="dub"] .s-time > span { color: var(--rec); }
+.s-top[data-st="wait"] .s-bar-r { color: var(--dub); animation: pulse 1.6s ease-in-out infinite; }
 
-/* Lautstärke-Regler: per Touch am Knopf ziehen; daneben wischt man die Seite oder scrollt die Liste. Maus: überall. */
-.fader { --v: .6667; position: relative; flex: 1; min-width: 0; height: 40px; touch-action: pan-x pan-y; cursor: pointer; border-radius: 10px; }
-.fader-track { position: absolute; left: 14px; right: 14px; top: 50%; height: 4px; margin-top: -2px; border-radius: 4px; background: var(--line-2); }
-.fader-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--v) * 100%); border-radius: 4px; background: var(--lc); }
-.fader-unity { position: absolute; left: 66.667%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink-3); }
-.fader-thumb {
-  position: absolute; left: calc(var(--v) * 100%); top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
-  border-radius: 50%; background: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); transition: transform .1s ease-out;
-  touch-action: pan-y;
+/* Zeitlineal: tippen oder ziehen wählt die Stelle, auch per Tastatur (role=slider) */
+.s-bar { position: relative; min-width: 0; touch-action: none; -webkit-touch-callout: none; }
+.s-bar[data-seek="1"] { cursor: pointer; }
+.s-bar:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.s-rul { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Loop an: ein Band über die ganze Länge, wie der Wiederhol-Bereich einer DAW */
+.s-cyc { display: none; position: absolute; top: 0; left: var(--tli); right: var(--tli); height: 4px; border-radius: 0 0 3px 3px; background: var(--play); }
+.s-top[data-loop="1"][data-len="1"] .s-cyc { display: block; }
+.s-msg {
+  position: absolute; inset: 0; display: none; place-items: center; padding: 0 8px; text-align: center;
+  font-size: 14px; font-weight: 650; line-height: 1.15; color: var(--ink-3); text-wrap: balance;
 }
-.fader-thumb::before { content: ""; position: absolute; inset: -13px -15px; }   /* Griff-Fläche 52 × 48 px */
-.fader.drag .fader-thumb { transform: scale(1.18); }
-.fader:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.s-top[data-len="0"] .s-msg { display: grid; }
+.s-top[data-st="rec"] .s-bar { animation: s-pulse 1.1s ease-in-out infinite; }
+.s-top[data-st="rec"] .s-msg { color: var(--rec); }
+.s-top[data-st="wait"] .s-msg { color: var(--dub); }
+@keyframes s-pulse { 0%, 100% { background: color-mix(in srgb, var(--rec) 18%, transparent); } 50% { background: color-mix(in srgb, var(--rec) 6%, transparent); } }
+/* Die Linie: im Lineal mit Griff oben, in den Spuren durchgehend; rot, solange aufgenommen wird */
+.s-ph, .s-knob, .s-grab { position: absolute; left: calc(var(--tli) + var(--ph, 0) * (100% - 2 * var(--tli))); }
+.s-ph { top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+.s-knob {
+  top: 0; width: 15px; height: 13px; margin-left: -7.5px; background: var(--ink); pointer-events: none;
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%); transform-origin: 50% 0; transition: transform .1s ease-out;
+}
+.s-bar.drag .s-knob { transform: scale(1.3); }
+.s-bar[data-ph="0"] .s-ph, .s-bar[data-ph="0"] .s-knob, .s-bar[data-seek="0"] .s-knob { display: none; }
+
+/* Spurbereich: Spur 1 oben, neue kommen unten dazu. Dahinter (Leinwand) die Spalte der Spurköpfe und das Zeitraster. */
+.s-arr {
+  position: relative; flex: 1 1 auto; min-height: 96px; display: flex; flex-direction: column;
+  border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; background: var(--panel); overflow: hidden;
+}
+.s-grid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.s-list { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; scrollbar-width: none; }
+.s-list::-webkit-scrollbar { display: none; }   /* ein Scrollbalken machte die Spuren schmaler als das Lineal: Linien lägen versetzt */
+.s-lph {
+  position: absolute; top: 0; bottom: 0; z-index: 2; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none;
+  left: calc(var(--hw) + var(--tli) + var(--ph, 0) * (100% - var(--hw) - 2 * var(--tli)));
+}
+.simple[data-ph="0"] .s-lph, .s-arr[data-n="0"] .s-lph { display: none; }
+.simple[data-rec="1"] .s-ph, .simple[data-rec="1"] .s-knob, .simple[data-rec="1"] .s-lph { background: var(--rec); }
+
+.s-layer {
+  --lc: var(--l1);
+  position: relative; flex: none; display: grid; grid-template-columns: var(--hw) minmax(0, 1fr); height: 76px;
+  border-bottom: 1px solid var(--line);
+}
+/* Spurkopf: Farbe am Rand, Name, Lautsprecher (an/aus); darunter Lautstärke und EQ */
+.s-head {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center; gap: 2px 4px; min-width: 0; padding: 4px 5px 5px 13px; background: var(--panel-2); border-right: 1px solid var(--line);
+}
+.s-head::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--lc); }
+.s-hn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
+.s-mute {
+  position: relative; display: grid; place-items: center; justify-self: end; width: 40px; height: 32px; padding: 0;
+  border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); touch-action: manipulation;
+}
+.s-mute::before { content: ""; position: absolute; inset: -4px -5px -2px; }   /* größere Tippfläche */
+.s-mute svg { width: 22px; height: 22px; }
+.s-mute:disabled { cursor: default; }
+@media (hover: hover) { .s-mute:not(:disabled):hover { background: var(--line); } }
+
+/* Lautstärke: Balken mit Prozentzahl. Touch: waagerecht ziehen (relativ, kein Sprung), senkrecht scrollt die Liste.
+   Maus: klicken oder ziehen. */
+.fader {
+  --v: .6667; position: relative; min-width: 0; height: 28px; border-radius: 8px; overflow: hidden;
+  background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--line-2); touch-action: pan-y; cursor: ew-resize;
+}
+.fader-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--v) * 100%); background: color-mix(in srgb, var(--lc) 42%, var(--panel-2)); }
+.fader-unity { position: absolute; left: 66.667%; top: 5px; bottom: 5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); opacity: .3; }
+.s-volv { position: relative; display: grid; place-items: center; height: 100%; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fader.drag { box-shadow: inset 0 0 0 2px var(--lc); }
+.fader:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .fader[aria-disabled="true"] { opacity: .35; cursor: default; }
-.s-lwave { position: absolute; inset: 0; width: 100%; height: 100%; }
-.s-chip {
-  position: absolute; top: 50%; transform: translateY(-50%);
-  display: flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 99px;
-  background: color-mix(in srgb, var(--bg) 80%, transparent); font-size: 15px; font-weight: 700; white-space: nowrap;
-  pointer-events: none;   /* nur Anzeige: Berührungen gehen an den Knopf darunter */
-}
-.s-chip.l { left: 10px; max-width: calc(100% - 132px); }
-.s-lt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.s-chip.l::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--lc); }
-.s-chip.r { right: 10px; font-size: 14px; font-weight: 650; }
-.s-chip svg { width: 18px; height: 18px; }
-.s-layer[data-st="off"] { background: var(--bg-2); }
-.s-layer[data-st="off"] .s-lwave { opacity: .3; }
-.s-layer[data-st="off"] .s-chip, .s-layer[data-st="off"] .s-volv { color: var(--ink-3); }
-.s-layer[data-st="off"] .fader-fill { background: var(--ink-3); }
-.s-layer[data-st="rec"] { border-color: var(--rec); animation: s-pulse 1.1s ease-in-out infinite; }
-.s-layer[data-st="rec"] .s-chip.r { color: var(--rec); }
-.s-layer[data-st="wait"] { border-color: var(--dub); border-style: dashed; }
-.s-layer[data-st="wait"] .s-chip.r { color: var(--dub); animation: pulse 1.6s ease-in-out infinite; }
-.s-layer .s-ph { opacity: .7; }
-.simple[data-ph="0"] .s-layer .s-ph { display: none; }
-/* Griff um die Linie in jeder Spur: waagerecht ziehen verschiebt sie, Antippen schaltet die Spur weiter aus/an */
-.s-grab { position: absolute; top: 0; bottom: 0; left: 50%; width: 32px; margin-left: -16px; touch-action: pan-y; cursor: ew-resize; pointer-events: auto; }
-.simple[data-seek="0"] .s-grab, .simple[data-run="1"] .s-grab { display: none; }   /* läuft: Linie bewegt sich, dann nur über die Leiste */
-.s-layer.drag .s-ph { opacity: 1; }
 
-.s-empty { margin: auto 0; padding: 14px 16px; display: grid; gap: 10px; border: 1px dashed var(--line-2); border-radius: 16px; font-size: 15.5px; line-height: 1.35; color: var(--ink-2); }
+/* Clip-Bereich: antippen springt an diese Stelle; angehalten lässt sich auch die Linie ziehen */
+.s-lane { position: relative; min-width: 0; touch-action: manipulation; }
+.simple[data-seek="1"] .s-lane { cursor: pointer; }
+.s-lwave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.s-ct {
+  position: absolute; top: 4px; height: 15px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11px; font-weight: 700; line-height: 15px; color: var(--clip-ink); pointer-events: none;
+}
+.s-grab { top: 0; bottom: 0; width: 32px; margin-left: -16px; touch-action: pan-y; cursor: ew-resize; }
+.simple[data-seek="0"] .s-grab, .simple[data-run="1"] .s-grab, .simple[data-ph="0"] .s-grab { display: none; }
+/* Noch ohne Wellenform: die erste Aufnahme (rot) oder wartet auf den ersten Ton (gelb gestrichelt) */
+.s-lane::after { content: ""; display: none; position: absolute; top: 4px; bottom: 4px; left: var(--tli); right: var(--tli); border-radius: 5px; pointer-events: none; }
+.s-layer[data-k="rec"][data-st="rec"] .s-lane::after { display: block; border: 1px solid var(--rec); background: color-mix(in srgb, var(--rec) 20%, transparent); animation: s-blink 1.1s ease-in-out infinite; }
+.s-layer[data-st="wait"] .s-lane::after { display: block; border: 2px dashed var(--dub); background: color-mix(in srgb, var(--dub) 10%, transparent); animation: s-blink 1.6s ease-in-out infinite; }
+@keyframes s-blink { 50% { opacity: .45; } }
+/* Spur aus: grau; der Lautsprecher-Knopf leuchtet gelb wie „Mute“ in einer DAW */
+.s-layer[data-st="off"] .s-head::before { background: var(--ink-3); }
+.s-layer[data-st="off"] .s-hn { color: var(--ink-3); }
+.s-layer[data-st="off"] .s-mute { color: var(--dub); background: color-mix(in srgb, var(--dub) 18%, transparent); }
+.s-layer[data-st="off"] .fader-fill { background: color-mix(in srgb, var(--ink-3) 28%, var(--panel-2)); }
+.s-layer[data-st="rec"] .s-mute { color: var(--rec); }
+.s-layer[data-st="wait"] .s-mute { color: var(--dub); animation: pulse 1.6s ease-in-out infinite; }
+
+.s-empty { margin: auto 12px; padding: 14px 16px; display: grid; gap: 10px; border: 1px dashed var(--line-2); border-radius: 16px; font-size: 15.5px; line-height: 1.35; color: var(--ink-2); }
 .s-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .s-steps li { display: flex; align-items: center; gap: 12px; }
 .s-empty b { color: var(--ink); }
 .s-or { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .s-or::before, .s-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.s-load { width: 100%; min-height: 44px; }
-.s-load-hint { margin: -4px 0 0; font-size: 13.5px; line-height: 1.35; color: var(--ink-2); text-align: center; }
-@media (max-height: 799px) { .s-load-hint { display: none; } }
-/* Weitere Audiodatei als Spur: unauffällig am Ende der Liste */
-.s-add {
-  flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 12px;
-  border: 1px dashed var(--line-2); border-radius: 14px; background: transparent; color: var(--ink-2);
-  font-size: 14.5px; font-weight: 650; touch-action: manipulation;
-}
-.s-add svg { width: 18px; height: 18px; flex: none; }
-.s-add:disabled { opacity: .35; cursor: default; }
-@media (hover: hover) { .s-add:not(:disabled):hover { background: var(--panel); color: var(--ink); } }
+.s-empty-hint { margin: 2px 0 0; font-size: 14px; line-height: 1.35; color: var(--ink-2); }
 
-/* Der große Knopf – sagt immer, was als Nächstes passiert */
-.s-main {
-  display: flex; align-items: center; gap: 16px; width: 100%; min-height: 108px; padding: 14px 20px;
-  border: 0; border-radius: 26px; text-align: left; touch-action: manipulation; -webkit-touch-callout: none;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, .3); transition: transform .07s ease-out;
+/* Bedienleiste wie bei einem Aufnahmegerät: Aufnehmen, Abspielen, Pause, Stopp – nur Symbole
+   (der Name steht in aria-label, mit der Maus zeigt title ihn an) */
+.tp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tp-b {
+  display: grid; place-items: center; min-width: 0; min-height: 72px; padding: 0;
+  border: 1px solid var(--line-2); border-radius: 18px; background: var(--panel-2); color: var(--ink);
+  touch-action: manipulation; -webkit-touch-callout: none;
+  transition: transform .07s ease-out, background-color .15s, color .15s;
 }
-.s-main:active { transform: scale(.98); }
-.s-main-ico { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, .24); }
-.s-main-ico svg { width: 32px; height: 32px; }
-.s-main-txt { display: grid; gap: 2px; min-width: 0; }
-.s-main b { font-size: clamp(22px, 6.6vw, 28px); line-height: 1.1; letter-spacing: -.01em; }
-.s-main small { font-size: 15.5px; line-height: 1.25; opacity: .88; }
-.s-main[data-k="idle"], .s-main[data-k="rec"] { background: var(--rec); color: #fff; }
-.s-main[data-k="add"], .s-main[data-k="dub"], .s-main[data-k="wait"] { background: var(--dub); color: #1d1405; }
-.s-main[data-k="add"] .s-main-ico, .s-main[data-k="dub"] .s-main-ico, .s-main[data-k="wait"] .s-main-ico, .s-main[data-k="play"] .s-main-ico { background: rgba(0, 0, 0, .12); }
-.s-main[data-k="wait"] .s-main-ico { animation: s-listen 1.6s ease-in-out infinite; }
-@keyframes s-listen { 50% { box-shadow: 0 0 0 10px rgba(0, 0, 0, .1); } }
-.s-main[data-k="play"] { background: var(--play); color: #06210f; }
-.s-main[data-k="rec"] .s-main-ico, .s-main[data-k="dub"] .s-main-ico { animation: s-ring 1.1s ease-in-out infinite; }
-@keyframes s-ring { 50% { box-shadow: 0 0 0 8px rgba(255, 255, 255, .25); } }
+.tp-b:not(:disabled):active { transform: scale(.97); }
+.tp-b:disabled { opacity: .35; cursor: default; }
+.tp-i { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; }
+.tp-i svg { width: 36px; height: 36px; }
+.tp-rec .tp-i { color: var(--rec); }
+.tp-play .tp-i { color: var(--play); }
+/* läuft: Abspielen grün; Aufnahme rot und pulsierend; wartet auf den ersten Ton: gelb gestrichelt */
+.tp-play[aria-pressed="true"] { background: var(--play); border-color: transparent; color: #06210f; }
+.tp-play[aria-pressed="true"] .tp-i { color: inherit; }
+.tp-rec[data-st="rec"] { background: var(--rec); border-color: transparent; color: #fff; }
+.tp-rec[data-st="rec"] .tp-i { color: inherit; animation: s-ring 1.1s ease-in-out infinite; }
+.tp-rec[data-st="wait"] { border-color: var(--dub); border-style: dashed; background: color-mix(in srgb, var(--dub) 16%, var(--panel-2)); }
+.tp-rec[data-st="wait"] .tp-i { color: var(--dub); animation: s-listen 1.6s ease-in-out infinite; }
+@keyframes s-listen { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--dub) 22%, transparent); } }
+@keyframes s-ring { 50% { box-shadow: 0 0 0 7px rgba(255, 255, 255, .28); } }
 
 .s-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .s-btn {
@@ -625,24 +661,24 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .s-btn:disabled { opacity: .35; cursor: default; }
 .s-btn:not(:disabled):active { background: var(--line); }
 .s-foot { display: flex; justify-content: space-between; gap: 12px; }
-/* Master: nur Abspielen/Stopp – Aufnehmen und Spuren entfernen gehören zu „Spuren“ */
-.app[data-page="1"] .s-main, .app[data-page="1"] #s-undo { display: none; }
-.app[data-page="1"] .s-row { grid-template-columns: minmax(0, 1fr); }
+/* Master: dieselbe Bedienleiste; Spuren entfernen und Dateien laden gehören zu „Spuren“ */
+.app[data-page="1"] .s-row { display: none; }
 .s-link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; touch-action: manipulation; }
 .s-link:disabled { opacity: .35; text-decoration: none; cursor: default; }
 
 @media (max-height: 700px) {
   .simple { gap: 8px; }
-  .s-view, .s-controls { gap: 8px; }
-  .s-bar { height: 54px; }
-  .s-tog { height: 42px; }
-  .s-vol, .fader { height: 36px; }
-  .s-main { min-height: 92px; padding: 10px 18px; }
-  .s-main-ico { width: 54px; height: 54px; }
+  .s-controls { gap: 8px; }
+  .s-top { height: 40px; }
+  .s-layer { height: 68px; }
+  .s-mute { height: 30px; }
+  .fader { height: 26px; }
+  .tp-b { min-height: 62px; }
+  .tp-i { width: 44px; height: 44px; }
+  .tp-i svg { width: 32px; height: 32px; }
   .s-btn { min-height: 52px; }
   .s-empty { padding: 12px 14px; gap: 8px; font-size: 15px; }
   .s-steps { gap: 6px; }
-  .s-knob { top: 4px; width: 11px; height: 11px; margin-left: -5.5px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .app { max-width: 1000px; }
@@ -650,11 +686,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .s-view { min-height: 0; }
   .s-controls { justify-content: center; }
   .simple { grid-column: 1 / -1; }
-  .s-bar { height: 48px; }
-  .s-tog { height: 40px; }
-  .s-vol, .fader { height: 34px; }
-  .s-main { min-height: 84px; }
-  .s-main-ico { width: 50px; height: 50px; }
+  .s-top { height: 38px; }
+  .s-layer { height: 64px; }
+  .s-mute { height: 28px; }
+  .fader { height: 25px; }
+  .tp-b { min-height: 56px; }
+  .tp-i { width: 40px; height: 40px; }
+  .tp-i svg { width: 30px; height: 30px; }
   .s-btn { min-height: 48px; }
 }
 
@@ -695,7 +733,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .pager::-webkit-scrollbar { display: none; }
 .page { flex: 0 0 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0 2px; scroll-snap-align: start; scroll-snap-stop: always; }
 .page .s-list { overscroll-behavior: auto contain; }   /* waagerechtes Wischen geht an die Seiten weiter */
-#pg-master { overflow-y: auto; overscroll-behavior-y: contain; gap: 8px; padding: 4px; }
+#pg-master { overflow-y: auto; overscroll-behavior-y: contain; gap: 8px; padding: 10px 4px 4px; }
 
 /* ───────────── Equalizer: Kurve, vier Bereiche zum Hoch- und Runterziehen, Voreinstellungen ───────────── */
 .eq { --acc: var(--ink); display: grid; gap: 8px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -754,13 +792,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
 /* EQ-Knopf in der Spur: zeigt die Kurve, sobald der EQ etwas bewirkt */
 .s-eq {
-  flex: none; display: grid; place-items: center; width: 52px; height: 30px; margin-left: 2px; padding: 0;
-  border: 1px solid var(--line-2); border-radius: 9px; background: var(--panel-2); color: var(--ink-2);
+  flex: none; display: grid; place-items: center; width: 40px; height: 28px; padding: 0;
+  border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel-2); color: var(--ink-2);
   font-size: 12.5px; font-weight: 800; letter-spacing: .03em; touch-action: manipulation;
 }
 .s-eq { position: relative; }
-.s-eq::before { content: ""; position: absolute; inset: -5px -4px; }   /* Tippfläche so hoch wie die Zeile */
-.s-eq svg { display: none; width: 42px; height: 20px; overflow: visible; }
+.s-eq::before { content: ""; position: absolute; inset: -4px -5px -5px; }   /* größere Tippfläche */
+.s-eq svg { display: none; width: 32px; height: 15px; overflow: visible; }
 .s-eq path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .s-eq.on { color: var(--lc); border-color: color-mix(in srgb, var(--lc) 55%, var(--line-2)); background: color-mix(in srgb, var(--lc) 14%, var(--panel-2)); }
 .s-eq.on svg { display: block; }
@@ -795,7 +833,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   #pg-master .eq-graph { min-height: 80px; }
 }
 @media (max-height: 600px) {
-  .s-bar { height: 46px; }
+  .s-top { height: 38px; }
   .s-btn { min-height: 48px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -804,6 +842,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   .app[data-page="1"] .meter { margin-bottom: 0; }      /* steht im Querformat in der Kopfzeile */
   /* Master: Der EQ bekommt die Breite, rechts bleibt eine schmale Spalte für Abspielen/Stopp */
   .app[data-page="1"] .simple { grid-template-columns: minmax(0, 1fr) minmax(180px, 26%); }
+  /* schmale Spalte: Bedienleiste 2 × 2 */
+  .app[data-page="1"] .tp { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .app[data-page="1"] .tp-b { min-height: 50px; }
   .app[data-page="1"] .s-foot { flex-direction: column; align-items: center; gap: 0; }
   /* Meldungen auf Master: unten in dieser Spalte (über den Links) statt mittig über den Voreinstellungen.
      Für Text und Knopf in einer Zeile ist sie zu schmal – der Knopf rückt darunter. */
@@ -849,7 +890,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   <symbol id="i-logo" viewBox="0 0 32 32"><circle class="lg-base" cx="16" cy="16" r="12" fill="none" stroke-width="3.4"/><path class="lg-arc" d="M16 4a12 12 0 1 1-11.3 8" fill="none" stroke-width="3.4" stroke-linecap="round"/><circle class="lg-dot" cx="16" cy="16" r="4.6"/></symbol>
 </svg>
 
-<div class="app" id="app" inert>
+<div class="app" id="app" data-page="0" inert>
   <header class="top">
     <div class="brand"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><svg class="wordmark" role="img" aria-label="TinyDAW"><use href="#i-brand"/></svg></div>
     <div class="top-actions">
@@ -882,24 +923,29 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
   <section class="simple" id="simple" aria-label="Loop und Spuren">
     <div class="s-view">
-    <div class="s-bar" id="s-bar" data-st="empty" data-ph="0" role="slider" tabindex="-1" aria-label="Position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="Noch keine Aufnahme" aria-disabled="true">
-      <span class="s-fill"></span><span class="s-ph"></span><span class="s-knob"></span>
-      <span class="s-bar-l" id="s-bar-l"></span><span class="s-bar-r" id="s-bar-r">Noch keine Aufnahme</span>
+    <div class="s-top" id="s-top" data-st="empty" data-len="0" data-loop="0">
+      <div class="s-time" aria-hidden="true"><span class="s-bar-l" id="s-bar-l">0,0 s</span><span class="s-bar-r" id="s-bar-r"></span></div>
+      <div class="s-bar" id="s-bar" data-ph="0" data-seek="0" role="slider" tabindex="-1" aria-label="Position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="Noch keine Aufnahme" aria-disabled="true">
+        <canvas class="s-rul" aria-hidden="true"></canvas><span class="s-cyc" aria-hidden="true"></span>
+        <span class="s-msg" id="s-msg" aria-hidden="true">Noch keine Aufnahme</span>
+        <span class="s-ph" aria-hidden="true"></span><span class="s-knob" aria-hidden="true"></span>
+      </div>
     </div>
     <div class="pager" id="pager">
       <div class="page" id="pg-layers" role="tabpanel" aria-labelledby="tab-layers">
-        <div class="s-list" id="s-list">
-          <div class="s-empty" id="s-empty">
-            <button class="btn s-load" id="s-load" type="button"><svg aria-hidden="true"><use href="#i-file"/></svg><span>Audiodatei laden</span></button>
-            <p class="s-load-hint">Einen Beat oder Song von deinem Gerät, um darüber aufzunehmen.</p>
-            <p class="s-or" aria-hidden="true">oder selbst aufnehmen</p>
-            <ol class="s-steps">
-              <li><span class="led rec" aria-hidden="true"></span><span><b>Großen Knopf tippen</b> und losspielen.</span></li>
-              <li><span class="led play" aria-hidden="true"></span><span><b>Nochmal tippen:</b> Aufnahme fertig.</span></li>
-              <li><span class="led dub" aria-hidden="true"></span><span><b>Beim Abspielen tippen:</b> neue Spur.</span></li>
-            </ol>
+        <div class="s-arr" id="s-arr" data-n="0">
+          <canvas class="s-grid" id="s-grid" aria-hidden="true"></canvas>
+          <div class="s-list" id="s-list">
+            <div class="s-empty" id="s-empty">
+              <ol class="s-steps">
+                <li><span class="ico rec" aria-hidden="true"><svg><use href="#i-rec"/></svg></span><span><b>Aufnehmen</b> tippen und losspielen.</span></li>
+                <li><span class="ico stop" aria-hidden="true"><svg><use href="#i-stop"/></svg></span><span><b>Stopp:</b> Aufnahme fertig.</span></li>
+                <li><span class="ico rec" aria-hidden="true"><svg><use href="#i-rec"/></svg></span><span><b>Nochmal Aufnehmen:</b> Es spielt ab, und du nimmst dazu auf.</span></li>
+              </ol>
+              <p class="s-empty-hint">Oder unten <b>„Audiodatei laden“</b>: einen Beat oder Song, um darüber aufzunehmen.</p>
+            </div>
           </div>
-          <button class="s-add" id="s-add" type="button" hidden><svg aria-hidden="true"><use href="#i-file"/></svg><span>Audiodatei als Spur laden</span></button>
+          <span class="s-lph" aria-hidden="true"></span>
         </div>
       </div>
       <div class="page" id="pg-master" role="tabpanel" aria-labelledby="tab-master" inert>
@@ -908,13 +954,15 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     </div>
     </div>
     <div class="s-controls">
-    <button class="s-main" id="s-main" type="button" data-k="idle">
-      <span class="s-main-ico" aria-hidden="true"><svg><use href="#i-rec"/></svg></span>
-      <span class="s-main-txt"><b id="s-main-title">Aufnehmen</b><small id="s-main-sub">Tippe und spiel los</small></span>
-    </button>
+    <div class="tp" role="group" aria-label="Aufnahme und Wiedergabe">
+      <button class="tp-b tp-rec" id="t-rec" type="button" aria-label="Aufnehmen" title="Aufnehmen (Enter)"><span class="tp-i" aria-hidden="true"><svg><use href="#i-rec"/></svg></span></button>
+      <button class="tp-b tp-play" id="t-play" type="button" aria-label="Abspielen" title="Abspielen (Leertaste)" aria-pressed="false" disabled><span class="tp-i" aria-hidden="true"><svg><use href="#i-play"/></svg></span></button>
+      <button class="tp-b" id="t-pause" type="button" aria-label="Pause" title="Pause (Leertaste)" disabled><span class="tp-i" aria-hidden="true"><svg><use href="#i-pause"/></svg></span></button>
+      <button class="tp-b" id="t-stop" type="button" aria-label="Stopp" title="Stopp" disabled><span class="tp-i" aria-hidden="true"><svg><use href="#i-stop"/></svg></span></button>
+    </div>
     <div class="s-row">
       <button class="s-btn" id="s-undo" type="button" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Letzte Spur&nbsp;weg</span></button>
-      <button class="s-btn" id="s-stop" type="button" disabled><svg aria-hidden="true"><use href="#i-stop"/></svg><span>Stopp</span></button>
+      <button class="s-btn" id="s-load" type="button"><svg aria-hidden="true"><use href="#i-file"/></svg><span>Audiodatei laden</span></button>
     </div>
     <div class="s-foot">
       <button class="s-link" id="s-clear" type="button" disabled>Alles löschen</button>
@@ -943,9 +991,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     <h1 id="intro-title"><svg class="wordmark" role="img" aria-label="TinyDAW"><use href="#i-brand"/></svg></h1>
     <p class="lead">Dein Mini-Tonstudio: aufnehmen, Spuren übereinanderlegen, zu deinen Songs singen.</p>
     <ol class="steps">
-      <li><span class="led rec" aria-hidden="true"></span><span><b>Tippen und losspielen</b> – die Aufnahme startet mit deinem ersten Ton</span></li>
-      <li><span class="led play" aria-hidden="true"></span><span><b>Nochmal tippen</b> – Aufnahme fertig</span></li>
-      <li><span class="led dub" aria-hidden="true"></span><span><b>Beim Abspielen tippen</b> – neue Spur</span></li>
+      <li><span class="ico rec" aria-hidden="true"><svg><use href="#i-rec"/></svg></span><span><b>Aufnehmen</b> tippen und losspielen</span></li>
+      <li><span class="ico stop" aria-hidden="true"><svg><use href="#i-stop"/></svg></span><span><b>Stopp</b> – Aufnahme fertig</span></li>
+      <li><span class="ico rec" aria-hidden="true"><svg><use href="#i-rec"/></svg></span><span><b>Nochmal Aufnehmen</b> – neue Spur dazu</span></li>
     </ol>
     <div class="privacy">
       <svg aria-hidden="true"><use href="#i-lock"/></svg>
@@ -1034,7 +1082,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
       <section class="group" aria-labelledby="g-rec">
         <h3 id="g-rec">Aufnahme</h3>
-        <label class="switch"><input type="checkbox" id="autostart"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Start beim ersten Ton</b><small>Jede Aufnahme, auch die erste, wartet nach dem Tippen, bis du spielst. Was aus dem Lautsprecher kommt, zählt nicht. Der Anschlag bleibt erhalten.</small></span></label>
+        <label class="switch"><input type="checkbox" id="autostart"><span class="sw" aria-hidden="true"></span><span class="sw-text"><b>Start beim ersten Ton (mit Loop)</b><small>Mit Loop wartet jede Aufnahme, auch die erste, nach dem Tippen, bis du spielst. Was aus dem Lautsprecher kommt, zählt nicht. Der Anschlag bleibt erhalten. Ohne Loop beginnt die Aufnahme immer sofort.</small></span></label>
         <p class="seg-label" id="sens-l">Empfindlichkeit</p>
         <div class="seg seg3" role="radiogroup" aria-labelledby="sens-l" aria-describedby="sens-hint">
           <label><input type="radio" name="sens" value="high"><span>Hoch</span></label>
@@ -1092,35 +1140,37 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     </header>
     <div class="sheet-body help">
       <ol class="help-steps">
-        <li><span class="led rec" aria-hidden="true"></span><p><b>Antippen und losspielen:</b> Die Aufnahme startet mit deinem ersten Ton.</p></li>
-        <li><span class="led play" aria-hidden="true"></span><p><b>Nochmal antippen:</b> Die Aufnahme ist fertig. Mit Loop läuft sie sofort endlos weiter.</p></li>
-        <li><span class="led dub" aria-hidden="true"></span><p><b>Beim Abspielen antippen und losspielen:</b> Eine neue Spur kommt dazu.</p></li>
+        <li><span class="ico rec" aria-hidden="true"><svg><use href="#i-rec"/></svg></span><p><b>Aufnehmen tippen und losspielen.</b> Ohne Loop beginnt die Aufnahme sofort, mit Loop mit deinem ersten Ton.</p></li>
+        <li><span class="ico stop" aria-hidden="true"><svg><use href="#i-stop"/></svg></span><p><b>Stopp:</b> Die Aufnahme ist fertig. Mit Loop geht auch nochmal <span class="ico rec"><svg aria-hidden="true"><use href="#i-rec"/></svg><span class="vh">Aufnehmen</span></span>: Dann läuft sie sofort endlos weiter.</p></li>
+        <li><span class="ico rec" aria-hidden="true"><svg><use href="#i-rec"/></svg></span><p><b>Wieder Aufnehmen und losspielen:</b> Es spielt ab, und unten kommt eine neue Spur dazu.</p></li>
       </ol>
       <h3>Bedienung</h3>
       <dl class="legend">
-        <div><dt><svg aria-hidden="true"><use href="#i-plus"/></svg></dt><dd>Der große Knopf sagt immer, was als Nächstes passiert: aufnehmen, fertig, abspielen, neue Spur.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-rec"/></svg></dt><dd><b>Aufnehmen</b> startet eine Aufnahme. Gibt es schon Spuren, spielt es dabei ab der Linie ab, und du nimmst eine neue Spur dazu auf. Nochmal <span class="ico rec"><svg aria-hidden="true"><use href="#i-rec"/></svg><span class="vh">Aufnehmen</span></span>, <span class="ico pause"><svg aria-hidden="true"><use href="#i-pause"/></svg><span class="vh">Pause</span></span> oder <span class="ico stop"><svg aria-hidden="true"><use href="#i-stop"/></svg><span class="vh">Stopp</span></span> beendet die Aufnahme.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-play"/></svg></dt><dd><b>Abspielen</b> spielt ab der Linie ab.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-pause"/></svg></dt><dd><b>Pause</b> hält an, die Linie bleibt stehen. <span class="ico play"><svg aria-hidden="true"><use href="#i-play"/></svg><span class="vh">Abspielen</span></span> macht dort weiter.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-stop"/></svg></dt><dd><b>Stopp</b> hält an und setzt die Linie an den Anfang.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-loop"/></svg></dt><dd><b>Loop</b> oben rechts: An wiederholt sich alles endlos. Aus läuft es einmal bis zum Ende, hält dort an und springt zurück an den Anfang.</dd></div>
-        <div><dt><span class="lg-ph" aria-hidden="true"></span></dt><dd>Die <b>Linie</b> zeigt, wo du gerade bist. Tippe oder zieh in der Leiste über den Spuren, um eine Stelle zu wählen. Angehalten kannst du auch die Linie in einer Spur zur Seite ziehen.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-pause"/></svg></dt><dd><b>Pause</b> (ohne Loop) hält an, die Linie bleibt stehen, der große Knopf spielt dort weiter. Mit Loop heißt der Knopf <b>Stopp</b>: Danach geht es wie bei einem Looper von vorne los. Angehalten bringt dich <b>Zum Anfang</b> zurück an den Anfang.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-file"/></svg></dt><dd><b>Audiodatei laden:</b> Öffnet einen Beat oder Song von deinem Gerät, etwa MP3, WAV oder M4A. Ohne Spuren wird er zur ersten Spur, mit Spuren kommt er als neue Spur dazu, ab dem Anfang. Die Datei verlässt dein Gerät nicht. Songs aus Streaming-Apps lassen sich nicht laden, nur Dateien.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg></dt><dd>Jede Spur ist ein eigener Balken. Antippen schaltet sie aus und wieder an.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-eq"/></svg></dt><dd>„EQ“ in einer Spur öffnet ihren Equalizer. Oben wechselst du zwischen „Spuren“ und „Master“, dem EQ für alle Spuren.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Der Regler unter jeder Spur stellt ihre Lautstärke ein, jederzeit, auch während der Wiedergabe (0 bis 150 %, bei 100 % rastet er ein). Zum Verstellen den Knopf waagerecht ziehen.</dd></div>
-        <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>„Letzte Spur weg“ entfernt die oberste Spur. Über die Meldung unten holst du sie zurück.</dd></div>
+        <div><dt><span class="lg-ph" aria-hidden="true"></span></dt><dd>Die <b>Linie</b> zeigt, wo du gerade bist. Tippe ins Zeitlineal über den Spuren oder direkt in eine Spur, um dorthin zu springen. Im Lineal kannst du auch ziehen; angehalten lässt sich die Linie auch in den Spuren zur Seite ziehen. Links neben dem Lineal steht die Zeit.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-file"/></svg></dt><dd><b>Audiodatei laden</b> (unten neben „Letzte Spur weg“): Öffnet einen Beat oder Song von deinem Gerät, etwa MP3, WAV oder M4A. Ohne Spuren wird er zur ersten Spur, mit Spuren kommt er als neue Spur dazu, ab dem Anfang. Die Datei verlässt dein Gerät nicht. Songs aus Streaming-Apps lassen sich nicht laden, nur Dateien.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-layers"/></svg></dt><dd>Jede <b>Spur</b> ist eine Zeile: rechts ihre Aufnahme als farbiger Clip mit Wellenform, links ihr Kopf mit Name, Lautsprecher, Lautstärke und EQ. Spur 1 steht oben, neue kommen unten dazu.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-eq"/></svg></dt><dd>„EQ“ im Kopf einer Spur öffnet ihren Equalizer. Oben wechselst du zwischen „Spuren“ und „Master“, dem EQ für alle Spuren.</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-speaker"/></svg></dt><dd>Der <b>Lautsprecher</b> im Kopf einer Spur schaltet sie aus und wieder an (aus: gelb). Darunter stellt der Balken mit der Prozentzahl ihre <b>Lautstärke</b> ein, jederzeit, auch während der Wiedergabe: waagerecht ziehen (0 bis 150 %, bei 100 % rastet er ein).</dd></div>
+        <div><dt><svg aria-hidden="true"><use href="#i-undo"/></svg></dt><dd>„Letzte Spur weg“ entfernt die neueste, unterste Spur. Über die Meldung unten holst du sie zurück.</dd></div>
         <div><dt><svg aria-hidden="true"><use href="#i-download"/></svg></dt><dd>„Als Datei speichern“ speichert den Mix als WAV-Datei auf deinem Gerät, mit den eingestellten Lautstärken und EQs. Ohne Loop von Anfang bis Ende, mit Loop als nahtlose Runde.</dd></div>
       </dl>
-      <p class="hint">Fußpedal: Viele Bluetooth-Notenblätterer senden Pfeil- oder Bildtasten. Rechts bzw. unten löst den großen Knopf aus, links bzw. oben entfernt die letzte Spur. Das Pedal wirkt auch unter Master.</p>
+      <p class="hint">Fußpedal: Viele Bluetooth-Notenblätterer senden Pfeil- oder Bildtasten. Rechts bzw. unten wirkt wie <span class="ico rec"><svg aria-hidden="true"><use href="#i-rec"/></svg><span class="vh">Aufnehmen</span></span> (nochmal: fertig), links bzw. oben entfernt die letzte Spur. Das Pedal wirkt auch unter Master.</p>
       <h3>Spuren und Länge</h3>
       <ul class="plain">
         <li>Die erste Aufnahme oder Audiodatei legt die Länge fest, höchstens 3 Minuten. Ist eine Datei länger, werden die ersten 3 Minuten übernommen.</li>
-        <li>Jede Aufnahme wartet nach dem Tippen auf deinen ersten Ton, auch die erste. Das Geräusch des Tippens und der Lautsprecher zählen nicht. Wie leise ein Ton sein darf, stellst du unter Einstellungen › Aufnahme › Empfindlichkeit ein.</li>
+        <li>Ohne Loop beginnt jede Aufnahme sofort beim Tippen auf <span class="ico rec"><svg aria-hidden="true"><use href="#i-rec"/></svg><span class="vh">Aufnehmen</span></span>. Mit Loop wartet sie auf deinen ersten Ton, auch die erste; das Geräusch des Tippens und der Lautsprecher zählen nicht. Abschalten und wie leise ein Ton sein darf: Einstellungen › Aufnahme.</li>
         <li>Ohne Loop endet eine neue Spur spätestens am Ende. Mit Loop ist sie höchstens eine Runde lang.</li>
         <li>Mit Loop wählst du in den Einstellungen unter Aufnahme, was am Ende der Runde passiert: <b>Aufnahme stoppen</b>, oder <b>Neu aufnehmen</b>: Spielst du weiter, ersetzt jede neue Runde die vorige, bis du tippst.</li>
         <li>Während einer Aufnahme lassen sich Loop und Linie nicht verändern.</li>
       </ul>
       <h3>Equalizer (EQ)</h3>
       <ul class="plain">
-        <li>Jede Spur hat einen eigenen EQ: Tippe in der Spur auf <b>EQ</b>. Oben unter der Kopfzeile wechselst du zwischen <b>Spuren</b> und <b>Master</b> (oder wisch zur Seite). Der EQ unter Master wirkt auf alle Spuren zusammen. Dort startest du die Wiedergabe mit <b>Abspielen</b> und hältst sie mit <b>Pause</b> an; neue Spuren nimmst du unter Spuren auf oder mit dem Fußpedal.</li>
+        <li>Jede Spur hat einen eigenen EQ: Tippe im Kopf der Spur auf <b>EQ</b>. Oben unter der Kopfzeile wechselst du zwischen <b>Spuren</b> und <b>Master</b> (oder wisch zur Seite). Der EQ unter Master wirkt auf alle Spuren zusammen. Die Tasten <span class="ico rec"><svg aria-hidden="true"><use href="#i-rec"/></svg><span class="vh">Aufnehmen</span></span> <span class="ico play"><svg aria-hidden="true"><use href="#i-play"/></svg><span class="vh">Abspielen</span></span> <span class="ico pause"><svg aria-hidden="true"><use href="#i-pause"/></svg><span class="vh">Pause</span></span> <span class="ico stop"><svg aria-hidden="true"><use href="#i-stop"/></svg><span class="vh">Stopp</span></span> gibt es dort genauso.</li>
         <li>Vier Bereiche von 20 Hz bis 20 kHz: <b>Bass</b>, <b>Wärme</b>, <b>Mitten</b>, <b>Höhen</b>. Zieh einen Bereich nach oben für mehr, nach unten für weniger. Doppeltipp setzt ihn zurück.</li>
         <li>Schnell zum Ziel mit den Voreinstellungen, etwa <b>Klarer</b> oder <b>Wärmer</b>. Tipp: <b>Weniger Bass</b> bei Spuren ohne Bass hält den Mix sauber, wenn viele Spuren übereinanderliegen.</li>
         <li>Die Aufnahmen selbst bleiben unverändert. Der EQ wirkt beim Abspielen und beim Speichern als Datei. Mit dem Schalter oben vergleichst du mit und ohne EQ.</li>
@@ -1140,7 +1190,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <p class="hint">iPhone: in Safari auf Teilen und dann „Zum Home-Bildschirm“. Android: im Chrome-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“. Danach startet TinyDAW wie eine App und funktioniert auch offline.</p>
       <button class="btn install-help" id="btn-install-help" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg><span>Als App installieren</span></button>
       <h3>Tastatur</h3>
-      <p class="hint"><kbd>Leertaste</kbd> großer Knopf · <kbd>←</kbd> letzte Spur weg · <kbd>Pos1</kbd> zum Anfang. In der Leiste: <kbd>←</kbd> <kbd>→</kbd> eine Sekunde zurück und vor (mit <kbd>⇧</kbd> fünf). Auf einem Lautstärke-Regler: <kbd>←</kbd> <kbd>→</kbd> leiser und lauter.</p>
+      <p class="hint"><kbd>Leertaste</kbd> Abspielen/Pause · <kbd>Enter</kbd> Aufnehmen · <kbd>←</kbd> letzte Spur weg · <kbd>Pos1</kbd> zum Anfang. In der Leiste: <kbd>←</kbd> <kbd>→</kbd> eine Sekunde zurück und vor (mit <kbd>⇧</kbd> fünf). Auf einem Lautstärke-Regler: <kbd>←</kbd> <kbd>→</kbd> leiser und lauter.</p>
     </div>
   </div>
 </dialog>
@@ -1209,15 +1259,16 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
  * Loop an/aus, Position
  *   Mit Loop wiederholt sich die Aufnahme endlos (wie bisher). Ohne Loop läuft die Wiedergabe von der
  *   Position bis zum Ende (kurz ausgeblendet, danach Stille), hält dort an und springt auf den Anfang;
- *   eine neue Schicht endet spätestens am Ende. Pause merkt sich die Position (pos). Sprünge während der
- *   Wiedergabe blenden kurz aus, setzen den Ursprung neu und blenden wieder ein (kein Knacken).
+ *   eine neue Schicht endet spätestens am Ende. Pause merkt sich die Position (pos), Stopp setzt sie auf den
+ *   Anfang. „Aufnehmen“ im Stand startet die Wiedergabe mit. Sprünge während der Wiedergabe blenden kurz aus,
+ *   setzen den Ursprung neu und blenden wieder ein (kein Knacken).
  *
  * Audiodatei laden
  *   Eine im Hauptthread dekodierte Datei (mono, Abtastrate des AudioContext) wird als Schicht übernommen:
  *   ohne Inhalt als erste Schicht (legt die Länge fest), sonst als weitere Schicht gleicher Länge.
  *
  * Start beim ersten Ton
- *   Ein Overdub wartet nach dem Tippen auf neuen Klang. Die Klangerkennung (Detect) vergleicht
+ *   Mit Loop wartet eine Aufnahme nach dem Tippen auf neuen Klang (ohne Loop beginnt sie sofort beim Tippen). Die Klangerkennung (Detect) vergleicht
  *   Eingang und Wiedergabe zeitgleich und unterscheidet so eigenes Spiel vom Lautsprecher-Echo.
  *
  * Echtzeit-Regel
@@ -1781,7 +1832,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       this.ohist = new Float32Array(H);             // was tatsächlich ausgegeben wurde (nach dem Limiter)
       this.echoOn = true;                           // Wiedergabe aus neuen Schichten herausrechnen
       this.dubEnd = 'stop';                         // Rundenende: 'stop' beendet, 'replace' nimmt neu auf
-      this.autoStart = true;                        // Aufnahmen starten beim ersten Ton
+      this.autoStart = true;                        // Aufnahmen starten beim ersten Ton (nur mit Loop; ohne Loop sofort)
       this.setSens('normal');                       // Empfindlichkeit der Klangerkennung
       this.det = new Detect(sr);                    // Klangerkennung
       this.dx = 0;                                  // nächste Zeitachsen-Position für die Klangerkennung
@@ -1855,12 +1906,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (!m || typeof m !== 'object') return;
       const ti = m.t | 0;
       switch (m.type) {
-        case 'tap': this.tap(ti, m.x); break;
+        case 'tap': this.tap(ti, m.x, !!m.rec); break;   // rec: „Aufnehmen“ – im Stand spielt es dabei ab
         case 'play':
           for (const t of this.tracks) t.endAt = null;
           if (this.L > 0 && !this.playing) { this.startTransport(m.pos != null ? m.pos : this.pos); this.emitState(); }
           break;
-        case 'stop': this.pause(this.clampX(m.x)); break;  // Pause: Position bleibt (laufende Aufnahme endet)
+        case 'pause': this.pause(this.clampX(m.x)); break; // Pause: Position bleibt (laufende Aufnahme endet)
+        case 'stop': this.stop(this.clampX(m.x)); break;   // Stopp: wie Pause, dann zurück an den Anfang
         case 'seek': this.seek(m.pos, m.id); break;
         case 'import': this.importBuf(m); break;
         case 'lmute': {
@@ -1947,8 +1999,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       return x;
     }
 
-    /** Ein Tipp auf den großen Knopf: Bedeutung hängt vom aktuellen Zustand ab. */
-    tap(ti, x) {
+    /** „Aufnehmen“ (Taste oder Fußpedal): beginnt bzw. beendet eine Aufnahme; rec: im Stand spielt es dabei ab. */
+    tap(ti, x, rec) {
       const t = this.tracks[ti];
       if (!t) return;
       x = this.clampX(x);
@@ -1965,8 +2017,12 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       }
       t.endAt = null;
       if (!t.layers.length) this.startRec(t, x);
-      else if (!this.playing) this.startTransport(this.pos);
-      else if (this.seekTo !== null) {
+      else if (!this.playing) {
+        this.startTransport(this.pos);
+        // „Aufnehmen“ im Stand: Die Wiedergabe startet ab der Linie, und eine neue Schicht nimmt ab dort auf (läuft noch
+        // eine Ausblende, erst nach dem Sprung – process)
+        if (rec) { if (this.seekTo !== null) this.tapQ = { ti, x: this.f }; else this.startDub(t, this.f); }
+      } else if (this.seekTo !== null) {
         // Sprung läuft noch (Ausblende): Die neue Schicht braucht den neuen Ursprung – nach dem Sprung beginnen (process)
         this.tapQ = { ti, x };
       } else this.startDub(t, x);
@@ -2014,18 +2070,27 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     }
 
     /**
-     * Anhalten (Taste „Pause“/„Stopp“): Eine offene Aufnahme endet genau hier. Ohne Loop bleibt die Position für
-     * „Abspielen“ (Pause); mit Loop beginnt es danach wie bei einem Looper wieder von vorne (Stopp).
+     * Pause: Eine offene Aufnahme endet genau hier, die Position bleibt für „Abspielen“ – mit und ohne Loop.
+     * Nach der ersten Aufnahme steht sie am Anfang.
      */
     pause(x) {
       for (const t of this.tracks) t.endAt = null;
       const op = this.open, first = !!(op && op.first);
       if (op) this.close(op, x, true);
-      if (first || (this.loop && this.playing)) this.pos = 0;      // erste Aufnahme bzw. Loop: wieder von vorne
+      if (first) this.pos = 0;                                     // erste Aufnahme: Wiedergabe beginnt am Anfang
       else if (this.seekTo !== null) this.pos = this.seekTo;       // Sprung noch nicht vollzogen: dort weiter
       else if (this.playing) this.pos = this.posAt(x);
       this.seekTo = null; this.tapQ = null;
       this.playing = false;
+      this.emitState();
+    }
+
+    /** Stopp: wie Pause (eine offene Aufnahme endet genau hier), danach steht die Position wieder am Anfang. */
+    stop(x) {
+      for (const t of this.tracks) t.endAt = null;
+      if (this.open) this.close(this.open, x, true);
+      this.seekTo = null; this.tapQ = null;
+      this.playing = false; this.pos = 0;
       this.emitState();
     }
 
@@ -2175,7 +2240,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     startRec(t, x) {
       const op = this.newOp('rec', t, x);
       op.first = true;
-      if (this.autoStart) this.arm(op, x); else this.begin(op, x);
+      if (this.autoStart && this.loop) this.arm(op, x); else this.begin(op, x);   // ohne Loop: sofort ab dem Tippen
       this.ops.push(op); this.open = op;
     }
 
@@ -2189,7 +2254,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const op = this.newOp('dub', t, x);
       op.buf = ly.buf; op.layer = ly; op.mode = this.loop ? this.dubEnd : 'stop';   // „Neu aufnehmen“ nur mit Loop
       if (this.echoOn) op.ref = new Float32Array(t.len);
-      if (this.autoStart) this.arm(op, x); else this.begin(op, x);
+      if (this.autoStart && this.loop) this.arm(op, x); else this.begin(op, x);   // ohne Loop: sofort ab dem Tippen
       this.ops.push(op); this.open = op;
     }
 
@@ -4197,7 +4262,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.7e1cfcc';
+  const VERSION = '1.0.b018ebd';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -4613,47 +4678,63 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     return true;
   }
 
-  /** Der große Knopf: aufnehmen, Loop schließen, neue Spur, Spur fertig, abspielen. */
-  function mainTap(ts) {
+  // ───────────── Bedienleiste: Aufnehmen, Abspielen, Pause, Stopp ─────────────
+  // Wie bei einem Aufnahmegerät. „Aufnehmen“ beginnt eine Aufnahme; gibt es schon Spuren, spielt es dabei ab der Linie
+  // ab. Nochmal „Aufnehmen“, „Pause“ oder „Stopp“ beendet sie. Pause behält die Stelle, Stopp geht an den Anfang.
+  // Ohne Loop beginnt jede Aufnahme sofort beim Tippen; mit Loop (falls eingestellt) erst mit dem ersten Ton.
+  // Alle Tasten lösen beim Berühren aus (onPress): Für Aufnahmen zählt der genaue Moment.
+
+  /** ● Aufnehmen – auch Fußpedal (rechts/unten) und Enter. */
+  function recPress(ts) {
     if (!audioReady()) return;
     const x = timelineAt(ts);
-    const t = ST.tracks[0];
-    const records = !ST.open && (!t.len || ST.playing);
-    if (records && !E.micOn) {
+    if (!ST.open && !E.micOn) {                                // eine Aufnahme begänne, aber das Mikrofon ist aus
       showToast('Mikrofon wird eingeschaltet …');
-      reopenMic().then((ok) => { if (ok) showToast('Mikrofon bereit. Tippe erneut, um aufzunehmen.'); });
+      reopenMic().then((ok) => { if (ok) showToast('Mikrofon bereit. Tippe erneut auf [rec].'); });
       return;
     }
-    post({ type: 'tap', t: 0, x });
+    post({ type: 'tap', t: 0, x, rec: true });
   }
 
-  /**
-   * Der kleine Knopf neben „Letzte Spur weg“: läuft etwas, hält er an (Pause; eine Aufnahme endet dabei). Angehalten
-   * bringt er die Linie zum Anfang – unter Master (ohne großen Knopf) spielt er stattdessen ab.
-   */
-  function transportPress(ts) {
-    if (!audioReady()) return;
-    // Hat der eigene Tipp die Bedeutung gerade geändert (Pause → Zum Anfang), zählt ein zweiter Tipp gleich danach nicht:
-    // Sonst ginge die eben gemerkte Stelle durch einen Doppeltipp verloren
-    const now = performance.now(), pr = SV.press;
-    if (now - pr.t < 600 && pr.k === 'pause' && SV.tk === 'start') return;   // nur dieser Wechsel; Abspielen/Stopp bleibt sofort
-    SV.press = { t: now, k: SV.tk };
-    if (ST.playing || ST.open) post({ type: 'stop', x: timelineAt(ts) });
-    else if (ST.L) { if ($('#app').dataset.page === '1') post({ type: 'play' }); else seekUi(0); }
+  /** ▶ Abspielen: ab der Linie (läuft es schon oder wird aufgenommen, passiert nichts). */
+  function playPress() {
+    if (!audioReady() || !ST.L || ST.playing || ST.open) return;
+    post({ type: 'play' });
   }
 
-  /**
-   * Was der kleine Knopf gerade tut. Während einer Aufnahme und mit Loop: „Stopp“ (die Aufnahme endet; mit Loop geht
-   * es danach wie bei einem Looper von vorne los). Ohne Loop: „Pause“ (die Stelle bleibt). Angehalten: „Zum Anfang“,
-   * unter Master (ohne großen Knopf) „Abspielen“.
-   */
-  function transportState() {
-    const o = ST.open, master = $('#app').dataset.page === '1';
-    if (o || (ST.playing && ST.loop)) return { k: 'stop', ico: 'i-stop', label: 'Stopp', on: true };
-    if (ST.playing) return { k: 'pause', ico: 'i-pause', label: 'Pause', on: true };
-    if (master) return { k: 'play', ico: 'i-play', label: 'Abspielen', on: ST.L > 0 };
-    if (!ST.L) return { k: 'stop', ico: 'i-stop', label: 'Stopp', on: false };
-    return { k: 'start', ico: 'i-start', label: 'Zum Anfang', on: pausedPos() > 0 };
+  /** ❚❚ Pause: hält an, die Stelle bleibt; eine laufende Aufnahme endet hier. */
+  function pausePress(ts) {
+    if (!audioReady() || !(ST.playing || ST.open)) return;
+    post({ type: 'pause', x: timelineAt(ts) });
+  }
+
+  /** ■ Stopp: hält an und geht an den Anfang; eine laufende Aufnahme endet hier. */
+  function stopPress(ts) {
+    if (!audioReady() || !(ST.playing || ST.open || (ST.L && pausedPos() > 0))) return;
+    TL.show = null;                                            // eine noch nicht bestätigte Stelle gilt nicht mehr
+    post({ type: 'stop', x: timelineAt(ts) });
+  }
+
+  /** Leertaste: Abspielen oder Pause. */
+  function playPause(ts) {
+    if (ST.playing || ST.open) pausePress(ts); else playPress();
+  }
+
+  /** Tasten der Bedienleiste: verfügbar, läuft, nimmt auf, wartet auf den ersten Ton. */
+  function renderTransport() {
+    const o = ST.open, L = ST.L, rec = $('#t-rec'), play = $('#t-play');
+    const st = o ? (o.arm ? 'wait' : 'rec') : '';
+    if (rec.dataset.st !== st) rec.dataset.st = st;
+    const rl = !o ? (L ? 'Aufnehmen: spielt ab der Linie ab und nimmt eine neue Spur dazu auf' : 'Aufnehmen')
+      : o.arm ? 'Aufnehmen: wartet auf deinen ersten Ton, tippen bricht ab' : 'Aufnehmen: läuft, tippen beendet die Aufnahme';
+    if (rec.getAttribute('aria-label') !== rl) rec.setAttribute('aria-label', rl);
+    const rt = !o ? 'Aufnehmen (Enter)' : o.arm ? 'Warten abbrechen (Enter)' : 'Aufnahme beenden (Enter)';   // Maus: Name als Tooltip
+    if (rec.title !== rt) rec.title = rt;
+    rec.setAttribute('aria-pressed', String(!!o));
+    play.disabled = !L || !!o;
+    play.setAttribute('aria-pressed', String(!!ST.playing));
+    $('#t-pause').disabled = !(ST.playing || o);
+    $('#t-stop').disabled = !(ST.playing || o || (L && pausedPos() > 0));
   }
 
   /** Füllstand eines Schiebereglers in den Einstellungen. */
@@ -4671,7 +4752,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     else if (!armed && waitSince) { waitSince = 0; clearTimeout(waitTimer); }
   }
   const waitLong = () => waitSince > 0 && performance.now() - waitSince > 8000;
-  const WAIT_LONG = 'Kein Ton erkannt. Spiel lauter oder schalte „Start beim ersten Ton“ aus (Einstellungen).';
+  const WAIT_LONG = 'Kein Ton erkannt. Spiel lauter, oder schalte „Start beim ersten Ton“ aus (Einstellungen).';
 
   function render() {
     trackWait();
@@ -4683,32 +4764,31 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
   function coachText() {
     if (PG.i === 1) return masterCoach();
-    if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf den großen Knopf, um es wieder einzuschalten.';
+    if (E.ready && !E.micOn && !E.calibrating) return 'Mikrofon pausiert. Tippe auf [rec], um es wieder einzuschalten.';
     const o = ST.open;
-    if (o && o.arm) return waitLong() ? WAIT_LONG : 'Spiel los: Die Aufnahme startet mit deinem ersten Ton. Antippen bricht ab.';
-    if (o && o.k === 'rec') return ST.loop ? 'Aufnahme läuft. Spiel deine Phrase und tippe am Ende auf den großen Knopf.' : 'Aufnahme läuft. Tippe auf den großen Knopf, wenn du fertig bist.';
+    if (o && o.arm) return waitLong() ? WAIT_LONG : 'Spiel los: Die Aufnahme startet mit deinem ersten Ton. [rec] bricht ab.';
+    if (o && o.k === 'rec') return ST.loop ? 'Aufnahme läuft. Am Ende deiner Phrase nochmal [rec]: Der Loop läuft.' : 'Aufnahme läuft. Fertig? [stop], [pause] oder nochmal [rec].';
     if (o && o.k === 'dub') {
-      if (o.lin) return 'Neue Spur läuft. Tippe, wenn du fertig bist – am Ende stoppt sie selbst.';
-      return o.mode === 'replace' ? 'Jede Runde ersetzt die vorige. Tippe auf den großen Knopf, sobald eine Runde gepasst hat.' : 'Neue Spur wird aufgenommen. Sie endet nach einer Runde von selbst.';
+      if (o.lin) return 'Neue Spur läuft. Fertig? [rec], [pause] oder [stop]. Am Ende stoppt sie selbst.';
+      return o.mode === 'replace' ? 'Jede Runde ersetzt die vorige. Tippe auf [rec], sobald eine Runde gepasst hat.' : 'Neue Spur wird aufgenommen. Sie endet nach einer Runde von selbst.';
     }
-    if (!ST.L) return S.autoStart ? 'Tippe auf den großen Knopf und spiel los. Die Aufnahme startet mit deinem ersten Ton.' : 'Tippe auf den großen Knopf und spiel los.';
+    if (!ST.L) return S.autoStart && S.loop ? 'Tippe auf [rec] und spiel los. Die Aufnahme startet mit deinem ersten Ton.' : 'Tippe auf [rec] und spiel los.';
     const n = (ST.tracks[0].layers || []).length;
     if (!ST.playing) {
-      if (pausedPos() > 0) return 'Angehalten. Tippe in die Leiste darunter, um eine andere Stelle zu wählen.';
-      return n === 1 ? 'Tippe auf „Abspielen“. Beim Abspielen nimmt dich „Neue Spur“ dazu auf.' : 'Tippe auf „Abspielen“. Eine andere Stelle wählst du in der Leiste darunter.';
+      if (pausedPos() > 0) return 'Pausiert. [play] macht hier weiter, [stop] geht an den Anfang.';
+      return n === 1 ? '[play] zum Anhören. [rec] spielt ab und nimmt dich dazu auf.' : '[play] zum Anhören. Tipp ins Lineal oder in eine Spur, um eine Stelle zu wählen.';
     }
-    if (n === 1) return (ST.loop ? 'Dein Loop läuft.' : 'Wiedergabe läuft.') + ' Tippe auf „Neue Spur“ und spiel dazu.';
-    return ST.loop ? 'Dein Loop läuft. Spur antippen: aus/an. Regler darunter: Lautstärke.' : 'Wiedergabe läuft. Spur antippen: aus/an. Regler darunter: Lautstärke.';
+    if (n === 1) return (ST.loop ? 'Dein Loop läuft.' : 'Wiedergabe läuft.') + ' [rec] nimmt dich dazu auf.';
+    return (ST.loop ? 'Dein Loop läuft.' : 'Wiedergabe läuft.') + ' Links je Spur: Lautsprecher aus/an, darunter die Lautstärke.';
   }
 
-  /** Hinweis auf der Master-Seite: Dort gibt es den EQ und Abspielen/Pause, aber keinen großen Knopf. */
+  /** Hinweis auf der Master-Seite: dieselbe Bedienleiste, aber der EQ statt der Spuren. */
   function masterCoach() {
-    const o = ST.open, b = '„' + transportState().label + '“';
-    const halt = ST.playing ? ' und hält die Wiedergabe an.' : '.';
-    if (o && o.arm) return waitLong() ? WAIT_LONG : 'Die Aufnahme startet mit deinem ersten Ton. ' + b + ' bricht ab' + halt;
-    if (o && (o.k === 'rec' || o.mode === 'replace')) return 'Aufnahme läuft. ' + b + ' beendet sie' + halt;
+    const o = ST.open;
+    if (o && o.arm) return waitLong() ? WAIT_LONG : 'Die Aufnahme startet mit deinem ersten Ton. [rec] bricht ab.';
+    if (o && (o.k === 'rec' || o.mode === 'replace')) return 'Aufnahme läuft. [rec], [pause] oder [stop] beendet sie.';
     if (o) return o.lin ? 'Neue Spur wird aufgenommen. Spätestens am Ende hört sie von selbst auf.' : 'Neue Spur wird aufgenommen. Sie endet nach einer Runde von selbst.';
-    if (!ST.L) return 'Zum Aufnehmen oben auf „Spuren“ tippen.';
+    if (!ST.L) return 'Noch keine Aufnahme. Tippe auf [rec] und spiel los.';
     return 'Master: Dieser EQ wirkt auf alle Spuren zusammen. Zieh einen Bereich hoch oder runter.';
   }
 
@@ -4719,7 +4799,21 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const c = $('#coach');
     c.hidden = nudge;
     const txt = coachText();
-    if (c.textContent !== txt) c.textContent = txt;
+    if (SV.coach !== txt) { SV.coach = txt; setRich(c, txt); }
+  }
+
+  // Symbole der Bedienleiste im Text: [rec] [play] [pause] [stop] → kleines Tasten-Symbol, Screenreader lesen den Namen
+  const ICO_NAME = { rec: 'Aufnehmen', play: 'Abspielen', pause: 'Pause', stop: 'Stopp' };
+  function setRich(el, txt) {
+    const parts = String(txt).split(/\[(rec|play|pause|stop)\]/);
+    el.textContent = '';
+    parts.forEach((p, i) => {
+      if (i % 2 === 0) { if (p) el.append(p); return; }
+      const ic = document.createElement('span');
+      ic.className = 'ico ' + p;
+      ic.innerHTML = '<svg aria-hidden="true"><use href="#i-' + p + '"/></svg><span class="vh">' + ICO_NAME[p] + '</span>';
+      el.append(ic);
+    });
   }
 
   // Wellenform-Daten je Spur (ID → Spitzenwerte) und ihre Versionen
@@ -4735,39 +4829,25 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     for (const id of PK.keys()) if (!live.has(id)) { PK.delete(id); PV.delete(id); }
   }
 
-  // ───────────── Ansicht: ein großer Knopf, der Loop als Balken, Spuren als Balken ─────────────
-  const SV = { rows: new Map(), mainKey: '', bar: { st: '', l: '', r: '', ph: '' }, ph: '', seek: '', run: '', rowPh: '', tk: '', press: { t: 0, k: '' } };
+  // ───────────── Ansicht: Zeitlineal, Spuren als Zeilen (wie in einer DAW), Bedienleiste ─────────────
+  const SV = { rows: new Map(), bar: { st: '', l: '', r: '', m: '', len: '', loop: '', ph: '' }, ph: '', seek: '', run: '', rec: '', coach: null, imp: null, rul: '', grid: '', L: -1 };
   const layerColor = (k) => 'var(--l' + ((k % 8) + 1) + ')';
 
-  /** Was der große Knopf als Nächstes tut – in Worten. */
-  function mainState() {
-    const t = ST.tracks[0], o = ST.open;
-    if (o && o.arm) return { k: 'wait', ico: 'i-mic', title: 'Spiel los', sub: 'Startet mit deinem ersten Ton · Tippen bricht ab' };
-    if (o && o.k === 'rec') return ST.loop ? { k: 'rec', ico: 'i-stop', title: 'Loop fertig', sub: 'Tippe am Ende deiner Phrase' } : { k: 'rec', ico: 'i-stop', title: 'Aufnahme fertig', sub: 'Legt die Länge für alle Spuren fest' };
-    if (o && o.k === 'dub') return { k: 'dub', ico: 'i-stop', title: 'Spur fertig', sub: o.lin ? 'Endet von selbst bei ' + fmtT(ST.L, ST.L, true) : o.mode === 'replace' ? 'Tippe, sobald eine Runde gepasst hat' : 'Endet nach einer Runde von selbst' };
-    if (!t.len) return { k: 'idle', ico: 'i-rec', title: 'Aufnehmen', sub: S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel los' };
-    if (!ST.playing) {
-      const p = pausedPos();
-      return { k: 'play', ico: 'i-play', title: 'Abspielen', sub: p < 0.05 * E.sr ? (ST.loop ? 'Dein Loop startet von vorne' : 'Von Anfang an') : 'Ab ' + fmtT(p, ST.L) };
-    }
-    return { k: 'add', ico: 'i-plus', title: 'Neue Spur', sub: S.autoStart ? 'Tippen, dann losspielen' : 'Tippe und spiel etwas dazu' };
-  }
-
-  /** Zeilen der Liste: neueste Spur oben. */
+  /** Zeilen der Liste: Spur 1 oben, neue Spuren kommen unten dazu. */
   function layerRows() {
     const rows = [], o = ST.open, ls = ST.tracks[0].layers || [];
-    if (o && o.k === 'rec') rows.push({ key: 'rec', kind: 'rec', label: 'Spur 1', color: 0, rec: true, wait: !!o.arm, vol: 1 });
-    for (let k = ls.length - 1; k >= 0; k--) {
-      const l = ls[k];
+    if (o && o.k === 'rec') rows.push({ key: 'rec', kind: 'rec', label: 'Spur 1', name: '', color: 0, rec: true, wait: !!o.arm, vol: 1 });
+    ls.forEach((l, k) => {
       const mine = !!(o && o.k === 'dub' && o.id === l.id);
-      rows.push({ key: 'L' + l.id, kind: 'layer', id: l.id, label: 'Spur ' + (k + 1), name: l.name || '', color: k, muted: l.muted, vol: l.vol == null ? 1 : l.vol, eq: EQS.id === l.id && EQS.p ? EQS.p : l.eq || null, rec: mine, wait: mine && !!o.arm });
-    }
+      rows.push({ key: 'L' + l.id, kind: 'layer', id: l.id, label: 'Spur ' + (k + 1), name: l.name || '', first: k === 0, color: k, muted: l.muted, vol: l.vol == null ? 1 : l.vol, eq: EQS.id === l.id && EQS.p ? EQS.p : l.eq || null, rec: mine, wait: mine && !!o.arm });
+    });
     return rows;
   }
 
   // ───────────── Lautstärke je Spur ─────────────
-  // Eigener Regler statt <input type="range">: Er springt beim Antippen nicht (wichtig beim Scrollen
-  // durch die Liste) und bewegt sich erst, wenn man waagerecht zieht. Bei 100 % rastet er leicht ein.
+  // Balken mit Prozentzahl wie im Spurkopf einer DAW. Eigenes Bedienelement statt <input type="range">: Es springt
+  // beim Antippen nicht (wichtig beim Scrollen durch die Liste) und bewegt sich erst, wenn man waagerecht zieht –
+  // relativ, mindestens 150 px für den ganzen Bereich. Bei 100 % rastet er leicht ein. Maus: Klicken setzt, Ziehen regelt.
   const VOL_MAX = 150;                                         // Prozent; Verstärkung = (Prozent/100)², also bis +7 dB
   const volGain = (pct) => (pct / 100) * (pct / 100);
   const volPct = (g) => Math.round(Math.sqrt(Math.max(0, g)) * 100);
@@ -4780,7 +4860,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     el.fader.style.setProperty('--v', (pct / VOL_MAX).toFixed(4));
     el.fader.setAttribute('aria-valuenow', String(pct));
     el.fader.setAttribute('aria-valuetext', pct + ' Prozent');
-    el.volv.textContent = pct + ' %';
+    el.volv.textContent = pct + '\u202f%';                   // schmales Leerzeichen: passt auch in schmale Spurköpfe
   }
 
   /** Lautstärke setzen: wirkt sofort; commit (Regler losgelassen) lässt den Kern den Zustand melden. */
@@ -4802,8 +4882,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const f = el.fader;
     let d = null;
     const off = () => f.getAttribute('aria-disabled') === 'true';
-    const pos = (e) => { const r = $('.fader-track', f).getBoundingClientRect(); return ((e.clientX - r.left) / (r.width || 1)) * VOL_MAX; };
-    const width = () => $('.fader-track', f).getBoundingClientRect().width || 1;
+    const pos = (e) => { const r = f.getBoundingClientRect(); return ((e.clientX - r.left) / (r.width || 1)) * VOL_MAX; };
+    const span = () => Math.max(150, f.getBoundingClientRect().width || 1);
     const grab = (e) => {
       d.on = true; el.drag = true; f.classList.add('drag');
       try { if (!f.hasPointerCapture(e.pointerId)) f.setPointerCapture(e.pointerId); } catch (err) { /* nicht unterstützt */ }
@@ -4811,14 +4891,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const end = () => {
       if (d && d.on) setVol(el, el.pct, true);
       d = null; el.drag = false; f.classList.remove('drag');
-      // Nach Berührung den Fokus abgeben: Fußpedal-Tasten steuern wieder den großen Knopf
+      // Nach Berührung den Fokus abgeben: Fußpedal-Tasten wirken wieder auf die Bedienleiste
       if (document.activeElement === f && !f.matches(':focus-visible')) f.blur();
     };
     f.addEventListener('mousedown', (e) => e.preventDefault());
     f.addEventListener('pointerdown', (e) => {
       if (off() || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      if (e.pointerType !== 'mouse' && !e.target.closest('.fader-thumb')) return;   // Touch: nur am Knopf (sonst wischt man)
-      d = { id: e.pointerId, x0: e.clientX, y0: e.clientY, v0: el.pct, w: width(), on: false, mouse: e.pointerType === 'mouse' };
+      d = { id: e.pointerId, x0: e.clientX, y0: e.clientY, v0: el.pct, w: span(), on: false, mouse: e.pointerType === 'mouse' };
       if (d.mouse) { grab(e); setVol(el, pos(e)); }        // Maus: Klick setzt, Ziehen regelt
     });
     f.addEventListener('pointermove', (e) => {
@@ -4847,27 +4926,33 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     });
   }
 
+  /** Eine Spur: links der Kopf (Name, Lautsprecher, Lautstärke, EQ), rechts der Clip-Bereich mit Wellenform. */
   function makeRow() {
     const b = document.createElement('div');
     b.className = 's-layer';
     b.innerHTML =
-      '<button class="s-tog" type="button"><canvas class="s-lwave" aria-hidden="true"></canvas><span class="s-ph" aria-hidden="true"><span class="s-grab"></span></span>' +
-      '<span class="s-chip l" aria-hidden="true"><span class="s-lt"></span></span><span class="s-chip r" aria-hidden="true"><svg><use href="#i-speaker"/></svg><span></span></span></button>' +
-      '<div class="s-vol"><div class="fader" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="' + VOL_MAX + '">' +
-      '<span class="fader-track" aria-hidden="true"><span class="fader-fill"></span><span class="fader-unity"></span><span class="fader-thumb"></span></span></div>' +
-      '<span class="s-volv" aria-hidden="true"></span>' +
-      '<button class="s-eq" type="button"><svg viewBox="0 0 42 20" aria-hidden="true"><path/></svg><span aria-hidden="true">EQ</span></button></div>';
+      '<div class="s-head"><span class="s-hn"></span>' +
+      '<button class="s-mute" type="button"><svg aria-hidden="true"><use href="#i-speaker"/></svg></button>' +
+      '<div class="fader" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="' + VOL_MAX + '">' +
+      '<span class="fader-fill" aria-hidden="true"></span><span class="fader-unity" aria-hidden="true"></span><span class="s-volv" aria-hidden="true"></span></div>' +
+      '<button class="s-eq" type="button"><svg viewBox="0 0 42 20" aria-hidden="true"><path/></svg><span aria-hidden="true">EQ</span></button></div>' +
+      '<div class="s-lane"><canvas class="s-lwave" aria-hidden="true"></canvas><span class="s-ct" aria-hidden="true" hidden></span><span class="s-grab" aria-hidden="true"></span></div>';
     const el = {
-      b, tog: $('.s-tog', b), wave: $('.s-lwave', b), l: $('.s-lt', b), r: $('.s-chip.r span', b), ico: $('.s-chip.r use', b), grab: $('.s-grab', b),
-      vol: $('.s-vol', b), fader: $('.fader', b), volv: $('.s-volv', b), eqb: $('.s-eq', b), eqp: $('.s-eq path', b), eqKey: '',
+      b, hn: $('.s-hn', b), mute: $('.s-mute', b), ico: $('.s-mute use', b), lane: $('.s-lane', b), wave: $('.s-lwave', b), ct: $('.s-ct', b), grab: $('.s-grab', b),
+      fader: $('.fader', b), volv: $('.s-volv', b), eqb: $('.s-eq', b), eqp: $('.s-eq path', b), eqKey: '',
       row: null, drawKey: '', pct: -1, drag: false, pend: null, pendT: 0,
     };
-    el.tog.addEventListener('mousedown', (e) => e.preventDefault());
-    el.tog.addEventListener('click', () => {
+    el.mute.addEventListener('mousedown', (e) => e.preventDefault());
+    el.mute.addEventListener('click', () => {
       const row = el.row;
       if (!E.ready || !row || row.rec || row.kind !== 'layer') return;
-      if (performance.now() < TL.noClick) return;              // war ein Ziehen der Linie, kein Antippen
       post({ type: 'lmute', t: 0, id: row.id, v: !row.muted });
+    });
+    // In eine Spur tippen: Die Linie springt dorthin, wie im Lineal (waagerecht wischen wechselt weiter die Seite)
+    el.lane.addEventListener('mousedown', (e) => e.preventDefault());
+    el.lane.addEventListener('click', (e) => {
+      if (performance.now() < TL.noClick || TL.drag || !seekable()) return;   // war ein Ziehen der Linie
+      seekUi(posFrom(e, el.lane));
     });
     grabLine(el);
     el.eqb.addEventListener('mousedown', (e) => e.preventDefault());
@@ -4897,27 +4982,28 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const list = $('#s-list'), rows = layerRows(), now = performance.now();
     $('#s-empty').hidden = rows.length > 0;
     const seen = new Set();
+    let added = null;
     rows.forEach((row, idx) => {
       seen.add(row.key);
       let el = SV.rows.get(row.key);
-      if (!el) { el = makeRow(); SV.rows.set(row.key, el); SV.rowPh = ''; }   // neue Zeile: Linie beim nächsten Bild setzen
+      if (!el) { el = makeRow(); SV.rows.set(row.key, el); added = el; }
       el.row = row;
       const want = list.children[idx + 1] || null; // Kind 0 ist die Anleitung
       if (el.b !== want) list.insertBefore(el.b, want);
       const st = row.wait ? 'wait' : row.rec ? 'rec' : row.muted ? 'off' : 'on';
       if (el.b.dataset.st !== st) el.b.dataset.st = st;
+      if (el.b.dataset.k !== row.kind) el.b.dataset.k = row.kind;
       el.b.style.setProperty('--lc', layerColor(row.color));
       const name = row.name ? row.label + ' · ' + row.name : row.label;
-      if (el.l.textContent !== name) el.l.textContent = name;
-      const word = row.wait ? 'wartet' : row.rec ? 'nimmt auf' : row.muted ? 'aus' : 'an';
-      if (el.r.textContent !== word) el.r.textContent = word;
+      if (el.hn.textContent !== row.label) el.hn.textContent = row.label;
+      if (el.hn.title !== name) el.hn.title = name;          // mit der Maus: voller Name samt Datei
+      if (el.ct.textContent !== row.name) el.ct.textContent = row.name;
       // Nur bei Änderung: Neu setzen baut das Symbol neu, und eine darauf begonnene Berührung ginge verloren
       const ico = row.wait ? '#i-mic' : row.rec ? '#i-rec' : row.muted ? '#i-mute' : '#i-speaker';
       if (el.ico.getAttribute('href') !== ico) el.ico.setAttribute('href', ico);
-      el.tog.disabled = !!row.rec;
-      el.tog.setAttribute('aria-pressed', String(!row.muted));
-      el.tog.setAttribute('aria-label', name + ': ' + (row.wait ? 'wartet auf deinen ersten Ton' : row.rec ? 'wird gerade aufgenommen' : row.muted ? 'aus. Tippen schaltet sie ein.' : 'an. Tippen schaltet sie aus.'));
-      el.vol.hidden = row.kind !== 'layer';
+      el.mute.disabled = !!row.rec;
+      el.mute.setAttribute('aria-pressed', String(!row.muted));
+      el.mute.setAttribute('aria-label', name + ': ' + (row.wait ? 'wartet auf deinen ersten Ton' : row.rec ? 'wird gerade aufgenommen' : row.muted ? 'aus. Tippen schaltet sie ein.' : 'an. Tippen schaltet sie aus.'));
       el.fader.setAttribute('aria-disabled', String(!!row.rec));
       el.fader.tabIndex = row.rec ? -1 : 0;
       el.fader.setAttribute('aria-label', 'Lautstärke ' + row.label);
@@ -4931,10 +5017,18 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     for (const [k, el] of SV.rows) {
       if (seen.has(k)) continue;
       if (TL.pend && TL.pend.el === el) TL.pend = null;         // Druck auf ihre Linie: verfällt mit ihr
-      if (TL.drag && TL.drag.ref === el.tog) lost = true;
+      if (TL.drag && TL.drag.ref === el.lane) lost = true;
       el.b.remove(); SV.rows.delete(k);
     }
+    // Eine neue Spur (unten) ins Bild holen – nur innerhalb der Liste, nicht die Seite verschieben
+    if (added && rows.length > 1) {
+      const t = added.b.offsetTop, bt = t + added.b.offsetHeight;
+      if (bt > list.scrollTop + list.clientHeight) list.scrollTop = bt - list.clientHeight;
+      else if (t < list.scrollTop) list.scrollTop = t;
+    }
     const n = rows.length;                                     // wie die Liste: auch die erste, noch offene Aufnahme
+    const arr = $('#s-arr');
+    if (arr.dataset.n !== String(n)) { arr.dataset.n = String(n); drawGrid(); }
     const cnt = $('#s-count');
     cnt.textContent = String(n);
     cnt.hidden = !n;
@@ -4942,13 +5036,44 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (lost) endDrag(false);   // die gezogene Zeile ist weg (Rückgängig, Zusammenführen): nichts übernehmen, Zeitleiste wieder frei
   }
 
-  /** Lineare Wellenform einer Spur – gleiche Breite wie der Loop-Balken, Höhe folgt der Lautstärke. */
+  /** Abgerundetes Rechteck als Pfad (ohne roundRect, das ältere Browser nicht kennen). */
+  function rrect(g, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  /**
+   * Wo eine Spur Aufnahme hat: vom ersten bis zum letzten Spitzenwert über 0 (nicht aufgenommene Stellen einer neuen
+   * Spur sind exakt still; so wächst der Clip beim Aufnehmen mit). Die erste Spur und geladene Dateien reichen über die
+   * ganze Länge, auch wo sie still sind. Eine Spur, die mit Loop über das Ende hinaus aufgenommen wurde, füllt die
+   * ganze Länge. Ergebnis: [von, bis) in Spitzenwert-Spalten, oder null (noch nichts aufgenommen).
+   */
+  function clipSpan(pk, full) {
+    const n = pk.length;
+    if (full) return [0, n];
+    let a = 0, z = n;
+    while (a < n && !(pk[a] > 0)) a++;
+    while (z > a && !(pk[z - 1] > 0)) z--;
+    return a < z ? [a, z] : null;
+  }
+
+  /**
+   * Clip einer Spur wie in einer DAW: Kasten in der Spurfarbe mit Titelleiste und Wellenform, nur wo aufgenommen wurde.
+   * Gleicher Innenrand wie Lineal und Linie (--tli). Die Höhe der Wellenform folgt der Lautstärke; aus: grau;
+   * wird gerade aufgenommen: rot (der Clip wächst mit).
+   */
   function drawRow(el) {
-    const row = el.row, cv = el.wave;
+    const row = el.row, cv = el.wave, st = el.b.dataset.st;
     const w = cv.clientWidth, h = cv.clientHeight;
     const pct = el.pct < 0 ? 100 : el.pct;
     const ver = row.kind === 'layer' ? PV.get(row.id) || 0 : 0;
-    const key = row.key + ':' + ver + ':' + el.b.dataset.st + ':' + w + 'x' + h + ':' + row.color + ':' + pct;
+    const key = row.key + ':' + ver + ':' + st + ':' + w + 'x' + h + ':' + row.color + ':' + pct + ':' + (row.name || row.first ? 1 : 0);
     if (key === el.drawKey || !w || !h) return;
     el.drawKey = key;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -4957,20 +5082,136 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const g = cv.getContext('2d');
     g.clearRect(0, 0, W, H);
     const pk = row.kind === 'layer' ? PK.get(row.id) : null;
-    if (!pk) return;
-    const n = pk.length, mid = H / 2, amp = H * 0.4, s = pct / 100;
-    const v = (k) => Math.min(1, s * Math.sqrt(0.25 * pk[Math.max(0, k - 1)] + 0.5 * pk[k] + 0.25 * pk[Math.min(n - 1, k + 1)]));
-    // Gleicher Innenrand wie die Linie (--tli): Position 0 … Ende liegt genau unter der Zeitleiste
-    const x0 = TLI * dpr, xw = Math.max(1, W - 2 * x0), xs = (k) => x0 + ((k + 0.5) / n) * xw;
-    g.beginPath();
-    g.moveTo(x0, mid);
-    for (let k = 0; k < n; k++) g.lineTo(xs(k), mid - v(k) * amp - 0.6 * dpr);
-    g.lineTo(x0 + xw, mid);
-    for (let k = n - 1; k >= 0; k--) g.lineTo(xs(k), mid + v(k) * amp + 0.6 * dpr);
-    g.closePath();
-    g.fillStyle = getComputedStyle(el.b).getPropertyValue('--lc').trim() || '#888';
-    g.globalAlpha = 0.85;
-    g.fill();
+    let span = pk && pk.length ? clipSpan(pk, !!row.name || row.first) : null;
+    if (pk && pk.length && !span && (st === 'on' || st === 'off')) span = [0, pk.length];   // ganz still: leerer Clip
+    const runs = span ? [span] : [];
+    el.ct.hidden = !row.name || !runs.length;
+    if (!runs.length) return;
+    const cs = getComputedStyle(el.b), css = (v) => cs.getPropertyValue(v).trim();
+    const off = st === 'off', col = (off ? css('--ink-3') : st === 'rec' ? css('--rec') : css('--lc')) || '#888';
+    const n = pk.length, x0 = TLI * dpr, xw = Math.max(1, W - 2 * x0), bx = (k) => x0 + (k / n) * xw;
+    const top = Math.round(4 * dpr), bot = H - Math.round(4 * dpr), th = Math.round(15 * dpr), rad = 5 * dpr, s = pct / 100;
+    const lw = Math.max(1, Math.round(dpr));
+    for (const [a, z] of runs) {
+      const L = Math.round(bx(a)), R = Math.max(L + 3 * lw, Math.round(bx(z)));
+      g.save();
+      rrect(g, L, top, R - L, bot - top, rad);
+      g.clip();
+      g.fillStyle = css('--panel') || '#181a1e';
+      g.fillRect(L, top, R - L, bot - top);
+      g.fillStyle = col;
+      g.globalAlpha = off ? 0.12 : 0.26;
+      g.fillRect(L, top, R - L, bot - top);
+      g.globalAlpha = off ? 0.38 : 0.92;
+      g.fillRect(L, top, R - L, th);                         // Titelleiste
+      // Wellenform, gespiegelt um die Mitte, unter der Titelleiste
+      const wt = top + th, mid = (wt + bot) / 2, amp = (bot - wt) / 2 - lw;
+      const v = (k) => Math.min(1, s * Math.sqrt(pk[k])) * amp + 0.5 * lw;
+      g.globalAlpha = off ? 0.5 : 1;
+      g.beginPath();
+      g.moveTo(bx(a), mid);
+      for (let k = a; k < z; k++) g.lineTo(bx(k + 0.5), mid - v(k));
+      g.lineTo(bx(z), mid);
+      for (let k = z - 1; k >= a; k--) g.lineTo(bx(k + 0.5), mid + v(k));
+      g.closePath();
+      g.fill();
+      g.restore();
+      g.globalAlpha = off ? 0.45 : 0.9;                      // Rand
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      rrect(g, L + lw / 2, top + lw / 2, R - L - lw, bot - top - lw, rad);
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+    if (!el.ct.hidden) {                                     // Name der Datei in der Titelleiste des ersten Clips
+      const [a, z] = runs[0];
+      el.ct.style.left = (bx(a) / dpr).toFixed(1) + 'px';
+      el.ct.style.width = ((bx(z) - bx(a)) / dpr).toFixed(1) + 'px';
+    }
+  }
+
+  // ───────────── Zeitraster: Lineal oben und Linien hinter den Spuren ─────────────
+  // Beschriftete Abstände (Sekunden) mit Unterteilung, etwa alle 45 px eine Zahl.
+  const TICK_STEPS = [[0.1, 5], [0.2, 4], [0.25, 5], [0.5, 5], [1, 4], [2, 4], [5, 5], [10, 5], [15, 3], [30, 6], [60, 4], [120, 4], [300, 5]];
+  function ticksFor(Ls, w) {
+    let [step, sub] = TICK_STEPS[TICK_STEPS.length - 1];
+    for (const t of TICK_STEPS) if ((t[0] / Ls) * w >= (Ls < 60 ? 42 : 48)) { [step, sub] = t; break; }
+    while (sub > 1 && (step / sub / Ls) * w < 8) sub = sub % 2 === 0 ? sub / 2 : 1;
+    return { step, sub };
+  }
+  const nfTick = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
+  function fmtTick(t, Ls) {
+    if (Ls < 60) return nfTick.format(Math.round(t * 100) / 100);
+    const s = Math.round(t);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  /** Leinwand auf die Größe des Elements bringen; liefert Kontext und Maße (oder null, solange es keine Größe hat). */
+  function fitCanvas(cv) {
+    const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
+    const W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    return w && h ? { g, w, h, W, H, dpr } : null;
+  }
+
+  /** Zeitlineal: Striche und Zeiten passend zur Länge, links die Einheit. */
+  function drawRuler() {
+    const cv = $('.s-rul'), L = ST.L;
+    const key = cv.clientWidth + 'x' + cv.clientHeight + ':' + L + ':' + (window.devicePixelRatio || 1);
+    if (key === SV.rul) return;
+    SV.rul = key;
+    const c = fitCanvas(cv);
+    if (!c || !L || !E.sr) return;
+    const { g, w, h, W, H, dpr } = c, cs = getComputedStyle(cv);
+    const Ls = L / E.sr, x0 = TLI * dpr, xw = (w - 2 * TLI) * dpr;
+    if (xw <= 0) return;
+    const { step, sub } = ticksFor(Ls, xw / dpr), lw = Math.max(1, Math.round(dpr));
+    g.fillStyle = cs.getPropertyValue('--ink-3').trim();
+    for (let i = 0; ; i++) {
+      const t = (i * step) / sub;
+      if (t > Ls + 1e-9) break;
+      const x = Math.round(x0 + (t / Ls) * xw), y = Math.round((i % sub === 0 ? 0.36 : 0.74) * H);
+      g.fillRect(x - (lw >> 1), y, lw, H - y);
+    }
+    g.fillStyle = cs.getPropertyValue('--ink-2').trim();
+    g.font = '600 ' + Math.round(11 * dpr) + 'px ' + getComputedStyle(document.body).fontFamily;
+    const base = Math.round(0.66 * H);
+    for (let i = 0; ; i++) {
+      const t = i * step;
+      if (t > Ls + 1e-9) break;
+      const x = Math.round(x0 + (t / Ls) * xw) + Math.round(4 * dpr);
+      const txt = fmtTick(t, Ls) + (i === 0 && Ls < 60 ? ' s' : '');
+      if (x + g.measureText(txt).width > W - 2 * dpr) break;
+      g.fillText(txt, x, base);
+    }
+  }
+
+  /** Hinter den Spuren: die Spalte der Spurköpfe (bis ganz unten) und das Zeitraster wie im Lineal. */
+  function drawGrid() {
+    const cv = $('#s-grid'), n = SV.rows.size, L = ST.L;
+    const hw = n ? $('#s-bar').offsetLeft : 0;                // Breite der Spurköpfe = Breite der Zeitanzeige links im Lineal
+    const key = cv.clientWidth + 'x' + cv.clientHeight + ':' + hw + ':' + n + ':' + L + ':' + (window.devicePixelRatio || 1);
+    if (key === SV.grid) return;
+    SV.grid = key;
+    const c = fitCanvas(cv);
+    if (!c || !n) return;
+    const { g, w, H, dpr } = c, cs = getComputedStyle(cv), lw = Math.max(1, Math.round(dpr)), X = Math.round(hw * dpr);
+    g.fillStyle = cs.getPropertyValue('--panel-2').trim();
+    g.fillRect(0, 0, X, H);
+    g.fillStyle = cs.getPropertyValue('--line').trim();
+    g.fillRect(X - lw, 0, lw, H);
+    if (!L || !E.sr) return;
+    const Ls = L / E.sr, x0 = (hw + TLI) * dpr, xw = (w - hw - 2 * TLI) * dpr;
+    if (xw <= 0) return;
+    const { step, sub } = ticksFor(Ls, xw / dpr);
+    for (let i = 0; ; i++) {
+      const t = (i * step) / sub;
+      if (t > Ls + 1e-9) break;
+      g.globalAlpha = i % sub === 0 ? 1 : 0.45;
+      g.fillRect(Math.round(x0 + (t / Ls) * xw) - (lw >> 1), 0, lw, H);
+    }
     g.globalAlpha = 1;
   }
 
@@ -5138,7 +5379,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       Q.p.b[i][2] = g;
       changed(commit);
     }
-    /** Nach Berührung den Fokus abgeben: Fußpedal-Tasten steuern wieder den großen Knopf. */
+    /** Nach Berührung den Fokus abgeben: Fußpedal-Tasten wirken wieder auf die Bedienleiste. */
     const letGo = (el) => { if (document.activeElement === el && !el.matches(':focus-visible')) el.blur(); };
 
     cols.forEach((c, i) => {
@@ -5186,7 +5427,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
           if (cols[k]) cols[k].focus();
         } else if (v !== undefined) { forget(); setGain(i, v, true); showTip(i); } else return;
         e.preventDefault();
-        e.stopPropagation();                                   // Pfeiltasten nicht an den großen Knopf
+        e.stopPropagation();                                   // Pfeiltasten nicht ans Fußpedal-Verhalten
       });
       c.addEventListener('focus', () => { if (c.matches(':focus-visible')) showTip(i); });
     });
@@ -5298,7 +5539,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     guardMaster();                                             // gleich mit den Registern, nicht erst beim Einrasten
   }
   /**
-   * Seite steht: Bildschirm-Aufteilung (Master: ohne großen Knopf, „Stopp“ spielt auch ab) und Verlauf.
+   * Seite steht: Bildschirm-Aufteilung (Master: ohne „Letzte Spur weg“ und „Audiodatei laden“) und Verlauf.
    * Erst hier, nicht schon beim Wischen über die Mitte – sonst überholten sich Einträge und Zurück-Ereignisse.
    */
   function settlePage() {
@@ -5399,26 +5640,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   }
 
   function renderMain() {
-    const m = mainState(), main = $('#s-main');
-    const mk = m.k + '|' + m.title + '|' + m.sub;
-    if (SV.mainKey !== mk) {
-      SV.mainKey = mk;
-      main.dataset.k = m.k;
-      $('use', main).setAttribute('href', '#' + m.ico);
-      $('#s-main-title').textContent = m.title;
-      $('#s-main-sub').textContent = m.sub;
-      main.setAttribute('aria-label', m.title + '. ' + m.sub + '.');
-    }
+    renderTransport();
     const any = ST.tracks[0].len > 0;
     $('#s-undo').disabled = !any && !ST.open;
-    // Kleiner Knopf: Stopp / Pause / Zum Anfang – unter Master (ohne großen Knopf) Abspielen
-    const stop = $('#s-stop'), ts = transportState();
-    stop.disabled = !ts.on;
-    if (SV.tk !== ts.k) {
-      SV.tk = ts.k;
-      $('use', stop).setAttribute('href', '#' + ts.ico);
-      $('span', stop).textContent = ts.label;
-    }
     $('#s-clear').disabled = !any && !ST.open;
     $('#s-export').disabled = !any;
     // Loop-Schalter: während einer Aufnahme gesperrt (ihr Ende hängt davon ab)
@@ -5428,23 +5652,19 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     $('#loop-sw').classList.toggle('off', lock);
     $('#loop-sw').classList.toggle('on', S.loop);
     // Audiodatei laden: nicht während einer Aufnahme oder solange eine Datei geladen wird
-    const imp = !E.ready || IMP.busy || !!ST.open;
-    $('#s-load').disabled = imp;
-    $('#s-add').disabled = imp;
+    $('#s-load').disabled = !E.ready || IMP.busy || !!ST.open;
     if (SV.imp !== IMP.busy) {                                   // Ladeanzeige am Knopf (keine Meldung, die „Rückgängig“ verdrängt)
       SV.imp = IMP.busy;
-      $('span', $('#s-load')).textContent = IMP.busy ? 'Datei wird geladen …' : 'Audiodatei laden';
-      $('span', $('#s-add')).textContent = IMP.busy ? 'Datei wird geladen …' : 'Audiodatei als Spur laden';
+      $('span', $('#s-load')).textContent = IMP.busy ? 'Wird geladen …' : 'Audiodatei laden';
       $('#s-load').setAttribute('aria-busy', String(IMP.busy));
-      $('#s-add').setAttribute('aria-busy', String(IMP.busy));
     }
-    $('#s-add').hidden = !(ST.tracks[0].layers || []).length;
     renderRows();
   }
 
   // ───────────── Zeitleiste: Position, Linie verschieben, Pause ─────────────
-  // Die Leiste über den Spuren ist ein Schieberegler für die Position: tippen springt, ziehen verschiebt die Linie,
-  // erst beim Loslassen springt die Wiedergabe. Die Linie in den Spuren lässt sich ebenso ziehen. Bis der Kern den
+  // Das Lineal über den Spuren ist ein Schieberegler für die Position: tippen springt, ziehen verschiebt die Linie,
+  // erst beim Loslassen springt die Wiedergabe. In eine Spur tippen springt ebenso; angehalten lässt sich die Linie
+  // dort auch ziehen. Bis der Kern den
   // Sprung bestätigt (Kennung), zeigt die Oberfläche die gewählte Stelle (TL.show) – sonst flackerte die Linie zurück.
   const TL = { drag: null, pend: null, show: null, id: 0, noClick: 0, aria: '' };
   const TLI = 12;                                               // Innenrand der Zeitleiste in px (wie --tli im CSS)
@@ -5467,7 +5687,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     return m ? m + (m === 1 ? ' Minute ' : ' Minuten ') + ss : ss;
   }
 
-  /** Position im Stand (für den großen Knopf und „Zum Anfang“): gewählte Stelle oder die des Kerns. */
+  /** Position im Stand (für „Abspielen“, „Stopp“ und die Hinweise): gewählte Stelle oder die des Kerns. */
   function pausedPos() {
     if (TL.show) return TL.show.pos;
     if (ST.jump >= 0) return ST.jump;
@@ -5526,7 +5746,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     TL.drag = null;
     if (d.mark) d.mark.classList.remove('drag');
     const bar = $('#s-bar');
-    if (document.activeElement === bar && !bar.matches(':focus-visible')) bar.blur();   // Pedal-Tasten wieder an den großen Knopf
+    if (document.activeElement === bar && !bar.matches(':focus-visible')) bar.blur();   // Pedal-Tasten wieder an die Bedienleiste
     const pos = TL.show ? TL.show.pos : null;
     TL.show = null;
     if (commit && pos !== null && seekable()) seekUi(pos); else renderMain();
@@ -5536,7 +5756,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
   function initTimeline() {
     const bar = $('#s-bar');
-    bar.addEventListener('mousedown', (e) => e.preventDefault());   // kein Fokus beim Klicken (Fußpedal steuert den großen Knopf)
+    bar.addEventListener('mousedown', (e) => e.preventDefault());   // kein Fokus beim Klicken (Fußpedal steuert die Bedienleiste)
     bar.addEventListener('pointerdown', (e) => {
       if ((e.pointerType === 'mouse' && e.button !== 0) || !seekable() || TL.drag) return;
       try { bar.setPointerCapture(e.pointerId); } catch (err) { /* nicht unterstützt */ }
@@ -5552,8 +5772,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     bar.addEventListener('pointercancel', end);
     bar.addEventListener('lostpointercapture', end);
     bar.addEventListener('keydown', (e) => {
-      // Leertaste/Enter braucht ein Schieberegler nicht: wie überall der große Knopf (auch fürs Fußpedal)
-      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); mainTap(e.timeStamp); return; }
+      // Leertaste/Enter braucht ein Schieberegler nicht: wie überall Abspielen/Pause bzw. Aufnehmen (auch fürs Fußpedal)
+      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); if (e.key === ' ') playPause(e.timeStamp); else recPress(e.timeStamp); return; }
       if (!seekable()) return;
       const L = ST.L, cur = pausedOrNow(), sec = (e.shiftKey ? 5 : 1) * E.sr;
       const v = { ArrowLeft: cur - sec, ArrowDown: cur - sec, ArrowRight: cur + sec, ArrowUp: cur + sec, PageDown: cur - 0.1 * L, PageUp: cur + 0.1 * L, Home: 0, End: L - 1 }[e.key];
@@ -5568,7 +5788,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   /**
    * Linie in einer Spur ziehen – nur im Stand (dann steht sie still). Erst ab 10 px vorwiegend waagerechter Bewegung,
    * und relativ zur Linie (kein Sprung beim Anfassen). Senkrecht scrollt die Liste wie sonst; ein Antippen ohne
-   * Bewegung bleibt „Spur aus/an“.
+   * Bewegung springt wie überall in der Spur an diese Stelle.
    */
   function grabLine(el) {
     const g = el.grab;
@@ -5584,10 +5804,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (!TL.drag) {
         if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { TL.pend = null; return; }   // senkrecht: Liste scrollt
         if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) || !seekable() || ST.playing) return;
-        startDrag(e, el.tog, el.b);
+        startDrag(e, el.lane, el.b);
       }
-      if (TL.drag && TL.drag.ref === el.tog) {
-        const w = Math.max(1, el.tog.clientWidth - 2 * TLI);
+      if (TL.drag && TL.drag.ref === el.lane) {
+        const w = Math.max(1, el.lane.clientWidth - 2 * TLI);
         TL.show.pos = Math.round(clamp(p.p0 + (dx / w) * ST.L, 0, ST.L - 1));
         tickNow();
       }
@@ -5596,54 +5816,57 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const p = TL.pend;
       if (!p || p.id !== e.pointerId) return;
       TL.pend = null;
-      if (TL.drag && TL.drag.ref === el.tog) { TL.noClick = performance.now() + 300; endDrag(e.type === 'pointerup'); }
+      if (TL.drag && TL.drag.ref === el.lane) { TL.noClick = performance.now() + 300; endDrag(e.type === 'pointerup'); }
     };
     g.addEventListener('pointerup', up);
     g.addEventListener('pointercancel', up);
     g.addEventListener('lostpointercapture', up);
   }
 
-  /** Pro Bild: Linie und Füllstand in der Leiste und in allen Spuren, Zeiten links und rechts. */
+  /** Pro Bild: Zeitanzeige links, Zustand des Lineals, die Linie in Lineal und Spuren. */
   function tickBar(H) {
-    const o = ST.open, bar = $('#s-bar'), L = ST.L;
-    let st, l = '', r = '', ph = 0;
+    const o = ST.open, bar = $('#s-bar'), top = $('#s-top'), sim = $('#simple'), L = ST.L;
+    let st, l, r = '', m = '', ph = 0;
     const pos = curPos(H);
-    if (o && o.k === 'rec' && !o.arm) { st = 'rec'; l = '● Aufnahme'; r = fmtT(H - o.x0); }
-    else if (o && o.arm && !L) { st = 'wait'; l = 'Wartet auf deinen Ton …'; }
-    else if (!L) { st = 'empty'; r = PG.i === 1 ? 'Aufnehmen unter „Spuren“' : ST.loop ? 'Noch kein Loop' : 'Noch keine Aufnahme'; }
+    if (o && o.k === 'rec' && !o.arm) { st = 'rec'; l = '● ' + fmtT(H - o.x0); r = 'Aufnahme'; m = 'Aufnahme läuft …'; }
+    else if (o && o.arm && !L) { st = 'wait'; l = fmtT(0); r = 'Wartet …'; m = 'Wartet auf deinen Ton …'; }
+    else if (!L) { st = 'empty'; l = fmtT(0); m = ST.loop ? 'Noch kein Loop' : 'Noch keine Aufnahme'; }
     else {
       ph = clamp(pos / L, 0, 1);
-      if (!ST.playing) { st = 'stop'; l = fmtT(pos, L); }
-      else {
-        st = o ? (o.arm ? 'wait' : 'dub') : 'play';
-        if (o && o.arm) l = 'Wartet auf deinen Ton …';
-        else if (o && o.k === 'dub') {
-          const rd = Math.floor((H - o.x0) / L) + 1;
-          l = o.mode === 'replace' && rd > 1 ? '● Runde ' + rd + ' ersetzt' : '● Neue Spur';
-        } else l = fmtT(pos, L);
+      l = fmtT(pos, L);
+      r = 'von ' + fmtT(L, L, true);
+      st = !ST.playing ? 'stop' : o ? (o.arm ? 'wait' : 'dub') : 'play';
+      if (st === 'wait') r = 'Wartet auf Ton …';
+      else if (st === 'dub' && o.k === 'dub') {
+        const rd = Math.floor((H - o.x0) / L) + 1;
+        l = '● ' + l;
+        r = o.mode === 'replace' && rd > 1 ? 'Runde ' + rd + ' ersetzt' : 'Neue Spur';
       }
-      r = fmtT(L, L, true);
     }
     const B = SV.bar;
-    if (B.st !== st) { B.st = st; bar.dataset.st = st; }
+    if (B.st !== st) { B.st = st; top.dataset.st = st; }
+    const len = L ? '1' : '0', lp = ST.loop ? '1' : '0';
+    if (B.len !== len) { B.len = len; top.dataset.len = len; }
+    if (B.loop !== lp) { B.loop = lp; top.dataset.loop = lp; }
     if (B.l !== l) { B.l = l; $('#s-bar-l').textContent = l; }
     if (B.r !== r) { B.r = r; $('#s-bar-r').textContent = r; }
+    if (B.m !== m) { B.m = m; $('#s-msg').textContent = m; }
+    if (SV.L !== L) { SV.L = L; drawRuler(); drawGrid(); }   // neue Länge: Lineal und Raster neu
+    // Linie: eine Stelle für Lineal und Spuren (beide erben --ph)
     const v = ph.toFixed(4);
-    if (B.ph !== v) { B.ph = v; bar.style.setProperty('--ph', v); }
-    // Linie: sichtbar, sobald es etwas gibt (auch angehalten); verschiebbar, solange nichts aufgenommen wird
-    const show = L > 0 && !(o && o.k === 'rec') ? '1' : '0', seek = seekable() ? '1' : '0', sim = $('#simple');
+    if (B.ph !== v) { B.ph = v; top.style.setProperty('--ph', v); $('#s-arr').style.setProperty('--ph', v); }
+    // sichtbar, sobald es etwas gibt (auch angehalten); verschiebbar, solange nichts aufgenommen wird
+    const show = L > 0 && !(o && o.k === 'rec') ? '1' : '0', seek = seekable() ? '1' : '0';
     if (SV.ph !== show) { SV.ph = show; sim.dataset.ph = show; bar.dataset.ph = show; }
     const run = ST.playing ? '1' : '0';
     if (SV.run !== run) { SV.run = run; sim.dataset.run = run; if (run === '1' && TL.drag && TL.drag.ref !== bar) endDrag(false); }
+    const rec = o && !o.arm ? '1' : '0';                       // nimmt auf: Linie rot
+    if (SV.rec !== rec) { SV.rec = rec; sim.dataset.rec = rec; }
     if (SV.seek !== seek) {
       SV.seek = seek; sim.dataset.seek = seek; bar.dataset.seek = seek;
       bar.tabIndex = seek === '1' ? 0 : -1;
       bar.setAttribute('aria-disabled', String(seek !== '1'));
       if (seek !== '1' && TL.drag) endDrag(false);
-    }
-    if (show === '1' && SV.rowPh !== v) {
-      SV.rowPh = v;
-      for (const el of SV.rows.values()) el.b.style.setProperty('--ph', v);
     }
     // Schieberegler für Screenreader: Wert höchstens einmal pro Sekunde neu (sonst ständige Ansagen)
     const sec = Math.floor(pos / E.sr), aria = L ? sec + '|' + Math.round(L / E.sr) : st;
@@ -5655,7 +5878,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     }
   }
 
+  /** Größe oder Farben geändert: Lineal, Raster und alle Clips neu zeichnen. */
   function redrawAll() {
+    SV.rul = ''; SV.grid = '';
+    drawRuler();
+    drawGrid();
     for (const el of SV.rows.values()) { el.drawKey = ''; drawRow(el); }
   }
 
@@ -5723,7 +5950,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     clearTimeout(toastTimer);
     if (toastTrash && !trash) post({ type: 'dropTrash' });
     toastTrash = !!trash;
-    $('#toast-msg').textContent = msg;
+    setRich($('#toast-msg'), msg);
     b.hidden = !act;
     b.onclick = null;
     if (act) { b.textContent = act; b.onclick = () => { hideToast(true); fn(); }; }
@@ -5918,7 +6145,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     CAL.run = false; CAL.ui = ui; CAL.done = done;
     ui.busy('Bereite vor …', 'Gleich kommen fünf kurze Gleittöne. Bitte dann still sein.');
     render();
-    if (ST.playing || ST.open) post({ type: 'stop', x: timelineAt(performance.now()) });
+    if (ST.playing || ST.open) post({ type: 'pause', x: timelineAt(performance.now()) });
     if (monitorOn) post({ type: 'config', monitor: false });
     if (!E.micOn && !(await reopenMic())) { calibEnd(id, { why: 'nomic' }); return; }
     // Die Echo-Unterdrückung des Browsers würde die Testtöne aus dem Mikrofon entfernen
@@ -6591,10 +6818,12 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     toastEl.addEventListener('mouseenter', () => holdToast(true));
     toastEl.addEventListener('mouseleave', () => holdToast(false));
     $('#btn-start').addEventListener('click', start);
-    onPress($('#s-main'), mainTap);
-    $('#s-main').addEventListener('contextmenu', (e) => e.preventDefault());
+    onPress($('#t-rec'), recPress);
+    onPress($('#t-play'), playPress);
+    onPress($('#t-pause'), pausePress);
+    onPress($('#t-stop'), stopPress);
+    for (const b of document.querySelectorAll('.tp-b')) b.addEventListener('contextmenu', (e) => e.preventDefault());
     $('#s-undo').addEventListener('click', () => post({ type: 'undo', t: 0 }));
-    onPress($('#s-stop'), transportPress);
     $('#s-clear').addEventListener('click', () => {
       // Alles löschen setzt auch den Master-EQ zurück (die EQs der Spuren gehen mit den Spuren); „Rückgängig“ holt beides.
       // Ohne fertige Spur behält der Kern den Papierkorb eines noch angebotenen „Rückgängig“ – dann gehört dessen Master-EQ dazu.
@@ -6616,7 +6845,6 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     $('#s-export').addEventListener('click', openExport);
     // Audiodatei laden: Knopf im leeren Bereich, Zeile am Ende der Liste, oder Datei aufs Fenster ziehen (Rechner)
     $('#s-load').addEventListener('click', pickFile);
-    $('#s-add').addEventListener('click', pickFile);
     $('#file-in').addEventListener('change', () => { const f = $('#file-in').files && $('#file-in').files[0]; if (f) importFile(f); });
     const hasFiles = (e) => !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0);
     document.addEventListener('dragover', (e) => {
@@ -6638,7 +6866,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       applyRec();
       render();
       infoToast(S.loop ? 'Loop an: Die Wiedergabe wiederholt sich endlos.' : 'Loop aus: Die Wiedergabe läuft einmal bis zum Ende.');
-      if (document.activeElement === lp && !lp.matches(':focus-visible')) lp.blur();   // Pedal-Tasten wieder an den großen Knopf
+      if (document.activeElement === lp && !lp.matches(':focus-visible')) lp.blur();   // Pedal-Tasten wieder an die Bedienleiste
     });
     $('#loop-sw').addEventListener('mousedown', (e) => e.preventDefault());
     $('#loop-sw').addEventListener('click', () => { if (lp.disabled && E.ready) infoToast('Loop: erst nach der Aufnahme umschaltbar.'); });
@@ -6652,7 +6880,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     $('#nudge-go').addEventListener('click', () => { openSettings(true); calibrate(UI_CAL); });
     $('#nudge-x').addEventListener('click', () => { S.nudgeOff = true; saveSettings(); render(); });
     // Nach Antippen keinen Fokus behalten: Sonst öffnete das Fußpedal (Leertaste/Enter) nach dem Schließen das Fenster erneut
-    ['#btn-help', '#btn-settings', '#meter', '#nudge-go', '#s-undo', '#s-clear', '#s-export', '#s-load', '#s-add']
+    ['#btn-help', '#btn-settings', '#meter', '#nudge-go', '#s-undo', '#s-clear', '#s-export', '#s-load']
       .forEach((s) => $(s).addEventListener('mousedown', (e) => e.preventDefault()));
 
     $('#gain').addEventListener('input', () => { S.inGainDb = +$('#gain').value; applyGain(); saveSettings(); });
@@ -6705,7 +6933,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       if (tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'INPUT' || (tg && tg.getAttribute && tg.getAttribute('role') === 'slider' && tg.getAttribute('aria-disabled') !== 'true')) return;
       const k = e.key;
       if ((k === ' ' || k === 'Enter') && tag === 'BUTTON') return;
-      if (k === ' ' || k === 'Enter' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); mainTap(e.timeStamp); return; }
+      if (k === ' ') { e.preventDefault(); playPause(e.timeStamp); return; }   // Leertaste: Abspielen/Pause
+      if (k === 'Enter' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); recPress(e.timeStamp); return; } // Pedal: Aufnehmen
       if ((k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') && !dlg.length) { e.preventDefault(); post({ type: 'undo', t: 0 }); } // nicht aus dem EQ-Fenster
       if (k === 'Home' && !dlg.length) { e.preventDefault(); seekUi(0); }   // zum Anfang (nicht während einer Aufnahme)
     });
@@ -6719,7 +6948,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
     let rz = 0;
     const redraw = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(redrawAll); };
-    if ('ResizeObserver' in window) new ResizeObserver(redraw).observe($('#s-list'));
+    if ('ResizeObserver' in window) { const ro = new ResizeObserver(redraw); ro.observe($('#s-list')); ro.observe($('#s-arr')); ro.observe($('#s-bar')); }
     window.addEventListener('resize', redraw);
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     if (mq.addEventListener) mq.addEventListener('change', redraw);
