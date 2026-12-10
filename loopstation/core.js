@@ -30,6 +30,16 @@
  *   Ein Overdub ist höchstens eine Runde lang: Er endet automatisch ('stop'), oder jede weitere
  *   Runde ersetzt die vorige ('replace'; die Schicht ist währenddessen stumm).
  *
+ * Loop an/aus, Position
+ *   Mit Loop wiederholt sich die Aufnahme endlos (wie bisher). Ohne Loop läuft die Wiedergabe von der
+ *   Position bis zum Ende (kurz ausgeblendet, danach Stille), hält dort an und springt auf den Anfang;
+ *   eine neue Schicht endet spätestens am Ende. Pause merkt sich die Position (pos). Sprünge während der
+ *   Wiedergabe blenden kurz aus, setzen den Ursprung neu und blenden wieder ein (kein Knacken).
+ *
+ * Audiodatei laden
+ *   Eine im Hauptthread dekodierte Datei (mono, Abtastrate des AudioContext) wird als Schicht übernommen:
+ *   ohne Inhalt als erste Schicht (legt die Länge fest), sonst als weitere Schicht gleicher Länge.
+ *
  * Start beim ersten Ton
  *   Ein Overdub wartet nach dem Tippen auf neuen Klang. Die Klangerkennung (Detect) vergleicht
  *   Eingang und Wiedergabe zeitgleich und unterscheidet so eigenes Spiel vom Lautsprecher-Echo.
@@ -617,6 +627,14 @@
       this.tracks = [];
       for (let i = 0; i < NT; i++) this.tracks.push(new Track(i));
       this.L = 0; this.origin = 0; this.playing = false;
+      this.loop = true; this.loopWant = true;       // Loop an (wiederholen) oder aus (einmal bis zum Ende)
+      this.pos = 0;                                 // Position im Stand (Frames, 0 ≤ pos < L): hier geht es weiter
+      this.seekTo = null;                           // Sprung während der Wiedergabe: Ziel, sobald ausgeblendet
+      this.seekId = 0;                              // Kennung des zuletzt bearbeiteten Sprungs (Oberfläche)
+      this.endX = null;                             // Frame, an dem die Wiedergabe ohne Loop das Ende erreicht hat
+      this.segX = 0;                                // ab diesem Frame gilt der aktuelle Ursprung (Start, Sprung, Loop-Wechsel)
+      this.tapQ = null;                             // Tipp während eines Sprungs: wartet, bis der neue Ursprung gilt
+      this.smSeek = 1 - Math.exp(-1 / (0.0015 * sr)); // schnelle Ausblende vor einem Sprung (~1,5 ms)
       this.ops = []; this.open = null; this.uid = 0;
       this.jobs = [];
       this.lim = new Limiter(sr);
@@ -664,14 +682,11 @@
         case 'tap': this.tap(ti, m.x); break;
         case 'play':
           for (const t of this.tracks) t.endAt = null;
-          if (this.L > 0 && !this.playing) { this.startTransport(); this.emitState(); }
+          if (this.L > 0 && !this.playing) { this.startTransport(m.pos != null ? m.pos : this.pos); this.emitState(); }
           break;
-        case 'stop':
-          for (const t of this.tracks) t.endAt = null;
-          if (this.open) this.close(this.open, this.clampX(m.x), true);
-          this.playing = false;
-          this.emitState();
-          break;
+        case 'stop': this.pause(this.clampX(m.x)); break;  // Pause: Position bleibt (laufende Aufnahme endet)
+        case 'seek': this.seek(m.pos, m.id); break;
+        case 'import': this.importBuf(m); break;
         case 'lmute': {
           const t = this.tracks[ti];
           const ly = t && t.layers.find((l) => l.id === m.id);
@@ -717,6 +732,7 @@
           if (m.monitor != null) this.monT = m.monitor ? 1 : 0;
           if (m.echo != null) this.echoOn = !!m.echo;
           if (m.dubEnd != null) this.dubEnd = m.dubEnd === 'replace' ? 'replace' : 'stop';
+          if (m.loop != null) { this.loopWant = !!m.loop; this.applyLoop(); }
           if (m.autoStart != null) this.autoStart = !!m.autoStart;
           if (m.sens != null) this.setSens(m.sens);
           if (m.aligned != null) this.calOk = !!m.aligned;
@@ -764,23 +780,182 @@
       if (op) {
         this.close(op, x);
         if (op.t === t) { this.emitState(); return; }
-      } else if (this.playing && t.endAt !== null && x >= t.endAt - this.snapN(t) && x <= t.endAt + this.graceN(t)) {
-        // Stopp-Tipp kurz nach dem automatischen Rundenende: gehört noch zur fertigen Schicht
+      } else if ((this.playing || !this.loop) && t.endAt !== null && x >= t.endAt - this.snapN(t) && x <= t.endAt + this.graceN(t)) {
+        // Stopp-Tipp kurz nach dem automatischen Ende (Rundenende, ohne Loop auch das Ende der Aufnahme):
+        // gehört noch zur fertigen Schicht – startet weder eine neue Schicht noch die Wiedergabe
         t.endAt = null;
         this.emitState();
         return;
       }
       t.endAt = null;
       if (!t.layers.length) this.startRec(t, x);
-      else if (!this.playing) this.startTransport();
-      else this.startDub(t, x);
+      else if (!this.playing) this.startTransport(this.pos);
+      else if (this.seekTo !== null) {
+        // Sprung läuft noch (Ausblende): Die neue Schicht braucht den neuen Ursprung – nach dem Sprung beginnen (process)
+        this.tapQ = { ti, x };
+      } else this.startDub(t, x);
       this.emitState();
     }
 
-    startTransport() { this.playing = true; this.origin = this.f; this.playX = this.f; }
+    /**
+     * Wiedergabe ab Position pos. Klingt noch etwas (gerade erst angehalten, Ausblende läuft), wird wie bei einem
+     * Sprung erst ausgeblendet – ein neuer Ursprung mitten im Klang knackte.
+     */
+    startTransport(pos) {
+      const L = this.L;
+      pos = L > 0 ? Math.max(0, Math.min(L - 1, Math.round(+pos || 0))) : 0;
+      this.playing = true; this.playX = this.f; this.endX = null;
+      if (this.audible()) { this.seekTo = pos; return; }
+      this.origin = this.f - pos; this.pos = pos; this.seekTo = null; this.segX = this.f;
+      // Klingt noch ein Rest (unter −60 dB): Filter frisch, sonst klänge der alte Inhalt im EQ an der neuen Stelle nach
+      for (const t of this.tracks) if (t.g > 0) for (const ly of t.layers) if (ly.eq) ly.eq.settle();
+    }
 
-    newLayer(len) {
-      return { id: ++this.uid, buf: new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0, eqp: null, eq: null, eqv: 0, eqWait: null };
+    /** Klingt die Wiedergabe noch hörbar (Spur-Verstärkung über −60 dB)? */
+    audible() { for (const t of this.tracks) if (t.g > 1e-3) return true; return false; }
+
+    /** Position, die an Zeitachsen-Position x zu hören war (mit Loop zyklisch, ohne Loop 0 … L; nach dem Ende 0). */
+    posAt(x) {
+      const L = this.L;
+      if (!(L > 0)) return 0;
+      const v = Math.round(Math.max(x, this.segX) - this.origin);
+      if (this.loop) return mod(v, L);
+      return v < 0 || v >= L ? 0 : v;
+    }
+
+    /**
+     * Anhalten (Taste „Pause“/„Stopp“): Eine offene Aufnahme endet genau hier. Ohne Loop bleibt die Position für
+     * „Abspielen“ (Pause); mit Loop beginnt es danach wie bei einem Looper wieder von vorne (Stopp).
+     */
+    pause(x) {
+      for (const t of this.tracks) t.endAt = null;
+      const op = this.open, first = !!(op && op.first);
+      if (op) this.close(op, x, true);
+      if (first || (this.loop && this.playing)) this.pos = 0;      // erste Aufnahme bzw. Loop: wieder von vorne
+      else if (this.seekTo !== null) this.pos = this.seekTo;       // Sprung noch nicht vollzogen: dort weiter
+      else if (this.playing) this.pos = this.posAt(x);
+      this.seekTo = null; this.tapQ = null;
+      this.playing = false;
+      this.emitState();
+    }
+
+    /**
+     * Position setzen (Linie verschoben). Im Stand sofort; während der Wiedergabe nach kurzer Ausblende (process).
+     * Während einer Aufnahme (auch beim Warten auf den ersten Ton) nicht – die Schicht hängt am Ursprung.
+     * Die Kennung wird immer bestätigt, damit die Oberfläche ihre vorläufige Anzeige aufgibt.
+     */
+    seek(pos, id) {
+      if (id != null && Number.isFinite(+id)) this.seekId = +id;
+      const L = this.L;
+      pos = Math.round(+pos);
+      if (!(L > 0) || this.open || !Number.isFinite(pos)) { this.emitState(); return; }
+      pos = Math.max(0, Math.min(L - 1, pos));
+      for (const t of this.tracks) t.endAt = null;
+      this.endX = null;
+      if (this.playing && this.audible()) { this.seekTo = pos; return; }  // Zustand folgt nach dem Sprung
+      if (this.playing) { this.origin = this.f - pos; this.segX = this.f; }
+      this.seekTo = null;
+      this.pos = pos;
+      this.emitState();
+    }
+
+    /** Sprung vollziehen: Ab Frame x klingt Position seekTo. Filter beginnen frisch (der alte Klang ist ausgeblendet). */
+    applySeek(x) {
+      const pos = this.seekTo;
+      this.seekTo = null;
+      if (pos === null || !(this.L > 0)) return;
+      this.origin = x - pos; this.pos = pos; this.endX = null; this.segX = x;
+      for (const t of this.tracks) for (const ly of t.layers) if (ly.eq) ly.eq.settle();
+      this.emitState();
+    }
+
+    /**
+     * Ohne Loop am Ende angekommen (Frame E): anhalten, Position auf den Anfang. Eine wartende Schicht wird verworfen;
+     * eine laufende endet von selbst an ihrem Ende (= E), sobald ihr Eingang angekommen ist (runOp).
+     */
+    endPlay(E) {
+      this.playing = false; this.pos = 0; this.endX = E; this.seekTo = null; this.tapQ = null;
+      const op = this.open;
+      if (op && op.arm) { this.disarm(op); this.event('endNoRec', op.t.i); }
+      else if (op && op.k === 'dub' && op.end > E) op.end = E;
+      this.emitState();
+    }
+
+    /**
+     * Loop an/aus übernehmen – nicht während einer Aufnahme (deren Ende hängt davon ab; dann danach, siehe process).
+     * Ohne Loop endet die Wiedergabe am Ende der laufenden Runde: Ursprung auf deren Anfang legen.
+     */
+    applyLoop() {
+      if (this.open || this.loopWant === this.loop) return;
+      const L = this.L, XF = this.XF, M = XF + 2048;              // Abstand zum Ende: Ausblende plus größter Block
+      if (this.playing && L > 0 && this.seekTo === null) {
+        if (!this.loopWant && L - mod(this.f - this.origin, L) < M) return;   // Runde endet gleich: erst nach dem Umlauf
+        if (this.loopWant && this.origin + L - this.f < M) return;         // Ausblende am Ende läuft schon: zu Ende bringen
+      }
+      this.loop = this.loopWant;
+      if (!this.loop && this.playing && L > 0 && this.seekTo === null) { this.origin = this.f - mod(this.f - this.origin, L); this.segX = this.f; }
+      this.emitState();
+    }
+
+    /**
+     * Loop-Naht der ersten Aufnahme an den Loop-Zustand angleichen (Differenz addieren bzw. abziehen, betrifft nur die
+     * ersten XF Samples). Nicht, während genau dieser Bereich gelesen wird – dann im nächsten Block.
+     */
+    syncSeam(n) {
+      const want = this.loop;
+      for (const t of this.tracks) {
+        for (const ly of t.layers) {
+          if (!ly.seam || ly.seamOn === want) continue;
+          const b = ly.buf, d = ly.seam, len = b.length;
+          if (t.g > 0 || this.playing) {
+            const p = mod(this.f - this.origin, len);
+            if (p < d.length || p + n + d.length >= len) continue;   // der Bereich klingt gleich: später
+          }
+          const sg = want ? 1 : -1;
+          for (let j = 0; j < d.length && j < len; j++) b[j] += sg * d[j];
+          ly.seamOn = want;
+        }
+      }
+    }
+
+    newLayer(len, buf) {
+      return { id: ++this.uid, buf: buf || new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0, eqp: null, eq: null, eqv: 0, eqWait: null, name: '' };
+    }
+
+    /**
+     * Audiodatei als Schicht übernehmen (m.buf: mono, Abtastrate des Kerns; wird übernommen, nicht kopiert).
+     * Ohne Inhalt: erste Schicht, legt die Länge fest; Wiedergabe steht am Anfang. Sonst: weitere Schicht derselben
+     * Länge (die Oberfläche kürzt bzw. füllt mit Stille auf). Antwort: 'importDone' { id, ok, why, first }.
+     */
+    importBuf(m) {
+      const b = m.buf, t = this.tracks[0];
+      const done = (ok, why, first) => this.post({ type: 'importDone', id: m.id, ok, why: why || '', first: !!first });
+      if (!(b instanceof Float32Array) || !b.length) { done(false, 'bad'); return; }
+      if (this.open) { done(false, 'busy'); return; }               // erst die laufende Aufnahme beenden
+      for (let i = 0; i < b.length; i += 997) if (!Number.isFinite(b[i])) { done(false, 'bad'); return; }
+      const name = typeof m.name === 'string' ? m.name.slice(0, 60) : '';
+      const first = !t.layers.length;
+      if (first) {
+        if (b.length < this.minFirst) { done(false, 'short'); return; }
+        if (b.length > this.maxLen) { done(false, 'long'); return; }
+      } else if (b.length !== t.len) { done(false, 'len'); return; }
+      if (!first) this.flush(t);
+      if (!this.ensureRoom(b.length)) { done(false, this.fullEq ? 'fullEq' : 'full'); return; }
+      const ly = this.newLayer(b.length, b);
+      ly.name = name; ly.g = 0;                                     // weich einblenden, falls gerade abgespielt wird
+      if (first) {
+        this.ops.length = 0;
+        t.layers = [ly]; t.redo = []; t.len = b.length; t.state = 'play'; t.g = 0; t.endAt = null;
+        this.L = b.length; this.origin = this.f; this.playing = false; this.playX = this.f;
+        this.pos = 0; this.seekTo = null; this.endX = null; this.segX = this.f;
+      } else {
+        t.layers.push(ly); t.redo.length = 0;
+      }
+      const p = m.peaks;
+      if (p instanceof Float32Array && p.length === BINS && p.every((v) => v >= 0 && v < 1e3)) { ly.peaks = p; this.sendPeaks(t, ly); }
+      else this.queuePeaks(t, ly);
+      this.emitState();
+      done(true, '', first);
     }
 
     /** EQ einer Schicht (bereinigt). Ein Filter entsteht erst, wenn der EQ zum ersten Mal etwas bewirkt. */
@@ -801,6 +976,7 @@
         ref: null, refTape: null, echoOk: true, ig: this.igT, pre: null,
         arm: false, xa: x, xon: x, scan: x, ba: 0, bi: 0, hits: 0,                    // Warten auf den ersten Ton
         mode: '', end: Infinity, bak: null, bakR: null, rv: null, rk: 0, rvDone: 0,    // Rundenende
+        lin: false,                                                                    // ohne Loop: endet am Ende
       };
     }
 
@@ -814,13 +990,13 @@
 
     /** Overdub: legt eine neue, leere Schicht an und nimmt in sie hinein auf. */
     startDub(t, x) {
-      if (x < this.origin) x = this.origin;
+      if (x < this.segX) x = this.segX;                       // Tipp vor dem Start/Sprung: ab dort
       this.flush(t);
       if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return; }
       const ly = this.newLayer(t.len);
       t.layers.push(ly);
       const op = this.newOp('dub', t, x);
-      op.buf = ly.buf; op.layer = ly; op.mode = this.dubEnd;
+      op.buf = ly.buf; op.layer = ly; op.mode = this.loop ? this.dubEnd : 'stop';   // „Neu aufnehmen“ nur mit Loop
       if (this.echoOn) op.ref = new Float32Array(t.len);
       if (this.autoStart) this.arm(op, x); else this.begin(op, x);
       this.ops.push(op); this.open = op;
@@ -842,7 +1018,9 @@
         t.redo.length = 0;
         t.state = 'dub';
         if (op.ref) this.startPre(op);
-        op.end = op.mode === 'stop' ? x + t.len : Infinity;
+        // Ohne Loop (lin): spätestens am Ende der Aufnahme – dort ausgeblendet, nichts läuft über den Anfang
+        op.lin = !this.loop;
+        op.end = op.lin ? op.org + t.len : op.mode === 'stop' ? x + t.len : Infinity;
         if (op.mode === 'replace') {
           const G = this.revertN(t) + Math.round(0.5 * this.sr);
           op.bak = new Float32Array(G);
@@ -1133,6 +1311,7 @@
           if (!exact && ps + len - x <= this.snapN(t)) x = ps + len;  // kurz vor Rundenende: Runde fertig aufnehmen
         } else if (x > op.end || (!exact && op.end - x <= this.snapN(t))) x = op.end; // höchstens eine Runde
         op.x1 = Math.max(x, op.nx) + XF;
+        if (op.lin && op.x1 > op.end) op.x1 = Math.max(op.end, op.nx);  // ohne Loop: Ausblende vor dem Ende (add)
         if (ly && ly.hold) ly.until = op.x1 - XF;                       // Ersatz-Runde bleibt bis zu ihrem Ende stumm
         return true;
       }
@@ -1142,7 +1321,9 @@
         // nachträglich eingesammelt, dazu ein kurzer Nachlauf für die nahtlose Loop-Blende.
         const L = x - op.xon;
         if (L < this.minFirst) { this.cancel(op); this.event('short', t.i); return false; }
-        this.L = L; this.origin = op.x0; this.playing = true; this.playX = this.f;
+        // Mit Loop läuft er sofort nahtlos weiter; ohne Loop steht die Wiedergabe danach am Anfang
+        this.L = L; this.origin = op.x0; this.playing = this.loop; this.playX = this.f;
+        this.pos = 0; this.seekTo = null; this.endX = null; this.segX = op.x0;
         const ly = this.newLayer(L);
         t.layers = [ly]; t.redo = []; t.len = L; t.state = 'play'; t.g = 0;
         op.buf = ly.buf; op.layer = ly; op.tail = new Float32Array(XF); op.org = op.x0; op.x1 = op.x0 + L + XF;
@@ -1164,7 +1345,8 @@
       const rtape = op.refTape;
       op.refTape = null;
       if (rtape) op.ref = new Float32Array(len);
-      let start = mod(mod(this.f - this.origin, len) - off, len);
+      const p0 = this.playing ? mod(this.f - this.origin, len) : this.pos;
+      let start = mod(p0 - off, len);
       if (start >= n1) start = 0;
       const j = { kind: 'fill', t: op.t, buf: b, op, tape, rtape, off, n1, len, start, done: 0 };
       op.fill = j;
@@ -1220,6 +1402,7 @@
     maybeReset() {
       if (this.open || this.tracks.some((x) => x.layers.length)) return;
       this.L = 0; this.playing = false; this.ops.length = 0;
+      this.pos = 0; this.seekTo = null; this.endX = null;
     }
 
     /** Schreibt verfügbare Eingangssamples einer Aufnahme in ihr Ziel. */
@@ -1287,6 +1470,7 @@
       let g = 1;
       const di = x - op.x0;
       if (op.x1 !== Infinity) { const de = op.x1 - x; if (de < XF) g = de / XF; }
+      if (op.lin) { const de = op.end - x; if (de < XF) { const v = de > 0 ? de / XF : 0; if (v < g) g = v; } } // vor dem Ende
       let v;
       if (op.rv !== null && x >= op.rv) {
         // Naht zur wiederhergestellten Runde: Fortsetzung blendet in deren Anfang über
@@ -1317,20 +1501,23 @@
       this.drop(op);
       const t = op.t, ly = op.layer;
       if (ly) ly.hold = false;
-      if (op.k === 'rec' && op.first && op.tail) {
-        // Nahtlose Loop-Blende: Nachlauf (Fortsetzung des Endes) in den Anfang überblenden.
-        const b = op.buf, tail = op.tail, XF = tail.length, n = Math.min(XF, b.length);
+      if (op.k === 'rec' && op.first && op.tail && ly) {
+        // Nahtlose Loop-Blende: Nachlauf (Fortsetzung des Endes) in den Anfang überblenden – als Differenz gespeichert und
+        // nur mit Loop angewandt (syncSeam). Ohne Loop beginnt die Aufnahme so, wie sie aufgenommen wurde.
+        const b = op.buf, tail = op.tail, XF = tail.length, n = Math.min(XF, b.length), d = new Float32Array(n);
         for (let j = 0; j < n; j++) {
           const a = ((j + 0.5) / XF) * (Math.PI / 2);
-          b[j] = b[j] * Math.sin(a) + tail[j] * Math.cos(a);
+          d[j] = tail[j] * Math.cos(a) + b[j] * (Math.sin(a) - 1);
         }
+        ly.seam = d; ly.seamOn = false;
+        this.syncSeam(this.mix.length);
       }
       if (ly && t.layers.indexOf(ly) >= 0) {
         if (op.first || op.mode === 'replace') this.queuePeaks(t, ly); else this.sendPeaks(t, ly);
         if (op.ref && op.echoOk && this.echoOn && !op.first) {
           const len = ly.buf.length, la = Math.max(0, Math.min(this.LA, op.rtl - this.lim.D));
           const pre = op.pre && op.pre.done >= op.pre.n ? op.pre : null;
-          this.jobs.push({ kind: 'echo', t, ly, src: ly.buf, dst: new Float32Array(len), ref: op.ref, pos0: mod(op.x0 - op.org, len), n: op.nx - op.x0, ver: ly.ver, ig: op.ig, la, rtl: op.rtl, xf: this.XF, pre, gen: this.gen, done: 0 });
+          this.jobs.push({ kind: 'echo', t, ly, src: ly.buf, dst: new Float32Array(len), ref: op.ref, pos0: mod(op.x0 - op.org, len), n: op.nx - op.x0, ver: ly.ver, ig: op.ig, la, rtl: op.rtl, xf: this.XF, pre, gen: this.gen, lin: !!op.lin, done: 0 });
         }
       }
       op.ref = null; op.bak = null; op.bakR = null; op.pre = null;
@@ -1462,9 +1649,12 @@
       this.ops.length = 0; this.open = null;
       this.jobs = this.jobs.filter((j) => j.kind === 'export');
       this.esnap = null;
-      if (any) this.trash = { d: this.tracks.map((t) => (t.layers.length ? this.snap(t) : null)), L: this.L, playing: this.playing };
+      if (any) {
+        const pos = this.seekTo !== null ? this.seekTo : this.playing ? this.posAt(this.f) : this.pos;
+        this.trash = { d: this.tracks.map((t) => (t.layers.length ? this.snap(t) : null)), L: this.L, playing: this.playing, pos };
+      }
       for (const t of this.tracks) { for (const ly of t.layers) t.fading.push(ly); t.reset(); }
-      this.L = 0; this.playing = false;
+      this.L = 0; this.playing = false; this.pos = 0; this.seekTo = null; this.endX = null; this.tapQ = null;
       this.emitState();
     }
 
@@ -1475,7 +1665,8 @@
       if (this.tracks.some((t) => t.layers.length) || this.ops.length) { this.event('restoreFail', 0); return; }
       this.L = tr.L;
       tr.d.forEach((d, i) => { if (d) this.apply(this.tracks[i], d); });
-      if (tr.playing) this.startTransport();
+      this.pos = tr.pos > 0 && tr.pos < tr.L ? tr.pos : 0;
+      if (tr.playing) this.startTransport(this.pos);
       this.emitState();
     }
 
@@ -1649,7 +1840,7 @@
       if (j.done < len) return false;
       const pre = j.pre, tr = [j.dst.buffer, j.ref.buffer];
       if (pre) tr.push(pre.mic.buffer, pre.ref.buffer);
-      this.post({ type: 'echo', t: j.t.i, id: j.ly.id, ver: j.ver, buf: j.dst, ref: j.ref, pos0: j.pos0, n: j.n, sr: this.sr, ig: j.ig, la: j.la, rtl: j.rtl, xf: j.xf, pm: pre ? pre.mic : null, pr: pre ? pre.ref : null, pc: pre ? pre.pc : false, gen: j.gen }, tr);
+      this.post({ type: 'echo', t: j.t.i, id: j.ly.id, ver: j.ver, buf: j.dst, ref: j.ref, pos0: j.pos0, n: j.n, sr: this.sr, ig: j.ig, la: j.la, rtl: j.rtl, xf: j.xf, pm: pre ? pre.mic : null, pr: pre ? pre.ref : null, pc: pre ? pre.pc : false, gen: j.gen, lin: j.lin }, tr);
       return true;
     }
 
@@ -1720,7 +1911,13 @@
       let mix = this.mix, tmp = this.tmp;
       if (mix.length < n) { mix = this.mix = new Float32Array(n); tmp = this.tmp = new Float32Array(n); this.ltmp = new Float32Array(n); }
       mix.fill(0, 0, n);
-      const playing = this.playing, origin = this.origin;
+      if (this.loopWant !== this.loop) this.applyLoop();              // nach einer Aufnahme nachgeholt
+      this.syncSeam(n);
+      const playing = this.playing, origin = this.origin, seeking = this.seekTo !== null, XF = this.XF;
+      // Ohne Loop (oder gerade am Ende angehalten): Die letzten XF Frames vor dem Ende blenden aus, danach Stille –
+      // auch während die Wiedergabe nach dem Anhalten noch ausklingt
+      const songEnd = this.L > 0 && (!this.loop || this.endX !== null) ? origin + this.L : Infinity;
+      const tsm = seeking ? this.smSeek : sm;                         // vor einem Sprung schnell ausblenden
       for (let k = 0; k < this.ops.length; k++) {
         // „Neu aufnehmen“: Ab Runde 2 ist die Schicht stumm – man hört die vorige Runde nicht mit
         const op = this.ops[k], ly = op.layer;
@@ -1730,7 +1927,7 @@
         const t = this.tracks[ti];
         const active = t.layers.length > 0;
         if (!active && !t.fading.length) { t.g = 0; continue; }
-        const target = playing && active && t.state !== 'rec' ? 1 : 0;
+        const target = playing && active && t.state !== 'rec' && !seeking ? 1 : 0;
         let g = t.g;
         if (g === 0 && target === 0) {
           // Nichts klingt: Lautstärken und EQs springen auf ihr Ziel, Filter beginnen beim nächsten Start frisch
@@ -1750,10 +1947,29 @@
           this.mixEq(ly, 0, tmp, f, n, origin);
           if (ly.g === 0 && (!ly.eq || ly.eq.idle || ly.eq.quiet())) { t.fading.splice(k, 1); k--; } // EQ klingt erst aus
         }
-        for (let i = 0; i < n; i++) { g += (target - g) * sm; mix[i] += tmp[i] * g; }
+        if (songEnd - XF < fEnd) {
+          for (let i = 0; i < n; i++) {
+            g += (target - g) * tsm;
+            const r = songEnd - f - i, e = r >= XF ? 1 : r > 0 ? r / XF : 0;
+            mix[i] += tmp[i] * g * e;
+          }
+        } else for (let i = 0; i < n; i++) { g += (target - g) * tsm; mix[i] += tmp[i] * g; }
         t.g = Math.abs(g - target) < 1e-5 ? target : g;
         for (const ly of t.layers) if (ly.fixed) { ly.fixed = false; this.queuePeaks(t, ly); }
       }
+      // Sprung: sobald ausgeblendet, ab dem nächsten Block an der neuen Position weiter (erreicht die alte Position
+      // währenddessen das Ende, bleibt es dort still – angehalten wird nicht, der Sprung gilt)
+      if (seeking) {
+        if (this.seekTo !== null && !this.audible()) {
+          this.applySeek(fEnd);
+          // Während des Sprungs getippt: Die neue Schicht beginnt jetzt, am neuen Ursprung
+          const q = this.tapQ;
+          this.tapQ = null;
+          if (q && this.playing && !this.open && this.tracks[q.ti] && this.tracks[q.ti].layers.length) { this.startDub(this.tracks[q.ti], fEnd); this.emitState(); }
+        }
+      }
+      // Ohne Loop am Ende angekommen: anhalten, zurück auf den Anfang
+      else if (this.playing && fEnd >= songEnd) this.endPlay(songEnd);
 
       // 4b) Master-EQ auf die Summe der Schichten – nicht auf Messtöne und Mithören
       const meq = this.meq;
@@ -1925,10 +2141,12 @@
       this.post({
         type: 'state',
         L: this.L, origin: this.origin, playing: this.playing,
-        open: o ? { t: o.t.i, k: o.k, x0: o.x0, first: !!o.first, id: o.layer ? o.layer.id : 0, arm: !!o.arm, mode: o.mode, end: o.end < Infinity ? o.end : 0 } : null,
+        // Position im Stand, Loop, letzter bearbeiteter Sprung, Ende ohne Loop (Frame, 0 = keins), Sprung unterwegs (−1 = keiner)
+        pos: this.pos, loop: this.loop, seek: this.seekId, endX: this.endX === null ? 0 : this.endX, jump: this.seekTo === null ? -1 : this.seekTo, segX: this.segX,
+        open: o ? { t: o.t.i, k: o.k, x0: o.x0, first: !!o.first, id: o.layer ? o.layer.id : 0, arm: !!o.arm, mode: o.mode, end: o.end < Infinity ? o.end : 0, lin: !!o.lin } : null,
         tracks: this.tracks.map((t) => ({
           s: t.state, len: t.len,
-          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted, vol: l.vol, eq: l.eqp })),
+          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted, vol: l.vol, eq: l.eqp, name: l.name || '' })),
           undo: Math.max(0, t.layers.length - 1), redo: t.redo.length,
         })),
       });
@@ -2043,11 +2261,20 @@
     for (let o = 0; o < L; o += CK) { const e = Math.min(L, o + CK); eq.process(x.subarray(o, e), e - o); yield; }
   }
 
+  /** EQ von Anfang bis Ende (in place), wie beim Abspielen ohne Loop: Der Filter beginnt in Ruhe. */
+  function* eqLine(x, L, p, sr) {
+    const eq = new EqProc(sr), CK = 16384;
+    eq.set(p, true);
+    for (let o = 0; o < L; o += CK) { const e = Math.min(L, o + CK); eq.process(x.subarray(o, e), e - o); yield; }
+  }
+
   /**
-   * Eine nahtlose Runde des Mixes, wie sie klingt: Schichten mit Lautstärke und EQ, dann der Master-EQ, dann der Limiter
-   * gegen Übersteuern. Generator: gibt die Oberfläche zwischendurch frei (yield). Ergebnis: Float32Array oder null.
+   * Der Mix, wie er klingt: Schichten mit Lautstärke und EQ, dann der Master-EQ, dann der Limiter gegen Übersteuern.
+   * Mit Loop (lin = false) eine nahtlose Runde; ohne Loop einmal von Anfang bis Ende (Filter und Limiter beginnen in
+   * Ruhe, kurze Ein- und Ausblende wie beim Abspielen). Generator: gibt die Oberfläche zwischendurch frei (yield).
+   * Ergebnis: Float32Array oder null.
    */
-  function* mixSteps(layers, L, sr, meq) {
+  function* mixSteps(layers, L, sr, meq, lin) {
     const act = (layers || []).filter((l) => l && l.buf && l.buf.length && l.vol > 0);
     if (!act.length || !(L > 0)) return null;
     const mix = new Float32Array(L);
@@ -2062,13 +2289,25 @@
         continue;
       }
       for (let i = 0; i < L; i++) { dst[i] = b[q] * v; if (++q === len) q = 0; if ((i & 65535) === 65535) yield; }
-      yield* eqCycle(dst, L, p, sr);
+      yield* (lin ? eqLine(dst, L, p, sr) : eqCycle(dst, L, p, sr));
       for (let i = 0; i < L; i++) { mix[i] += dst[i]; if ((i & 65535) === 65535) yield; }
       yield;
     }
     const mp = eqSanitize(meq);
-    if (meq && !eqFlat(mp)) yield* eqCycle(mix, L, mp, sr);
+    if (meq && !eqFlat(mp)) yield* (lin ? eqLine(mix, L, mp, sr) : eqCycle(mix, L, mp, sr));
     const lim = new Limiter(sr), D = lim.D, out = new Float32Array(L);
+    if (lin) {
+      // Limiter frisch; seine Vorausschau (D) wird ausgeglichen, am Ende schieben D Nullen den Rest heraus
+      for (let i = 0; i < L + D; i++) {
+        let y = lim.run(i < L ? mix[i] : 0);
+        if (i >= D) { if (y > 1) y = 1; else if (y < -1) y = -1; out[i - D] = y; }
+        if ((i & 65535) === 65535) yield;
+      }
+      const fi = Math.min(L, Math.max(1, Math.round(0.002 * sr))), fo = Math.min(L, Math.max(1, Math.round(0.008 * sr)));
+      for (let i = 0; i < fi; i++) out[i] *= i / fi;                 // Anfang: 2 ms
+      for (let r = 1; r <= fo; r++) out[L - r] *= r / fo;            // Ende: wie beim Abspielen ohne Loop
+      return out;
+    }
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < L; i++) {
         let y = lim.run(mix[i]);
@@ -2080,8 +2319,8 @@
   }
 
   /** Wie mixSteps, in einem Zug. */
-  function renderMix(layers, L, sr, meq) {
-    const it = mixSteps(layers, L, sr, meq);
+  function renderMix(layers, L, sr, meq, lin) {
+    const it = mixSteps(layers, L, sr, meq, lin);
     for (;;) { const r = it.next(); if (r.done) return r.value; }
   }
 
@@ -2636,7 +2875,8 @@
     if (!(X instanceof Float32Array) || !(RF instanceof Float32Array) || RF.length !== X.length || !(sr >= 8000)) return null;
     const len = X.length, N = Math.min(len, Math.max(0, Math.floor(+m.n) || 0));
     if (N < Math.round(0.75 * sr)) return null;                   // zu kurz für eine verlässliche Schätzung
-    const full = N >= len, pos0 = mod(Math.floor(+m.pos0) || 0, len);
+    // Ganze Runde zyklisch nur mit Loop – ohne Loop lief vor dem Anfang nicht das Ende der Aufnahme (m.lin)
+    const full = N >= len && !m.lin, pos0 = mod(Math.floor(+m.pos0) || 0, len);
     const PM = m.pm instanceof Float32Array && m.pr instanceof Float32Array && m.pm.length === m.pr.length && m.pm.length >= sr ? m.pm : null;
     const PR = PM ? m.pr : null, P = PM ? PM.length : 0;
 
