@@ -804,11 +804,25 @@
     startTransport(pos) {
       const L = this.L;
       pos = L > 0 ? Math.max(0, Math.min(L - 1, Math.round(+pos || 0))) : 0;
+      this.refill(pos);
       this.playing = true; this.playX = this.f; this.endX = null;
       if (this.audible()) { this.seekTo = pos; return; }
       this.origin = this.f - pos; this.pos = pos; this.seekTo = null; this.segX = this.f;
       // Klingt noch ein Rest (unter −60 dB): Filter frisch, sonst klänge der alte Inhalt im EQ an der neuen Stelle nach
       for (const t of this.tracks) if (t.g > 0) for (const ly of t.layers) if (ly.eq) ly.eq.settle();
+    }
+
+    /**
+     * Läuft noch das Einsetzen der ersten Aufnahme (Job 'fill'), soll es dort weitermachen, wo die Wiedergabe jetzt liest
+     * (nach Start, Sprung): von vorn ab dieser Stelle – Kopieren ist wiederholbar, es wird höchstens doppelt kopiert.
+     */
+    refill(pos) {
+      for (const j of this.jobs) {
+        if (j.kind !== 'fill' || j.done >= j.n1) continue;
+        let s = mod(pos - j.off, j.len);
+        if (s >= j.n1) s = 0;
+        j.start = s; j.done = 0;
+      }
     }
 
     /** Klingt die Wiedergabe noch hörbar (Spur-Verstärkung über −60 dB)? */
@@ -850,6 +864,7 @@
       pos = Math.round(+pos);
       if (!(L > 0) || this.open || !Number.isFinite(pos)) { this.emitState(); return; }
       pos = Math.max(0, Math.min(L - 1, pos));
+      this.refill(pos);
       for (const t of this.tracks) t.endAt = null;
       this.endX = null;
       if (this.playing && this.audible()) { this.seekTo = pos; return; }  // Zustand folgt nach dem Sprung
@@ -876,7 +891,7 @@
     endPlay(E) {
       this.playing = false; this.pos = 0; this.endX = E; this.seekTo = null; this.tapQ = null;
       const op = this.open;
-      if (op && op.arm) { this.disarm(op); this.event('endNoRec', op.t.i); }
+      if (op && op.arm) { op.t.endAt = E; this.disarm(op); this.event('endNoRec', op.t.i); }   // später Abbruch-Tipp: zählt noch dazu
       else if (op && op.k === 'dub' && op.end > E) op.end = E;
       this.emitState();
     }
