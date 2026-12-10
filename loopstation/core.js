@@ -648,6 +648,7 @@
       this.pEvery = Math.round(sr * 0.12); this.pCount = 0;
       this.ipk = 0; this.rpk = 0; this.clips = 0; this.opk = 0;
       this.calib = null; this.trash = null;
+      this.ltrash = null;                           // zuletzt entfernte Spur { t, ly, k } – für „Rückgängig“
       this.preN = Math.round(8 * sr);               // Vorlauf für die Echo-Schätzung (s. startPre)
       this.playX = 0;                               // Zeitachsen-Position, ab der die Wiedergabe läuft
       this.monLast = -Infinity;                     // bis hierher war Mithören an (Frame)
@@ -717,9 +718,11 @@
         case 'meq': this.meqp = eqSanitize(m.eq); this.meqv++; this.meq.set(this.meqp); break;
         case 'undo': this.undo(ti); break;
         case 'redo': this.redo(ti); break;
+        case 'ldel': this.delLayer(ti, m.id); break;      // eine beliebige Spur entfernen
+        case 'lundel': this.undelLayer(); break;          // … und zurückholen („Rückgängig“)
         case 'clearAll': this.clearAll(); break;
         case 'restore': this.restore(); break;
-        case 'dropTrash': this.trash = null; break;
+        case 'dropTrash': this.trash = null; this.ltrash = null; break;
         case 'commit':
           // App wird verlassen: genau jetzt beenden (das Mikrofon schließt gleich)
           if (this.open) { this.close(this.open, this.f - 1, true); this.emitState(); }
@@ -951,7 +954,8 @@
     }
 
     newLayer(len, buf) {
-      return { id: ++this.uid, buf: buf || new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0, eqp: null, eq: null, eqv: 0, eqWait: null, name: '' };
+      // full: reicht über die ganze Länge (erste Aufnahme, geladene Datei) – auch wo sie still ist (Anzeige als Clip)
+      return { id: ++this.uid, buf: buf || new Float32Array(len), muted: false, vol: 1, g: 1, peaks: new Float32Array(BINS), pdirty: false, merging: false, ver: 0, next: null, xf: 0, fixed: false, hold: false, until: 0, eqp: null, eq: null, eqv: 0, eqWait: null, name: '', full: false };
     }
 
     /**
@@ -974,7 +978,7 @@
       if (!first) this.flush(t);
       if (!this.ensureRoom(b.length)) { done(false, this.fullEq ? 'fullEq' : 'full'); return; }
       const ly = this.newLayer(b.length, b);
-      ly.name = name; ly.g = 0;                                     // weich einblenden, falls gerade abgespielt wird
+      ly.name = name; ly.g = 0; ly.full = true;                     // weich einblenden, falls gerade abgespielt wird
       if (first) {
         this.ops.length = 0;
         t.layers = [ly]; t.redo = []; t.len = b.length; t.state = 'play'; t.g = 0; t.endAt = null;
@@ -1376,6 +1380,7 @@
         this.L = L; this.origin = op.x0; this.playing = this.loop; this.playX = this.f;
         this.pos = 0; this.seekTo = null; this.endX = null; this.segX = op.x0;
         const ly = this.newLayer(L);
+        ly.full = true;
         t.layers = [ly]; t.redo = []; t.len = L; t.state = 'play'; t.g = 0;
         op.buf = ly.buf; op.layer = ly; op.tail = new Float32Array(XF); op.org = op.x0; op.x1 = op.x0 + L + XF;
         this.startFill(op, 0);
@@ -1603,7 +1608,8 @@
     echoFix(ti, m) {
       const t = this.tracks[ti];
       if (!t || !(m.buf instanceof Float32Array)) return;
-      const ly = t.layers.find((l) => l.id === m.id) || t.redo.find((l) => l.id === m.id);
+      const lt = this.ltrash && this.ltrash.t === t && this.ltrash.ly.id === m.id ? this.ltrash.ly : null;
+      const ly = t.layers.find((l) => l.id === m.id) || t.redo.find((l) => l.id === m.id) || lt;
       if (!ly || ly.ver !== m.ver || ly.merging || m.buf.length !== ly.buf.length) return;
       ly.next = m.buf; ly.xf = 0;
       if (t.layers.indexOf(ly) < 0 && t.fading.indexOf(ly) < 0) this.swapNow(ly);
@@ -1676,8 +1682,59 @@
       const fi = t.fading.indexOf(ly);
       if (fi >= 0) t.fading.splice(fi, 1); else { ly.g = 0; if (ly.eq) ly.eq.settle(); }
       t.layers.push(ly);
-      this.sendPeaks(t, ly);
+      this.backPeaks(t, ly);
       this.emitState();
+    }
+
+    /**
+     * Eine beliebige Schicht entfernen (kurze Ausblende, wie „Letzte Spur weg“). Nicht während einer Aufnahme. Die
+     * Schicht bleibt bis „dropTrash“ (Meldung weg) bzw. zur nächsten Entfernung für „Rückgängig“ (undelLayer)
+     * erhalten. Die letzte verbliebene Schicht: wie „Alles löschen“.
+     */
+    delLayer(ti, id) {
+      const t = this.tracks[ti];
+      if (!t || this.open || !t.layers.some((l) => l.id === id)) return;
+      t.endAt = null;
+      this.flush(t);                                  // Einsetzen und Zusammenführen erst abschließen
+      const k = t.layers.findIndex((l) => l.id === id);
+      if (k < 0) return;                              // beim Zusammenführen in einer anderen aufgegangen
+      if (t.layers.length <= 1) { this.clearAll(); this.event('cleared', ti); return; }
+      const ly = t.layers[k];
+      // Nur eine eben beendete Aufnahme dieser Schicht endet hier (mit Ausblende); andere Spuren sammeln ihren
+      // Nachlauf weiter ein
+      for (const o of this.ops.slice()) if (o.layer === ly) this.cut(o);
+      t.layers.splice(k, 1);
+      t.fading.push(ly);
+      this.ltrash = { t, ly, k };
+      this.emitState();
+      this.event('deleted', ti);
+    }
+
+    /**
+     * Die zuletzt entfernte Schicht an ihren Platz zurückholen. Eine laufende Aufnahme läuft weiter (sie schreibt in
+     * ihre eigene Schicht). Wurde die Schicht inzwischen für Speicher verworfen: Meldung statt stillem Nichts.
+     */
+    undelLayer() {
+      const tr = this.ltrash;
+      this.ltrash = null;
+      if (!tr) { this.event('restoreFail', 0); return; }
+      const t = tr.t, ly = tr.ly;
+      if (!t.layers.length || ly.buf.length !== t.len) { this.event('restoreFail', t.i); return; }
+      this.flush(t);
+      const fi = t.fading.indexOf(ly);
+      if (fi >= 0) t.fading.splice(fi, 1); else { ly.g = 0; if (ly.eq) ly.eq.settle(); }
+      t.layers.splice(Math.min(tr.k, t.layers.length), 0, ly);
+      this.backPeaks(t, ly);
+      this.emitState();
+    }
+
+    /**
+     * Eine zurückgeholte Schicht zeigt sofort ihre Wellenform; wurde deren Berechnung verworfen, während die Schicht
+     * fehlte (z. B. nach der Echo-Bereinigung), wird sie neu berechnet.
+     */
+    backPeaks(t, ly) {
+      this.sendPeaks(t, ly);
+      if (ly.pstale) this.queuePeaks(t, ly);
     }
 
     snap(t) {
@@ -1689,7 +1746,7 @@
       t.fading = t.fading.filter((ly) => d.layers.indexOf(ly) < 0);
       for (const ly of t.layers) { ly.hold = false; if (ly.eq) ly.eq.settle(); }
       t.state = 'play'; t.g = 0; t.endAt = null;
-      for (const ly of t.layers) this.sendPeaks(t, ly);
+      for (const ly of t.layers) this.backPeaks(t, ly);
     }
 
     /** Alles löschen – die Schichten blenden kurz aus statt hart abzubrechen; „Rückgängig“ holt sie zurück. */
@@ -1698,6 +1755,8 @@
       for (const t of this.tracks) this.finishOpsOf(t);
       const any = this.tracks.some((t) => t.layers.length);
       this.ops.length = 0; this.open = null;
+      this.ltrash = null;                             // eine einzeln entfernte Spur kommt nicht in ein leeres Projekt zurück
+      for (const j of this.jobs) if (j.kind === 'peaks') j.ly.pstale = true;
       this.jobs = this.jobs.filter((j) => j.kind === 'export');
       this.esnap = null;
       if (any) {
@@ -1727,6 +1786,7 @@
       const count = (arr) => { for (const ly of arr) s += ly.buf.length; };
       for (const t of this.tracks) { count(t.layers); count(t.redo); }
       if (this.trash) for (const d of this.trash.d) if (d) { count(d.layers); count(d.redo); }
+      if (this.ltrash) s += this.ltrash.ly.buf.length;
       for (const j of this.jobs) if (j.kind === 'merge') s -= j.b.buf.length; // wird gleich frei
       return s;
     }
@@ -1738,7 +1798,7 @@
     ensureRoom(need) {
       if (this.memUsed() + need <= this.budget) return true;
       for (const t of this.tracks) t.redo.length = 0;
-      this.trash = null;
+      this.trash = null; this.ltrash = null;
       let used = this.memUsed();
       this.fullEq = false;
       while (used + need > this.budget) {
@@ -1771,15 +1831,24 @@
     // ───────────────────────── Hintergrund-Aufträge (portionsweise) ─────────────────────────
     runJobs(all) {
       for (let k = 0; k < this.jobs.length; k++) {
-        if (this.stepJob(this.jobs[k], all)) { this.jobs.splice(k, 1); k--; }
+        const j = this.jobs[k];
+        if (this.stepJob(j, all)) k = this.unjob(j, k);
       }
+    }
+
+    /** Erledigten Auftrag entfernen – nach Identität: queuePeaks kann davor liegende Aufträge entfernt haben. */
+    unjob(j, k) {
+      const i = this.jobs.indexOf(j);
+      if (i < 0) return k - 1;
+      this.jobs.splice(i, 1);
+      return i - 1;
     }
 
     /** Laufende Einsetz- und Zusammenführ-Aufträge sofort abschließen (selten nötig). */
     flush(t) {
       for (let k = 0; k < this.jobs.length; k++) {
         const j = this.jobs[k];
-        if ((j.kind === 'fill' || j.kind === 'merge') && (!t || j.t === t)) { this.stepJob(j, true); this.jobs.splice(k, 1); k--; }
+        if ((j.kind === 'fill' || j.kind === 'merge') && (!t || j.t === t)) { this.stepJob(j, true); k = this.unjob(j, k); }
       }
     }
 
@@ -1840,6 +1909,7 @@
       }
       if (j.done < len) return false;
       t.layers.splice(t.layers.indexOf(B), 1);
+      A.full = A.full || B.full;
       // B klingt mit seinem EQ womöglich noch nach: Bei gleichem, eingeschwungenem EQ übernimmt A den Zustand
       // (nahtlos), sonst klingt B leer aus (Puffer ist jetzt null) und verschwindet danach von selbst.
       if (B.eq && !B.eq.idle) {
@@ -1858,13 +1928,14 @@
     eqLater(ly) { if (ly.eqWait) { const v = ly.eqWait; ly.eqWait = null; this.setLayerEq(ly, v); } }
 
     queuePeaks(t, ly) {
+      ly.pstale = false;
       this.jobs = this.jobs.filter((j) => !(j.kind === 'peaks' && j.ly === ly));
       this.jobs.push({ kind: 'peaks', t, ly, buf: ly.buf, k: 0, acc: new Float32Array(BINS) });
     }
 
     peaksStep(j, budget) {
       const b = j.buf;
-      if (j.t.layers.indexOf(j.ly) < 0) return true;
+      if (j.t.layers.indexOf(j.ly) < 0) { j.ly.pstale = true; return true; } // kommt sie zurück: neu berechnen
       const len = b.length;
       while (budget > 0 && j.k < BINS) {
         const a = Math.floor((j.k * len) / BINS), e = Math.floor(((j.k + 1) * len) / BINS);
@@ -2197,7 +2268,7 @@
         open: o ? { t: o.t.i, k: o.k, x0: o.x0, first: !!o.first, id: o.layer ? o.layer.id : 0, arm: !!o.arm, mode: o.mode, end: o.end < Infinity ? o.end : 0, lin: !!o.lin } : null,
         tracks: this.tracks.map((t) => ({
           s: t.state, len: t.len,
-          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted, vol: l.vol, eq: l.eqp, name: l.name || '' })),
+          layers: t.layers.map((l) => ({ id: l.id, muted: l.muted, vol: l.vol, eq: l.eqp, name: l.name || '', full: !!l.full })),
           undo: Math.max(0, t.layers.length - 1), redo: t.redo.length,
         })),
       });
