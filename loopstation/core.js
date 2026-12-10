@@ -797,7 +797,7 @@
         // startet auch die Wiedergabe nicht – sonst liefe sie, ohne dass aufgenommen wird.
         if (rec && !this.canDub(t, this.pos)) { this.emitState(); return; }
         this.startTransport(this.pos);
-        if (rec) { if (this.seekTo !== null) this.tapQ = { ti, x: this.f }; else this.startDub(t, this.f); }
+        if (rec) { if (this.seekTo !== null) this.tapQ = { ti, x: this.f, ready: true }; else this.startDub(t, this.f, true); }
       } else if (this.seekTo !== null) {
         // Sprung läuft noch (Ausblende): Die neue Schicht braucht den neuen Ursprung – nach dem Sprung beginnen (process)
         this.tapQ = { ti, x };
@@ -1021,20 +1021,29 @@
     }
 
     /** Overdub: legt eine neue, leere Schicht an und nimmt in sie hinein auf. */
-    /** Kann im Stand ab Position pos eine neue Schicht beginnen? Sonst Meldung (ohne Loop am Ende, Speicher voll). */
+    /**
+     * Kann im Stand ab Position pos eine neue Schicht beginnen? Sonst Meldung (ohne Loop am oder kurz vor dem Ende,
+     * Speicher voll). Schafft dabei Platz wie startDub – das danach mit ready nicht noch einmal prüft.
+     */
     canDub(t, pos) {
-      if (!this.loop && t.len - pos <= this.XF) { this.event('atEnd', t.i); return false; }
+      if (!this.loop && t.len - pos < this.minFirst) { this.event('atEnd', t.i); return false; }
       this.flush(t);
       if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return false; }
       return true;
     }
 
-    startDub(t, x) {
+    /**
+     * Neue Schicht ab Zeitachsen-Position x. ready: canDub hat schon Platz geschafft – nicht noch einmal flush(), sonst
+     * liefe eine gerade begonnene Zusammenführung in einem Stück im Audio-Thread (Aussetzer) statt nach und nach.
+     */
+    startDub(t, x, ready) {
       if (x < this.segX) x = this.segX;                       // Tipp vor dem Start/Sprung: ab dort
-      // Ohne Loop ganz am Ende: nichts mehr aufzunehmen – keine leere Spur (die Wiedergabe endet gleich)
-      if (!this.loop && this.origin + t.len - x <= this.XF) { this.event('endNoRec', t.i); return; }
-      this.flush(t);
-      if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return; }
+      // Ohne Loop am oder kurz vor dem Ende (unter 1/4 s): keine fast leere Spur – die Wiedergabe endet gleich
+      if (!this.loop && this.origin + t.len - x < this.minFirst) { this.event('endNoRec', t.i); return; }
+      if (!ready) {
+        this.flush(t);
+        if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return; }
+      }
       const ly = this.newLayer(t.len);
       t.layers.push(ly);
       const op = this.newOp('dub', t, x);
@@ -2007,7 +2016,7 @@
           // Während des Sprungs getippt: Die neue Schicht beginnt jetzt, am neuen Ursprung
           const q = this.tapQ;
           this.tapQ = null;
-          if (q && this.playing && !this.open && this.tracks[q.ti] && this.tracks[q.ti].layers.length) { this.startDub(this.tracks[q.ti], fEnd); this.emitState(); }
+          if (q && this.playing && !this.open && this.tracks[q.ti] && this.tracks[q.ti].layers.length) { this.startDub(this.tracks[q.ti], fEnd, q.ready); this.emitState(); }
         }
       }
       // Ohne Loop am Ende angekommen: anhalten, zurück auf den Anfang
