@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9X76TrDfmUt3ldS+CSEg4I9z40UMxfnUnUBEpQQtCbs=' 'sha256-AASZobu8RTxozE7n0aP6qDPYFHc6ClpN06KvZbyRVJM=' 'self' blob:; style-src 'sha256-Kvf9Jklg5sYv0CFP9WmfWgV+orunLWw0gySefxz4x6Q='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9X76TrDfmUt3ldS+CSEg4I9z40UMxfnUnUBEpQQtCbs=' 'sha256-xHC07KGwCDoxHTPuYCgtTwjGxHTYif0pojxJU+OPbs0=' 'self' blob:; style-src 'sha256-gKtIjvdPla0mjcu7h4acJzY8MBlZwBQ/Rve+m6MTHsQ='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -479,9 +479,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     left: calc((100% - min(100%, 1000px)) / 2 + var(--gutter) + var(--colw) / 2);
     max-width: min(520px, var(--colw));
   }
-  /* Solange eine Meldung über dem Ende der Liste liegt: Platz darunter, damit sich die unterste Spur (und ihr X)
-     über die Meldung scrollen lässt */
-  .app[data-toast] .s-list::after { content: ""; flex: none; height: 64px; }
+  /* Meldungen liegen über dem Ende der Liste: Platz unter der untersten Spur, damit sie sich (samt X) darüber scrollen
+     lässt. Immer da, nicht nur mit Meldung – sonst sprängen die Spuren, wenn die Meldung verschwindet. Nicht in der
+     leeren Liste: Die Anleitung bleibt mittig. */
+  .s-arr:not([data-n="0"]) .s-list::after { content: ""; flex: none; height: 64px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -4383,7 +4384,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.6494978';
+  const VERSION = '1.0.0325ef9';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -5265,7 +5266,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     }
     const n = rows.length;                                     // wie die Liste: auch die erste, noch offene Aufnahme
     const arr = $('#s-arr');
-    if (arr.dataset.n !== String(n)) { arr.dataset.n = String(n); drawGrid(); }
+    if (arr.dataset.n !== String(n)) {
+      arr.dataset.n = String(n);
+      drawGrid();
+      if (!n) list.scrollTop = 0;                               // leer: die Anleitung von oben, nicht an der alten Stelle
+    }
     const cnt = $('#s-count');
     cnt.textContent = String(n);
     cnt.hidden = !n;
@@ -6201,7 +6206,6 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     b.onclick = null;
     if (act) { b.textContent = act; b.onclick = () => { hideToast(true); fn(); }; }
     el.hidden = false;
-    $('#app').toggleAttribute('data-toast', true);
     el.style.animation = 'none';
     void el.offsetWidth;
     el.style.animation = '';
@@ -6222,7 +6226,6 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     clearMeq = null;
     toastHold = false;
     $('#toast').hidden = true;
-    $('#app').toggleAttribute('data-toast', false);
     if (toastTrash && !acted) post({ type: 'dropTrash' });
     toastTrash = false;
   }
@@ -7190,11 +7193,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     // Markierte Spur: Eine Berührung außerhalb ihres roten X hebt die Markierung auf. Auf der markierten Spur selbst tut
     // sie sonst nichts (die abgedunkelten Knöpfe schalten nicht), anderswo wirkt sie danach wie sonst.
     // Kurz nach dem Entfernen per X: Berührungen der Liste zählen nicht – der zweite Klick eines Doppelklicks träfe die
-    // Spur, die an ihren Platz rückt (Lautstärke, Lautsprecher, EQ).
+    // Spur, die an ihren Platz rückt (Lautstärke, Lautsprecher, EQ). Auch ihr Halten markiert nichts: Das lange Drücken
+    // meldet das Handy trotzdem (contextmenu), die Spur soll es nicht nach einem früheren Druck beurteilen.
     document.addEventListener('pointerdown', (e) => {
       const tg = e.target;
       if (performance.now() < DEL.until && tg && tg.closest && tg.closest('#s-list')) {
-        DEL.eat = true; e.preventDefault(); e.stopPropagation(); return;
+        DEL.eat = true; e.preventDefault(); e.stopPropagation();
+        for (const o of SV.rows.values()) if (o.b.contains(tg)) o.cancelPress(e);
+        return;
       }
       DEL.eat = false;
       if (!SEL.key) return;
