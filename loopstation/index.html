@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jb42JpvXbvQChe7AkE6xdkXcMrJ+ea586rFVyGuuKOs=' 'sha256-14bKoYGVk+CGOjBj72f9nqYSeOE86XFeT2QaPyPkW+k=' 'self' blob:; style-src 'sha256-B55X7NdOVpQsH2ay6/FTISD/W9PXnnsH8tpWHsdsQo8='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LgC1qKVG/jlzgl5OceYa7Z9j75GbzSwxd33cUtgOaoM=' 'sha256-P1bRTVRJsH/52aqcN0ncvxW8KO/pdvSF+8xofbkAiRI=' 'self' blob:; style-src 'sha256-B55X7NdOVpQsH2ay6/FTISD/W9PXnnsH8tpWHsdsQo8='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -2032,7 +2032,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         // startet auch die Wiedergabe nicht – sonst liefe sie, ohne dass aufgenommen wird.
         if (rec && !this.canDub(t, this.pos)) { this.emitState(); return; }
         this.startTransport(this.pos);
-        if (rec) { if (this.seekTo !== null) this.tapQ = { ti, x: this.f }; else this.startDub(t, this.f); }
+        if (rec) { if (this.seekTo !== null) this.tapQ = { ti, x: this.f, ready: true }; else this.startDub(t, this.f, true); }
       } else if (this.seekTo !== null) {
         // Sprung läuft noch (Ausblende): Die neue Schicht braucht den neuen Ursprung – nach dem Sprung beginnen (process)
         this.tapQ = { ti, x };
@@ -2256,20 +2256,29 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     }
 
     /** Overdub: legt eine neue, leere Schicht an und nimmt in sie hinein auf. */
-    /** Kann im Stand ab Position pos eine neue Schicht beginnen? Sonst Meldung (ohne Loop am Ende, Speicher voll). */
+    /**
+     * Kann im Stand ab Position pos eine neue Schicht beginnen? Sonst Meldung (ohne Loop am oder kurz vor dem Ende,
+     * Speicher voll). Schafft dabei Platz wie startDub – das danach mit ready nicht noch einmal prüft.
+     */
     canDub(t, pos) {
-      if (!this.loop && t.len - pos <= this.XF) { this.event('atEnd', t.i); return false; }
+      if (!this.loop && t.len - pos < this.minFirst) { this.event('atEnd', t.i); return false; }
       this.flush(t);
       if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return false; }
       return true;
     }
 
-    startDub(t, x) {
+    /**
+     * Neue Schicht ab Zeitachsen-Position x. ready: canDub hat schon Platz geschafft – nicht noch einmal flush(), sonst
+     * liefe eine gerade begonnene Zusammenführung in einem Stück im Audio-Thread (Aussetzer) statt nach und nach.
+     */
+    startDub(t, x, ready) {
       if (x < this.segX) x = this.segX;                       // Tipp vor dem Start/Sprung: ab dort
-      // Ohne Loop ganz am Ende: nichts mehr aufzunehmen – keine leere Spur (die Wiedergabe endet gleich)
-      if (!this.loop && this.origin + t.len - x <= this.XF) { this.event('endNoRec', t.i); return; }
-      this.flush(t);
-      if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return; }
+      // Ohne Loop am oder kurz vor dem Ende (unter 1/4 s): keine fast leere Spur – die Wiedergabe endet gleich
+      if (!this.loop && this.origin + t.len - x < this.minFirst) { this.event('endNoRec', t.i); return; }
+      if (!ready) {
+        this.flush(t);
+        if (!this.ensureRoom(this.echoOn ? 2 * (t.len + this.preN) : t.len)) { this.event(this.fullEq ? 'fullEq' : 'full', t.i); return; }
+      }
       const ly = this.newLayer(t.len);
       t.layers.push(ly);
       const op = this.newOp('dub', t, x);
@@ -3242,7 +3251,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
           // Während des Sprungs getippt: Die neue Schicht beginnt jetzt, am neuen Ursprung
           const q = this.tapQ;
           this.tapQ = null;
-          if (q && this.playing && !this.open && this.tracks[q.ti] && this.tracks[q.ti].layers.length) { this.startDub(this.tracks[q.ti], fEnd); this.emitState(); }
+          if (q && this.playing && !this.open && this.tracks[q.ti] && this.tracks[q.ti].layers.length) { this.startDub(this.tracks[q.ti], fEnd, q.ready); this.emitState(); }
         }
       }
       // Ohne Loop am Ende angekommen: anhalten, zurück auf den Anfang
@@ -4283,7 +4292,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.73c22a2';
+  const VERSION = '1.0.80c1428';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -4735,7 +4744,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   function stopPress(ts) {
     if (!audioReady() || !(ST.playing || ST.open || (ST.L && pausedPos() > 0))) return;
     if (TL.drag) endDrag(false);                               // Stopp mitten im Ziehen: Ziehen endet, ohne zu springen
-    TL.pend = null;
+    if (TL.pend) TL.pend.dead = true;                          // Linie in einer Spur: Geste gilt nicht mehr, auch ihr Klick
     TL.show = null;                                            // eine noch nicht bestätigte Stelle gilt nicht mehr
     post({ type: 'stop', x: timelineAt(ts) });
   }
@@ -4756,14 +4765,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const rt = !o ? 'Aufnehmen (Enter)' : o.arm ? 'Warten abbrechen (Enter)' : 'Aufnahme beenden (Enter)';   // Maus: Name als Tooltip
     if (rec.title !== rt) rec.title = rt;
     rec.setAttribute('aria-pressed', String(!!o));
-    play.disabled = !L || !!o;
     play.setAttribute('aria-pressed', String(!!ST.playing));
     const pt = ST.playing ? 'Anhalten (Leertaste)' : 'Abspielen (Leertaste)';
     if (play.title !== pt) play.title = pt;
     const pz = $('#t-pause'), sp = $('#t-stop'), a = document.activeElement;
-    const pzOff = !(ST.playing || o), spOff = !(ST.playing || o || (L && pausedPos() > 0));
-    // Eine Taste mit Fokus, die sich gleich sperrt (Pause, Stopp): Fokus auf Abspielen bzw. Aufnehmen, sonst ginge er verloren
-    if ((a === pz && pzOff) || (a === sp && spOff)) (play.disabled ? rec : play).focus();
+    const plOff = !L || !!o, pzOff = !(ST.playing || o), spOff = !(ST.playing || o || (L && pausedPos() > 0));
+    // Eine Taste mit Fokus, die sich gleich sperrt: Fokus auf Abspielen bzw. Aufnehmen (nie gesperrt), sonst ginge er verloren
+    if ((a === play && plOff) || (a === pz && pzOff) || (a === sp && spOff)) (plOff ? rec : play).focus();
+    play.disabled = plOff;
     pz.disabled = pzOff;
     sp.disabled = spOff;
   }
@@ -5834,7 +5843,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     });
     g.addEventListener('pointermove', (e) => {
       const p = TL.pend;
-      if (!p || p.id !== e.pointerId) return;
+      if (!p || p.id !== e.pointerId || p.dead) return;
       const dx = e.clientX - p.x0, dy = e.clientY - p.y0;
       if (!TL.drag) {
         if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { TL.pend = null; return; }   // senkrecht: Liste scrollt
@@ -5851,6 +5860,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const p = TL.pend;
       if (!p || p.id !== e.pointerId) return;
       TL.pend = null;
+      if (p.dead) { TL.noClick = performance.now() + 300; return; }   // von Stopp beendet: der Klick danach springt nicht
       if (TL.drag && TL.drag.ref === el.lane) { TL.noClick = performance.now() + 300; endDrag(e.type === 'pointerup'); }
     };
     g.addEventListener('pointerup', up);
