@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tV5mYDZtjCWe6YxU5weRr/rGW15t8agrq7Ek2RwCpHo=' 'sha256-tByV1BEfPC5dPk8BWKYt09nTqtDMxuxQACL93i+qU2w=' 'self' blob:; style-src 'sha256-SNCKksZV2K+oODG2Jk7h73wITxsIKwi1XCACuSqjqVE='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jPRpsPxmwkAiEQ4tOGyRYG9lOVtKYXj5ZGHKIKbbAp8=' 'sha256-Nj292tHzYc46USaOZkL5q8fxBkQYXku1va4ojSLf7M4=' 'self' blob:; style-src 'sha256-uLEZB3ubQ/w+d7ZtjqIbuw1pFyLr5zvOW3Sf1rbF0sY='; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -118,7 +118,7 @@ button { cursor: pointer; }
 /* Loop-Schalter: an = alles wiederholt sich (Loopstation), aus = einmal bis zum Ende (DAW) */
 .loop-sw { position: relative; display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 8px 0 10px; border-radius: 12px; color: var(--ink-2); font-size: 15px; font-weight: 700; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .loop-sw input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
-.loop-sw .sw { width: 42px; height: 26px; margin-top: 0; flex: none; }
+.loop-sw .sw { width: 42px; height: 26px; margin-top: 0; flex: none; background: var(--idle); }   /* auf dem Seitengrund: deutlicher als die Schalter in Fenstern */
 .loop-sw .sw::after { width: 20px; height: 20px; }
 .loop-sw input:checked + .sw { background: var(--play); }
 .loop-sw input:checked + .sw::after { transform: translateX(16px); }
@@ -231,6 +231,11 @@ input[type="range"]:disabled { opacity: .35; }
   font-size: 14.5px; line-height: 1.3; box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
   animation: rise .18s ease-out;
 }
+/* Hochformat: höchstens zwei Zeilen – eine dritte reichte in „Letzte Spur weg“ und den Knopf daneben (Screenreader lesen
+   alles). Im kompakten Querformat liegen Meldungen über der Liste bzw. unter den Links: dort ohne Grenze. */
+@media (orientation: portrait), (min-height: 521px) {
+  #toast-msg { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}
 .toast button {
   flex: none; height: 36px; padding: 0 12px; border: 0; border-radius: 9px;
   background: transparent; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
@@ -244,7 +249,7 @@ input[type="range"]:disabled { opacity: .35; }
   padding: calc(20px + env(safe-area-inset-top, 0px)) var(--gutter-r) calc(20px + env(safe-area-inset-bottom, 0px)) var(--gutter);
 }
 .intro-in { width: 100%; max-width: 420px; margin: auto; display: grid; gap: 16px; }
-.intro-art { width: min(56vw, 30dvh, 210px); height: auto; justify-self: center; margin-bottom: 4px; }
+.intro-art { width: min(52vw, 27dvh, 200px); height: auto; justify-self: center; margin-bottom: 4px; }   /* kleiner als früher: Logo und Texte brauchen etwas mehr Platz, „Starten“ bleibt ohne Scrollen sichtbar */
 .ia-glow { fill: none; stroke: var(--play); stroke-width: 10; opacity: .1; }
 .ia-base { fill: none; stroke: var(--ring-base); stroke-width: 7; }
 .ia-arc { fill: none; stroke: var(--play); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 384 566; }
@@ -253,7 +258,7 @@ input[type="range"]:disabled { opacity: .35; }
 .ia-wave { fill: var(--play); opacity: .85; }
 .ia-dot { fill: var(--rec); }
 .intro h1 { margin: 0; font-size: clamp(34px, 9vw, 44px); line-height: 1.05; letter-spacing: -.025em; }
-.intro h1 .wordmark { height: clamp(58px, 16vw, 76px); width: auto; aspect-ratio: 64 / 42; }
+.intro h1 .wordmark { height: clamp(46px, 12.5vw, 60px); width: auto; aspect-ratio: 64 / 42; }
 .lead { margin: -4px 0 0; font-size: 17px; color: var(--ink-2); }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 .steps li { display: flex; align-items: center; gap: 12px; font-size: 16px; }
@@ -435,6 +440,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 @media (max-width: 359px) {
   .toast { max-width: calc(100vw - 16px); font-size: 13.5px; }
 }
+/* Sehr schmal (320 px, iPhone SE mit Zoom): Hinweiszeile etwas kleiner, damit jeder Hinweis in zwei Zeilen passt */
+@media (max-width: 339px) { .coach-text { font-size: 13px; } }
 @media (orientation: landscape) and (max-height: 520px) {
   /* Kopfzeile: Logo | Pegel | Knöpfe; darunter Bereichsleiste | Hinweis. Die Leiste reicht in die Pegel-Spalte,
      damit Spalte 1 so breit bleibt wie das Logo und der Pegel nicht schrumpft, wenn die Zahl der Spuren wächst. */
@@ -512,7 +519,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
 
 /* Spuren: neueste oben – oben die Wellenform (antippen: an/aus), darunter der Lautstärke-Regler */
-.s-list { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.s-list { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 2px; scrollbar-width: none; }
+.s-list::-webkit-scrollbar { display: none; }   /* ein Scrollbalken machte die Spuren schmaler als die Zeitleiste: Linien lägen versetzt */
 .s-layer {
   --lc: var(--l1);
   position: relative; flex: none; display: flex; flex-direction: column; width: 100%;
@@ -549,7 +557,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 }
 .s-chip.l { left: 10px; max-width: calc(100% - 132px); }
 .s-lt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.s-chip.l::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--lc); }
+.s-chip.l::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--lc); }
 .s-chip.r { right: 10px; font-size: 14px; font-weight: 650; }
 .s-chip svg { width: 18px; height: 18px; }
 .s-layer[data-st="off"] { background: var(--bg-2); }
@@ -571,10 +579,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .s-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .s-steps li { display: flex; align-items: center; gap: 12px; }
 .s-empty b { color: var(--ink); }
-.s-or { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-3); }
+.s-or { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .s-or::before, .s-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .s-load { width: 100%; min-height: 44px; }
-.s-load-hint { margin: -4px 0 0; font-size: 13.5px; line-height: 1.35; color: var(--ink-3); text-align: center; }
+.s-load-hint { margin: -4px 0 0; font-size: 13.5px; line-height: 1.35; color: var(--ink-2); text-align: center; }
 @media (max-height: 799px) { .s-load-hint { display: none; } }
 /* Weitere Audiodatei als Spur: unauffällig am Ende der Liste */
 .s-add {
@@ -803,6 +811,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     left: calc((100% + min(100%, 1000px)) / 2 - var(--gutter-r) - max(180px, (min(100%, 1000px) - var(--gutter) - var(--gutter-r)) * .26) / 2);
     max-width: max(180px, (min(100%, 1000px) - var(--gutter) - var(--gutter-r)) * .26); flex-wrap: wrap;
   }
+  /* schmale Spalte: bis drei Zeilen (eine vierte reichte über „Als Datei speichern“) */
+  .app[data-page="1"] ~ .toast #toast-msg { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
 }
 </style>
 </head>
@@ -842,7 +853,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   <header class="top">
     <div class="brand"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><svg class="wordmark" role="img" aria-label="TinyDAW"><use href="#i-brand"/></svg></div>
     <div class="top-actions">
-      <label class="loop-sw" id="loop-sw"><span class="loop-t">Loop</span><input type="checkbox" id="loop" role="switch" aria-describedby="loop-d"><span class="sw" aria-hidden="true"></span><span class="vh" id="loop-d">An: Alles wiederholt sich endlos. Aus: Es läuft einmal bis zum Ende.</span></label>
+      <label class="loop-sw" id="loop-sw"><span class="loop-t">Loop</span><input type="checkbox" id="loop" role="switch" aria-describedby="loop-d"><span class="sw" aria-hidden="true"></span></label><span class="vh" id="loop-d">An: Alles wiederholt sich endlos. Aus: Es läuft einmal bis zum Ende.</span>
       <button class="ibtn" id="btn-help" type="button" aria-label="Hilfe"><svg aria-hidden="true"><use href="#i-help"/></svg></button>
       <button class="ibtn" id="btn-settings" type="button" aria-label="Einstellungen"><svg aria-hidden="true"><use href="#i-sliders"/></svg></button>
     </div>
@@ -930,15 +941,15 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       <circle class="ia-dot" cx="100" cy="100" r="17"/>
     </svg>
     <h1 id="intro-title"><svg class="wordmark" role="img" aria-label="TinyDAW"><use href="#i-brand"/></svg></h1>
-    <p class="lead">Dein Mini-Tonstudio: aufnehmen, Spuren übereinanderlegen, zu deinen Songs singen. Einmal durch oder als Loop. Direkt im Browser, auf deinem Handy.</p>
+    <p class="lead">Dein Mini-Tonstudio: aufnehmen, Spuren übereinanderlegen, zu deinen Songs singen.</p>
     <ol class="steps">
       <li><span class="led rec" aria-hidden="true"></span><span><b>Tippen und losspielen</b> – die Aufnahme startet mit deinem ersten Ton</span></li>
-      <li><span class="led play" aria-hidden="true"></span><span><b>Nochmal tippen</b> – die Aufnahme ist fertig</span></li>
-      <li><span class="led dub" aria-hidden="true"></span><span><b>Beim Abspielen tippen</b> – darüber aufnehmen</span></li>
+      <li><span class="led play" aria-hidden="true"></span><span><b>Nochmal tippen</b> – Aufnahme fertig</span></li>
+      <li><span class="led dub" aria-hidden="true"></span><span><b>Beim Abspielen tippen</b> – neue Spur</span></li>
     </ol>
     <div class="privacy">
       <svg aria-hidden="true"><use href="#i-lock"/></svg>
-      <p><b>Privat.</b> Alles bleibt auf deinem Gerät: keine Uploads, kein Konto, kein Tracking. Auch Audiodateien, die du lädst, verlassen dein Gerät nicht. Aufnahmen verschwinden beim Schließen, außer du speicherst sie als Datei.</p>
+      <p><b>Privat.</b> Alles bleibt auf deinem Gerät, auch geladene Dateien: keine Uploads, kein Konto, kein Tracking. Aufnahmen verschwinden beim Schließen, außer du speicherst sie.</p>
     </div>
     <button class="btn primary big" id="btn-start" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg><span id="start-label">Mikrofon freigeben und starten</span></button>
     <p class="start-error" id="start-error" role="alert" hidden></p>
@@ -1969,11 +1980,25 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     startTransport(pos) {
       const L = this.L;
       pos = L > 0 ? Math.max(0, Math.min(L - 1, Math.round(+pos || 0))) : 0;
+      this.refill(pos);
       this.playing = true; this.playX = this.f; this.endX = null;
       if (this.audible()) { this.seekTo = pos; return; }
       this.origin = this.f - pos; this.pos = pos; this.seekTo = null; this.segX = this.f;
       // Klingt noch ein Rest (unter −60 dB): Filter frisch, sonst klänge der alte Inhalt im EQ an der neuen Stelle nach
       for (const t of this.tracks) if (t.g > 0) for (const ly of t.layers) if (ly.eq) ly.eq.settle();
+    }
+
+    /**
+     * Läuft noch das Einsetzen der ersten Aufnahme (Job 'fill'), soll es dort weitermachen, wo die Wiedergabe jetzt liest
+     * (nach Start, Sprung): von vorn ab dieser Stelle – Kopieren ist wiederholbar, es wird höchstens doppelt kopiert.
+     */
+    refill(pos) {
+      for (const j of this.jobs) {
+        if (j.kind !== 'fill' || j.done >= j.n1) continue;
+        let s = mod(pos - j.off, j.len);
+        if (s >= j.n1) s = 0;
+        j.start = s; j.done = 0;
+      }
     }
 
     /** Klingt die Wiedergabe noch hörbar (Spur-Verstärkung über −60 dB)? */
@@ -2015,6 +2040,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       pos = Math.round(+pos);
       if (!(L > 0) || this.open || !Number.isFinite(pos)) { this.emitState(); return; }
       pos = Math.max(0, Math.min(L - 1, pos));
+      this.refill(pos);
       for (const t of this.tracks) t.endAt = null;
       this.endX = null;
       if (this.playing && this.audible()) { this.seekTo = pos; return; }  // Zustand folgt nach dem Sprung
@@ -2041,7 +2067,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     endPlay(E) {
       this.playing = false; this.pos = 0; this.endX = E; this.seekTo = null; this.tapQ = null;
       const op = this.open;
-      if (op && op.arm) { this.disarm(op); this.event('endNoRec', op.t.i); }
+      if (op && op.arm) { op.t.endAt = E; this.disarm(op); this.event('endNoRec', op.t.i); }   // später Abbruch-Tipp: zählt noch dazu
       else if (op && op.k === 'dub' && op.end > E) op.end = E;
       this.emitState();
     }
@@ -4171,7 +4197,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 (function () {
   'use strict';
 
-  const VERSION = '1.0.d35a330';
+  const VERSION = '1.0.7e1cfcc';
   const Tools = window.LoopTools;
   if (!Tools) {
     // Der Audio-Kern fehlt (z. B. vom Browser blockiert): klare Meldung statt einer Start-Taste, die nichts tut
@@ -4492,7 +4518,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       // Das Echo zeigt, wann der Lautsprecher wirklich im Mikrofon ankommt. Weicht das von der
       // eingestellten Latenz ab, wird die Spur passend verschoben und die Latenz übernommen.
       if ((res.sig || 0) >= 12 && Math.abs(lag) >= Math.round(0.002 * sr)) {
-        if (m.lin) shift(res.buf, lag); else rotate(res.buf, lag);   // ohne Loop: nichts läuft über Anfang oder Ende
+        if (m.lin) shift(res.buf, lag, m.xf); else rotate(res.buf, lag);   // ohne Loop: nichts läuft über Anfang oder Ende
         tuned = autoLatency(m, lag, sr);
       }
       if (res.q >= 0) post({ type: 'echoInfo', q: res.q, ig: m.ig, lag, rtl: m.rtl, gen: m.gen });
@@ -4517,12 +4543,18 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     b.set(head, n - k);
   }
 
-  /** Puffer linear verschieben: neu[p] = alt[p + k], was herausfällt, ist weg, der Rest wird still (ohne Loop). */
-  function shift(b, k) {
+  /**
+   * Puffer linear verschieben: neu[p] = alt[p + k], was herausfällt, ist weg, der Rest wird still (ohne Loop). Der neue
+   * Rand, an dem abgeschnitten wurde, wird über xf Samples geblendet – sonst knackte es dort, sobald Loop an ist.
+   */
+  function shift(b, k, xf) {
     const n = b.length;
     if (!k) return;
     if (Math.abs(k) >= n) { b.fill(0); return; }
     if (k > 0) { b.copyWithin(0, k); b.fill(0, n - k); } else { b.copyWithin(-k, 0, n + k); b.fill(0, 0, -k); }
+    const F = Math.min(n, Math.max(1, Math.floor(+xf) || 384));
+    if (k > 0) for (let j = 0; j < F; j++) b[j] *= j / F;               // Anfang abgeschnitten: einblenden
+    else for (let r = 1; r <= F; r++) b[n - r] *= r / F;               // Ende abgeschnitten: ausblenden (wie add())
   }
 
   /** Latenz aus dem Echo übernehmen (nicht, wenn eine Messung schon stimmig ist). Liefert die neuen ms oder 0. */
@@ -4547,7 +4579,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     else if (name === 'full') showToast('Speicher voll. Lösche Spuren oder speichere den Mix als Datei.');
     else if (name === 'fullEq') showToast('Speicher voll. Stell die EQs der Spuren gleich (etwa Neutral) oder lösche Spuren.');
     else if (name === 'restoreFail') showToast('Wiederherstellen nicht möglich, es wurde inzwischen neu aufgenommen.');
-    else if (name === 'endNoRec') showToast('Ende erreicht. Es wurde nichts aufgenommen.');
+    else if (name === 'endNoRec') infoToast('Ende erreicht. Es wurde nichts aufgenommen.');
   }
 
   // ───────────── Bedienung ─────────────
@@ -4604,7 +4636,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     // Hat der eigene Tipp die Bedeutung gerade geändert (Pause → Zum Anfang), zählt ein zweiter Tipp gleich danach nicht:
     // Sonst ginge die eben gemerkte Stelle durch einen Doppeltipp verloren
     const now = performance.now(), pr = SV.press;
-    if (now - pr.t < 600 && pr.k !== SV.tk) return;
+    if (now - pr.t < 600 && pr.k === 'pause' && SV.tk === 'start') return;   // nur dieser Wechsel; Abspielen/Stopp bleibt sofort
     SV.press = { t: now, k: SV.tk };
     if (ST.playing || ST.open) post({ type: 'stop', x: timelineAt(ts) });
     else if (ST.L) { if ($('#app').dataset.page === '1') post({ type: 'play' }); else seekUi(0); }
@@ -4656,14 +4688,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (o && o.arm) return waitLong() ? WAIT_LONG : 'Spiel los: Die Aufnahme startet mit deinem ersten Ton. Antippen bricht ab.';
     if (o && o.k === 'rec') return ST.loop ? 'Aufnahme läuft. Spiel deine Phrase und tippe am Ende auf den großen Knopf.' : 'Aufnahme läuft. Tippe auf den großen Knopf, wenn du fertig bist.';
     if (o && o.k === 'dub') {
-      if (o.lin) return 'Neue Spur wird aufgenommen. Tippe, wenn du fertig bist. Am Ende hört sie von selbst auf.';
+      if (o.lin) return 'Neue Spur läuft. Tippe, wenn du fertig bist – am Ende stoppt sie selbst.';
       return o.mode === 'replace' ? 'Jede Runde ersetzt die vorige. Tippe auf den großen Knopf, sobald eine Runde gepasst hat.' : 'Neue Spur wird aufgenommen. Sie endet nach einer Runde von selbst.';
     }
     if (!ST.L) return S.autoStart ? 'Tippe auf den großen Knopf und spiel los. Die Aufnahme startet mit deinem ersten Ton.' : 'Tippe auf den großen Knopf und spiel los.';
     const n = (ST.tracks[0].layers || []).length;
     if (!ST.playing) {
       if (pausedPos() > 0) return 'Angehalten. Tippe in die Leiste darunter, um eine andere Stelle zu wählen.';
-      return n === 1 ? 'Tippe auf „Abspielen“ zum Anhören. Während es läuft, nimmt „Neue Spur“ dich dazu auf.' : 'Tippe auf „Abspielen“. Eine andere Stelle wählst du in der Leiste darunter.';
+      return n === 1 ? 'Tippe auf „Abspielen“. Beim Abspielen nimmt dich „Neue Spur“ dazu auf.' : 'Tippe auf „Abspielen“. Eine andere Stelle wählst du in der Leiste darunter.';
     }
     if (n === 1) return (ST.loop ? 'Dein Loop läuft.' : 'Wiedergabe läuft.') + ' Tippe auf „Neue Spur“ und spiel dazu.';
     return ST.loop ? 'Dein Loop läuft. Spur antippen: aus/an. Regler darunter: Lautstärke.' : 'Wiedergabe läuft. Spur antippen: aus/an. Regler darunter: Lautstärke.';
@@ -4895,12 +4927,19 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       drawEqButton(el, row);
       drawRow(el);
     });
-    for (const [k, el] of SV.rows) if (!seen.has(k)) { el.b.remove(); SV.rows.delete(k); }
+    let lost = false;
+    for (const [k, el] of SV.rows) {
+      if (seen.has(k)) continue;
+      if (TL.pend && TL.pend.el === el) TL.pend = null;         // Druck auf ihre Linie: verfällt mit ihr
+      if (TL.drag && TL.drag.ref === el.tog) lost = true;
+      el.b.remove(); SV.rows.delete(k);
+    }
     const n = rows.length;                                     // wie die Liste: auch die erste, noch offene Aufnahme
     const cnt = $('#s-count');
     cnt.textContent = String(n);
     cnt.hidden = !n;
     $('#tab-layers').setAttribute('aria-label', n ? 'Spuren: ' + n : 'Spuren');
+    if (lost) endDrag(false);   // die gezogene Zeile ist weg (Rückgängig, Zusammenführen): nichts übernehmen, Zeitleiste wieder frei
   }
 
   /** Lineare Wellenform einer Spur – gleiche Breite wie der Loop-Balken, Höhe folgt der Lautstärke. */
@@ -5392,6 +5431,13 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const imp = !E.ready || IMP.busy || !!ST.open;
     $('#s-load').disabled = imp;
     $('#s-add').disabled = imp;
+    if (SV.imp !== IMP.busy) {                                   // Ladeanzeige am Knopf (keine Meldung, die „Rückgängig“ verdrängt)
+      SV.imp = IMP.busy;
+      $('span', $('#s-load')).textContent = IMP.busy ? 'Datei wird geladen …' : 'Audiodatei laden';
+      $('span', $('#s-add')).textContent = IMP.busy ? 'Datei wird geladen …' : 'Audiodatei als Spur laden';
+      $('#s-load').setAttribute('aria-busy', String(IMP.busy));
+      $('#s-add').setAttribute('aria-busy', String(IMP.busy));
+    }
     $('#s-add').hidden = !(ST.tracks[0].layers || []).length;
     renderRows();
   }
@@ -5506,6 +5552,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     bar.addEventListener('pointercancel', end);
     bar.addEventListener('lostpointercapture', end);
     bar.addEventListener('keydown', (e) => {
+      // Leertaste/Enter braucht ein Schieberegler nicht: wie überall der große Knopf (auch fürs Fußpedal)
+      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); mainTap(e.timeStamp); return; }
       if (!seekable()) return;
       const L = ST.L, cur = pausedOrNow(), sec = (e.shiftKey ? 5 : 1) * E.sr;
       const v = { ArrowLeft: cur - sec, ArrowDown: cur - sec, ArrowRight: cur + sec, ArrowUp: cur + sec, PageDown: cur - 0.1 * L, PageUp: cur + 0.1 * L, Home: 0, End: L - 1 }[e.key];
@@ -5526,7 +5574,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     const g = el.grab;
     g.addEventListener('pointerdown', (e) => {
       if ((e.pointerType === 'mouse' && e.button !== 0) || !seekable() || ST.playing || TL.drag) return;
-      TL.pend = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: pausedPos() };
+      TL.pend = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: pausedPos(), el };
       try { g.setPointerCapture(e.pointerId); } catch (err) { /* nicht unterstützt */ }
     });
     g.addEventListener('pointermove', (e) => {
@@ -5599,7 +5647,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     }
     // Schieberegler für Screenreader: Wert höchstens einmal pro Sekunde neu (sonst ständige Ansagen)
     const sec = Math.floor(pos / E.sr), aria = L ? sec + '|' + Math.round(L / E.sr) : st;
-    if (TL.aria !== aria) {
+    if (TL.aria !== aria && !(ST.playing && document.activeElement === bar && !TL.show)) {
       TL.aria = aria;
       bar.setAttribute('aria-valuemax', String(Math.round(L / E.sr)));
       bar.setAttribute('aria-valuenow', String(L ? sec : 0));
@@ -5687,6 +5735,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     if (sticky) toastMs = 60000;                                // bleibt, bis die nächste Meldung sie ersetzt (z. B. „Datei wird geladen …“)
     if (!toastHold) toastTimer = setTimeout(() => hideToast(false), toastMs);
   }
+  /** Steht gerade eine Meldung mit Knopf (Rückgängig, Wiederherstellen …)? Die darf ein bloßer Hinweis nicht verdrängen. */
+  const actionToast = () => !$('#toast').hidden && !$('#toast-act').hidden;
+  function infoToast(msg) { if (!actionToast()) showToast(msg); }
   function holdToast(on) {
     toastHold = on;
     clearTimeout(toastTimer);
@@ -6068,7 +6119,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
   // Spur dazu, ab dem Anfang – auf die Länge gekürzt oder mit Stille aufgefüllt. Mono, Abtastrate des Audio-Kerns.
   const IMP = { busy: false, id: 0, job: null };
   // Dekodiert wird die ganze Datei (übernommen werden höchstens 3 Minuten): Bei komprimierten Formaten wäre eine große
-  // Datei eine sehr lange Aufnahme – das sprengte den Speicher des Handys. Unkomprimiert ist das Verhältnis fest.
+  // Datei eine sehr lange Aufnahme – das sprengte den Speicher des Handys. Deshalb Grenzen für Größe und Dauer.
   /** Größte Datei in MB: unkomprimiert 100, FLAC 50, sonst (MP3, M4A, OGG …) 20 – je etwa 10 bis 20 Minuten. */
   function importMaxMb(f) {
     const n = f.name || '', t = f.type || '';
@@ -6079,10 +6130,22 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 
   function pickFile() {
     if (!E.ready || IMP.busy) return;
-    if (ST.open) { showToast('Erst die laufende Aufnahme beenden, dann eine Datei laden.'); return; }
+    if (ST.open) { infoToast('Erst die laufende Aufnahme beenden, dann eine Datei laden.'); return; }
     const inp = $('#file-in');
     inp.value = '';
     inp.click();
+    // Android-App: Öffnet die Hülle keine Dateiauswahl, bliebe der Knopf stumm – dann ein Hinweis
+    if (NATIVE && !(typeof NATIVE.canPickAudio === 'function' && NATIVE.canPickAudio())) {
+      let moved = false;
+      const mark = () => { moved = true; };
+      window.addEventListener('blur', mark, { once: true });
+      document.addEventListener('visibilitychange', mark, { once: true });
+      setTimeout(() => {
+        window.removeEventListener('blur', mark);
+        document.removeEventListener('visibilitychange', mark);
+        if (!moved && !IMP.busy) infoToast('Dateien laden geht in dieser App-Version nicht. Öffne TinyDAW dafür im Browser.');
+      }, 1500);
+    }
   }
 
   /** decodeAudioData als Promise – auch in älteren Browsern, die nur Rückrufe kennen. */
@@ -6094,60 +6157,129 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     });
   }
 
+  /**
+   * Dauer einer Datei vor dem Dekodieren (nur Kopfdaten, lokal über eine blob:-Adresse): Dekodiert wird sonst die ganze
+   * Datei, und eine sehr lange sprengte den Speicher. NaN, wenn der Browser es nicht verrät (dann zählt die Größe).
+   */
+  function probeDuration(file) {
+    return new Promise((res) => {
+      let url = '', a = null, done = false, tm = 0;
+      const fin = (v) => {
+        if (done) return;
+        done = true;
+        clearTimeout(tm);
+        if (a) { a.onloadedmetadata = a.onerror = a.ondurationchange = null; a.removeAttribute('src'); try { a.load(); } catch (e) { /* egal */ } }
+        if (url) URL.revokeObjectURL(url);
+        res(v);
+      };
+      tm = setTimeout(() => fin(NaN), 1500);
+      try {
+        a = new Audio();
+        a.preload = 'metadata';
+        a.muted = true;
+        a.onloadedmetadata = () => {
+          if (Number.isFinite(a.duration)) { fin(a.duration); return; }
+          // WebM aus MediaRecorder (mit Zeitscheiben) hat keine Dauer im Kopf: ans Ende springen, dann kennt der Browser sie
+          a.ondurationchange = () => { if (Number.isFinite(a.duration)) fin(a.duration); };
+          try { a.currentTime = 1e9; } catch (e) { fin(NaN); }
+        };
+        a.onerror = () => fin(NaN);
+        url = URL.createObjectURL(file);
+        a.src = url;
+      } catch (e) { fin(NaN); }
+    });
+  }
+
+  /** Generator in Portionen (≤ ms) abarbeiten, damit Oberfläche und Ton flüssig bleiben. Ergebnis: Rückgabewert. */
+  function runSteps(it, ms) {
+    return new Promise((res, rej) => {
+      const step = () => {
+        const t0 = performance.now();
+        try {
+          for (;;) {
+            const r = it.next();
+            if (r.done) { res(r.value); return; }
+            if (performance.now() - t0 > ms) break;
+          }
+        } catch (e) { rej(e); return; }
+        setTimeout(step, 0);
+      };
+      setTimeout(step, 0);
+    });
+  }
+
+  /**
+   * Mono-Mischung (Mittel der Kanäle) auf n Frames, kurze Blenden gegen Knacken – am Anfang und am Ende der Datei (mit
+   * Loop springt das Ende in den Anfang), an einem Schnitt etwas länger –, dazu die Wellenform. Portionsweise (yield).
+   */
+  function* mixdownSteps(audio, n, sr) {
+    const m = Math.min(n, audio.length), C = audio.numberOfChannels, cut = audio.length > n, mono = new Float32Array(n), CK = 65536;
+    for (let c = 0; c < C; c++) {
+      const d = audio.getChannelData(c);
+      for (let a = 0; a < m; a += CK) { const e = Math.min(m, a + CK); for (let i = a; i < e; i++) mono[i] += d[i]; yield; }
+    }
+    const k = 1 / Math.max(1, C);
+    for (let a = 0; a < m; a += CK) {
+      const e = Math.min(m, a + CK);
+      for (let i = a; i < e; i++) { const v = mono[i] * k; mono[i] = v === v ? v : 0; }   // NaN aus kaputten Dateien
+      yield;
+    }
+    const fade = (from, len, up) => {
+      for (let j = 0; j < len && from + j < n; j++) { const g = 0.5 - 0.5 * Math.cos((Math.PI * (j + 0.5)) / len); mono[from + j] *= up ? g : 1 - g; }
+    };
+    const FD = Math.max(1, Math.round(0.0025 * sr)), FC = Math.max(1, Math.round(0.008 * sr));
+    fade(0, Math.min(FD, m), true);
+    const fl = Math.min(cut ? FC : FD, m);
+    fade(m - fl, fl, false);
+    const BN = Tools.BINS, peaks = new Float32Array(BN);
+    for (let b = 0; b < BN; b++) {
+      const a = Math.floor((b * n) / BN), e = Math.floor(((b + 1) * n) / BN);
+      let mx = 0;
+      for (let i = a; i < e; i++) { const v = mono[i] < 0 ? -mono[i] : mono[i]; if (v > mx) mx = v; }
+      peaks[b] = mx;
+      if ((b & 15) === 15) yield;
+    }
+    return { mono, peaks, cut, pad: audio.length < n };
+  }
+
   /** Dateiname ohne Endung, gekürzt: Er steht im Etikett der Spur. */
   const fileTitle = (f) => String((f && f.name) || '').replace(/\.[a-z0-9]{1,5}$/i, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  /** Für Meldungen kürzer (höchstens zwei Zeilen); der ganze Name steht in der Spur. */
+  const shortTitle = (t) => (t.length <= 18 ? t : (t.slice(0, 17).replace(/\s+\S*$/, '') || t.slice(0, 17)) + '…');
 
   async function importFile(file) {
     if (!E.ready || !file) return;
-    if (IMP.busy) { showToast('Es wird gerade schon eine Datei geladen.'); return; }
-    if (ST.open) { showToast('Erst die laufende Aufnahme beenden, dann eine Datei laden.'); return; }
+    if (IMP.busy) { infoToast('Es wird gerade schon eine Datei geladen.'); return; }
+    if (ST.open) { infoToast('Erst die laufende Aufnahme beenden, dann eine Datei laden.'); return; }
     const maxMb = importMaxMb(file);
-    if (file.size > maxMb * 1048576) { showToast('Die Datei ist zu groß (höchstens ' + maxMb + ' MB). Übernommen werden ohnehin nur 3 Minuten.'); return; }
+    if (file.size > maxMb * 1048576) { infoToast('Die Datei ist zu groß (höchstens ' + maxMb + ' MB).'); return; }
+    // Was mit der Datei passiert (erste Spur oder neue Spur), steht beim Auswählen fest – ändern sich die Spuren
+    // währenddessen (etwa „Letzte Spur weg“), wird nichts übernommen
+    const t0 = ST.tracks[0], wasLen = t0.len || 0, id = ++IMP.id, title = fileTitle(file);
     IMP.busy = true;
     renderMain();
-    const title = fileTitle(file);
-    showToast((title ? '„' + title + '“' : 'Datei') + ' wird geladen …', null, null, false, true);
-    let audio;
+    const stop = (msg) => { if (IMP.id === id) { IMP.busy = false; renderMain(); } if (msg) infoToast(msg); };
     try {
-      audio = await decodeAudio(await file.arrayBuffer());
+      const dur = await probeDuration(file);
+      const known = Number.isFinite(dur) && dur > 0;                            // unbekannt: Größe entscheidet
+      if (known && dur > 600) { stop('Die Datei ist zu lang (höchstens 10 Minuten).'); return; }
+      if (!known && maxMb === 20 && file.size > 12 * 1048576) { stop('Die Datei ist zu groß (höchstens 12 MB).'); return; }
+      let audio;
+      try { audio = await decodeAudio(await file.arrayBuffer()); } catch (e) { stop('Diese Datei kann dein Browser nicht öffnen. Versuch MP3, WAV oder M4A.'); return; }
+      const sr = E.sr;
+      if (!audio || !audio.length || audio.sampleRate !== sr) { stop('Diese Datei kann dein Browser nicht öffnen. Versuch MP3, WAV oder M4A.'); return; }
+      const first = !wasLen;
+      if (first && audio.length < Math.round(0.25 * sr)) { stop('Die Datei ist zu kurz (mindestens eine Viertelsekunde).'); return; }
+      const n = first ? Math.min(audio.length, Math.round(180 * sr)) : wasLen;
+      const r = await runSteps(mixdownSteps(audio, n, sr), 8);
+      audio = null;                                                              // großen Puffer freigeben
+      if (ST.open) { stop('Erst die laufende Aufnahme beenden, dann eine Datei laden.'); return; }
+      if ((ST.tracks[0].len || 0) !== wasLen) { stop('Die Spuren haben sich inzwischen geändert. Bitte die Datei noch einmal laden.'); return; }
+      IMP.job = { id, name: title, first, cut: r.cut, pad: !first && r.pad, n };
+      post({ type: 'import', buf: r.mono, peaks: r.peaks, name: title, id }, [r.mono.buffer]);
     } catch (e) {
-      IMP.busy = false;
-      renderMain();
-      showToast('Diese Datei kann dein Browser nicht öffnen. Versuch MP3, WAV oder M4A.');
-      return;
+      stop('Diese Datei kann dein Browser nicht öffnen. Versuch MP3, WAV oder M4A.');
     }
-    const sr = E.sr, t = ST.tracks[0], first = !t.len;
-    if (ST.open) { IMP.busy = false; renderMain(); showToast('Erst die laufende Aufnahme beenden, dann eine Datei laden.'); return; }
-    if (!audio || !audio.length || audio.sampleRate !== sr) {
-      IMP.busy = false; renderMain();
-      showToast('Diese Datei lässt sich nicht öffnen.');
-      return;
-    }
-    const maxN = Math.round(180 * sr);
-    if (first && audio.length < Math.round(0.25 * sr)) { IMP.busy = false; renderMain(); showToast('Die Datei ist zu kurz (mindestens eine Viertelsekunde).'); return; }
-    const n = first ? Math.min(audio.length, maxN) : t.len, m = Math.min(n, audio.length), C = audio.numberOfChannels, cut = audio.length > n, full = audio.length;
-    const mono = new Float32Array(n);
-    for (let c = 0; c < C; c++) { const d = audio.getChannelData(c); for (let i = 0; i < m; i++) mono[i] += d[i]; }
-    if (C > 1) { const k = 1 / C; for (let i = 0; i < m; i++) mono[i] *= k; }
-    for (let i = 0; i < m; i++) if (!(mono[i] === mono[i])) mono[i] = 0;          // NaN aus kaputten Dateien
-    audio = null;                                                                   // großen Puffer gleich freigeben
-    // Kurze Blenden gegen Knacken: am Anfang und am Ende der Datei (mit Loop springt das Ende in den Anfang); an einem
-    // Schnitt (gekürzt) etwas länger
-    const fade = (from, len, up) => { for (let k = 0; k < len && from + k < n; k++) { const g = 0.5 - 0.5 * Math.cos((Math.PI * (k + 0.5)) / len); mono[from + k] *= up ? g : 1 - g; } };
-    const FD = Math.max(1, Math.round(0.0025 * sr)), FC = Math.max(1, Math.round(0.008 * sr));
-    fade(0, Math.min(FD, m), true);
-    const fl = m < n || !cut ? Math.min(FD, m) : Math.min(FC, m);
-    fade(m - fl, fl, false);
-    const BN = Tools.BINS, peaks = new Float32Array(BN);
-    for (let k = 0; k < BN; k++) {
-      const a = Math.floor((k * n) / BN), e = Math.floor(((k + 1) * n) / BN);
-      let mx = 0;
-      for (let i = a; i < e; i++) { const v = mono[i] < 0 ? -mono[i] : mono[i]; if (v > mx) mx = v; }
-      peaks[k] = mx;
-    }
-    const id = ++IMP.id, name = title;
-    IMP.job = { id, name, first, cut, pad: !first && full < n, n };
-    post({ type: 'import', buf: mono, peaks, name, id }, [mono.buffer]);
   }
 
   /** Antwort des Kerns auf eine geladene Datei. */
@@ -6157,15 +6289,15 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
     IMP.job = null;
     IMP.busy = false;
     renderMain();
-    const q = j.name ? '„' + j.name + '“' : 'Die Datei';
+    const q = j.name ? '„' + shortTitle(j.name) + '“' : 'Die Datei';
     if (m.ok) {
+      // Erfolg darf ein „Rückgängig“ ersetzen: Mit neuen Spuren ließe sich ohnehin nichts mehr zurückholen
       const ls = ST.tracks[0].layers || [];
       if (m.first) {
-        // Kurze Datei ohne Loop: Hinweis, wie sie sich wiederholt
-        const hint = !S.loop && j.n < 30 * E.sr ? ' Zum Wiederholen oben „Loop“ einschalten.' : ' Tippe auf „Abspielen“.';
-        showToast(q + ' ist geladen' + (j.cut ? ' (die ersten 3 Minuten).' : '.') + hint);
+        const hint = !S.loop && j.n < 30 * E.sr ? ' Wiederholen: Loop oben.' : ' Tippe auf Abspielen.';   // kurz, ohne Loop: wie es sich wiederholt
+        showToast(q + ' ist geladen' + (j.cut ? ' (3 Minuten).' : '.') + hint);
       } else {
-        showToast(q + ' ist jetzt Spur ' + ls.length + (j.cut ? ', auf ' + fmtT(j.n, j.n, true) + ' gekürzt (die Länge von Spur 1).' : j.pad ? '. Danach ist Stille bis zum Ende.' : '.'));
+        showToast(q + ' ist jetzt Spur ' + ls.length + (j.cut ? ', gekürzt auf ' + fmtT(j.n, j.n, true) + '.' : j.pad ? ', danach Stille.' : '.'));
         $('#s-list').scrollTop = 0;                               // die neue Spur steht oben
       }
       return;
@@ -6177,7 +6309,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       short: 'Die Datei ist zu kurz (mindestens eine Viertelsekunde).',
       len: 'Die Aufnahme hat sich gerade geändert. Bitte die Datei noch einmal laden.',
     }[m.why];
-    showToast(why || 'Diese Datei lässt sich nicht öffnen.');
+    infoToast(why || 'Diese Datei kann dein Browser nicht öffnen.');
   }
 
   // ───────────── Export ─────────────
@@ -6374,7 +6506,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
         // Einmalig für die bisherige Loopstation: Der Loop ist jetzt ein Schalter (nach der Einrichtung, nicht unter ihr)
         loopNews = false;
         saveSettings();
-        const news = () => showToast('Neu: Die Loopstation heißt jetzt TinyDAW und spielt einmal bis zum Ende. Mit „Loop“ oben läuft sie wie bisher endlos.', 'OK', () => {});
+        const news = () => { if (!actionToast()) showToast('Neu: Spielt einmal bis zum Ende. Endlos: Loop oben.', 'OK', () => {}); };
         if ($('#dlg-setup').open) $('#dlg-setup').addEventListener('close', () => setTimeout(news, 4000), { once: true }); else news();
       }
       updateResume();                    // danach: liegt ein Pause-Hinweis an, kommt er obenauf
@@ -6505,11 +6637,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       saveSettings();
       applyRec();
       render();
-      showToast(S.loop ? 'Loop an: Die Wiedergabe wiederholt sich endlos.' : 'Loop aus: Die Wiedergabe läuft einmal bis zum Ende.');
+      infoToast(S.loop ? 'Loop an: Die Wiedergabe wiederholt sich endlos.' : 'Loop aus: Die Wiedergabe läuft einmal bis zum Ende.');
       if (document.activeElement === lp && !lp.matches(':focus-visible')) lp.blur();   // Pedal-Tasten wieder an den großen Knopf
     });
     $('#loop-sw').addEventListener('mousedown', (e) => e.preventDefault());
-    $('#loop-sw').addEventListener('click', () => { if (lp.disabled && E.ready) showToast('Loop lässt sich während einer Aufnahme nicht umschalten.'); });
+    $('#loop-sw').addEventListener('click', () => { if (lp.disabled && E.ready) infoToast('Loop: erst nach der Aufnahme umschaltbar.'); });
     $('#dlg-resume').addEventListener('click', resumeAudio); // überall tippen setzt fort (Nutzergeste)
     $('#btn-dl').addEventListener('click', downloadExport);
     if (NATIVE) $('#btn-dl span').textContent = 'Speichern';
@@ -6569,7 +6701,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
       const dlg = $$('dialog[open]');                 // offenes EQ-Fenster: Pedal steuert trotzdem den Loop
       if (dlg.length && !(dlg.length === 1 && dlg[0].id === 'dlg-eq')) return;
       const tg = e.target, tag = (tg && tg.tagName) || '';
-      if (tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'INPUT' || (tg && tg.getAttribute && tg.getAttribute('role') === 'slider')) return;
+      // Gesperrte Schieberegler (Zeitleiste während einer Aufnahme, Regler der Spur in Aufnahme) geben die Tasten ans Pedal weiter
+      if (tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'INPUT' || (tg && tg.getAttribute && tg.getAttribute('role') === 'slider' && tg.getAttribute('aria-disabled') !== 'true')) return;
       const k = e.key;
       if ((k === ' ' || k === 'Enter') && tag === 'BUTTON') return;
       if (k === ' ' || k === 'Enter' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); mainTap(e.timeStamp); return; }
