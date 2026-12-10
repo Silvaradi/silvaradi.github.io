@@ -9,10 +9,11 @@ Mehrspur-Aufnahme im Browser: Spuren aufnehmen, übereinanderlegen und dazu spie
 
 Bedienung in Kürze:
 
-- **Großer Knopf:** aufnehmen, fertig, abspielen, neue Spur. Er sagt immer, was als Nächstes passiert.
+- **Aufnehmen, Abspielen, Pause, Stopp** (● ▶ ❚❚ ■) wie bei einem Aufnahmegerät: „Aufnehmen“ spielt dabei ab der Linie ab und nimmt eine neue Spur dazu auf; Pause behält die Stelle, Stopp geht an den Anfang. Ohne Loop beginnt jede Aufnahme sofort, mit Loop mit dem ersten Ton.
 - **Loop** (Schalter oben): an = alles wiederholt sich endlos wie bei einer Loopstation, aus = es läuft einmal bis zum Ende.
-- **Linie:** zeigt die Position. In der Leiste über den Spuren tippen oder ziehen wählt eine Stelle; dazu Pause, Stopp und „Zum Anfang“.
-- **Audiodatei laden** (MP3, WAV, M4A …): ohne Spuren wird sie zur ersten Spur und legt die Länge fest (höchstens 3 Minuten), sonst kommt sie als neue Spur dazu.
+- **Spuren** wie in einer DAW: oben das Zeitlineal, darunter jede Spur als Zeile, links ihr Kopf (Name, Lautsprecher an/aus, Lautstärke, EQ), rechts ihre Aufnahme als farbiger Clip mit Wellenform. Spur 1 oben, neue kommen unten dazu.
+- **Linie:** zeigt die Position und geht durch Lineal und Spuren. Ins Lineal oder in eine Spur tippen springt dorthin; im Lineal (und angehalten an der Linie) lässt sie sich ziehen.
+- **Audiodatei laden** (Knopf unten, MP3, WAV, M4A …): ohne Spuren wird sie zur ersten Spur und legt die Länge fest (höchstens 3 Minuten), sonst kommt sie als neue Spur dazu.
 
 Datenschutz: Aufnahmen und geladene Audiodateien verlassen nie das Gerät; Dateien werden nur lokal gelesen. Die App baut keine Netzwerkverbindungen auf; das ist per Content-Security-Policy technisch gesperrt.
 

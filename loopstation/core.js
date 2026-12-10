@@ -33,15 +33,16 @@
  * Loop an/aus, Position
  *   Mit Loop wiederholt sich die Aufnahme endlos (wie bisher). Ohne Loop läuft die Wiedergabe von der
  *   Position bis zum Ende (kurz ausgeblendet, danach Stille), hält dort an und springt auf den Anfang;
- *   eine neue Schicht endet spätestens am Ende. Pause merkt sich die Position (pos). Sprünge während der
- *   Wiedergabe blenden kurz aus, setzen den Ursprung neu und blenden wieder ein (kein Knacken).
+ *   eine neue Schicht endet spätestens am Ende. Pause merkt sich die Position (pos), Stopp setzt sie auf den
+ *   Anfang. „Aufnehmen“ im Stand startet die Wiedergabe mit. Sprünge während der Wiedergabe blenden kurz aus,
+ *   setzen den Ursprung neu und blenden wieder ein (kein Knacken).
  *
  * Audiodatei laden
  *   Eine im Hauptthread dekodierte Datei (mono, Abtastrate des AudioContext) wird als Schicht übernommen:
  *   ohne Inhalt als erste Schicht (legt die Länge fest), sonst als weitere Schicht gleicher Länge.
  *
  * Start beim ersten Ton
- *   Ein Overdub wartet nach dem Tippen auf neuen Klang. Die Klangerkennung (Detect) vergleicht
+ *   Mit Loop wartet eine Aufnahme nach dem Tippen auf neuen Klang (ohne Loop beginnt sie sofort beim Tippen). Die Klangerkennung (Detect) vergleicht
  *   Eingang und Wiedergabe zeitgleich und unterscheidet so eigenes Spiel vom Lautsprecher-Echo.
  *
  * Echtzeit-Regel
@@ -605,7 +606,7 @@
       this.ohist = new Float32Array(H);             // was tatsächlich ausgegeben wurde (nach dem Limiter)
       this.echoOn = true;                           // Wiedergabe aus neuen Schichten herausrechnen
       this.dubEnd = 'stop';                         // Rundenende: 'stop' beendet, 'replace' nimmt neu auf
-      this.autoStart = true;                        // Aufnahmen starten beim ersten Ton
+      this.autoStart = true;                        // Aufnahmen starten beim ersten Ton (nur mit Loop; ohne Loop sofort)
       this.setSens('normal');                       // Empfindlichkeit der Klangerkennung
       this.det = new Detect(sr);                    // Klangerkennung
       this.dx = 0;                                  // nächste Zeitachsen-Position für die Klangerkennung
@@ -679,12 +680,13 @@
       if (!m || typeof m !== 'object') return;
       const ti = m.t | 0;
       switch (m.type) {
-        case 'tap': this.tap(ti, m.x); break;
+        case 'tap': this.tap(ti, m.x, !!m.rec); break;   // rec: „Aufnehmen“ – im Stand spielt es dabei ab
         case 'play':
           for (const t of this.tracks) t.endAt = null;
           if (this.L > 0 && !this.playing) { this.startTransport(m.pos != null ? m.pos : this.pos); this.emitState(); }
           break;
-        case 'stop': this.pause(this.clampX(m.x)); break;  // Pause: Position bleibt (laufende Aufnahme endet)
+        case 'pause': this.pause(this.clampX(m.x)); break; // Pause: Position bleibt (laufende Aufnahme endet)
+        case 'stop': this.stop(this.clampX(m.x)); break;   // Stopp: wie Pause, dann zurück an den Anfang
         case 'seek': this.seek(m.pos, m.id); break;
         case 'import': this.importBuf(m); break;
         case 'lmute': {
@@ -771,8 +773,8 @@
       return x;
     }
 
-    /** Ein Tipp auf den großen Knopf: Bedeutung hängt vom aktuellen Zustand ab. */
-    tap(ti, x) {
+    /** „Aufnehmen“ (Taste oder Fußpedal): beginnt bzw. beendet eine Aufnahme; rec: im Stand spielt es dabei ab. */
+    tap(ti, x, rec) {
       const t = this.tracks[ti];
       if (!t) return;
       x = this.clampX(x);
@@ -789,8 +791,12 @@
       }
       t.endAt = null;
       if (!t.layers.length) this.startRec(t, x);
-      else if (!this.playing) this.startTransport(this.pos);
-      else if (this.seekTo !== null) {
+      else if (!this.playing) {
+        this.startTransport(this.pos);
+        // „Aufnehmen“ im Stand: Die Wiedergabe startet ab der Linie, und eine neue Schicht nimmt ab dort auf (läuft noch
+        // eine Ausblende, erst nach dem Sprung – process)
+        if (rec) { if (this.seekTo !== null) this.tapQ = { ti, x: this.f }; else this.startDub(t, this.f); }
+      } else if (this.seekTo !== null) {
         // Sprung läuft noch (Ausblende): Die neue Schicht braucht den neuen Ursprung – nach dem Sprung beginnen (process)
         this.tapQ = { ti, x };
       } else this.startDub(t, x);
@@ -838,18 +844,27 @@
     }
 
     /**
-     * Anhalten (Taste „Pause“/„Stopp“): Eine offene Aufnahme endet genau hier. Ohne Loop bleibt die Position für
-     * „Abspielen“ (Pause); mit Loop beginnt es danach wie bei einem Looper wieder von vorne (Stopp).
+     * Pause: Eine offene Aufnahme endet genau hier, die Position bleibt für „Abspielen“ – mit und ohne Loop.
+     * Nach der ersten Aufnahme steht sie am Anfang.
      */
     pause(x) {
       for (const t of this.tracks) t.endAt = null;
       const op = this.open, first = !!(op && op.first);
       if (op) this.close(op, x, true);
-      if (first || (this.loop && this.playing)) this.pos = 0;      // erste Aufnahme bzw. Loop: wieder von vorne
+      if (first) this.pos = 0;                                     // erste Aufnahme: Wiedergabe beginnt am Anfang
       else if (this.seekTo !== null) this.pos = this.seekTo;       // Sprung noch nicht vollzogen: dort weiter
       else if (this.playing) this.pos = this.posAt(x);
       this.seekTo = null; this.tapQ = null;
       this.playing = false;
+      this.emitState();
+    }
+
+    /** Stopp: wie Pause (eine offene Aufnahme endet genau hier), danach steht die Position wieder am Anfang. */
+    stop(x) {
+      for (const t of this.tracks) t.endAt = null;
+      if (this.open) this.close(this.open, x, true);
+      this.seekTo = null; this.tapQ = null;
+      this.playing = false; this.pos = 0;
       this.emitState();
     }
 
@@ -999,7 +1014,7 @@
     startRec(t, x) {
       const op = this.newOp('rec', t, x);
       op.first = true;
-      if (this.autoStart) this.arm(op, x); else this.begin(op, x);
+      if (this.autoStart && this.loop) this.arm(op, x); else this.begin(op, x);   // ohne Loop: sofort ab dem Tippen
       this.ops.push(op); this.open = op;
     }
 
@@ -1013,7 +1028,7 @@
       const op = this.newOp('dub', t, x);
       op.buf = ly.buf; op.layer = ly; op.mode = this.loop ? this.dubEnd : 'stop';   // „Neu aufnehmen“ nur mit Loop
       if (this.echoOn) op.ref = new Float32Array(t.len);
-      if (this.autoStart) this.arm(op, x); else this.begin(op, x);
+      if (this.autoStart && this.loop) this.arm(op, x); else this.begin(op, x);   // ohne Loop: sofort ab dem Tippen
       this.ops.push(op); this.open = op;
     }
 
